@@ -1,6 +1,7 @@
 // What themed memories know about a person's library, read from Immich with their key each night: the timeline (month by month), the photo search (with EXIF and people), and people. Only the user's own photos; a stack counts as its top photo.
 
 import { listPeople, searchAll, timelineMonth, timelineMonths } from "../clients/immich.client.ts";
+import { IDS_PER_SEARCH } from "../constants/ask.constants.ts";
 import { BIG_DAY, LIMITS, SPOTLIGHT } from "../constants/memories.constants.ts";
 import type { AssetJson, Credential, TimelineMonth } from "../types/immich.types.ts";
 import type { Candidate, LibraryItem, SpotlightPerson } from "../types/memories.types.ts";
@@ -140,4 +141,18 @@ export async function candidatesForPerson(cred: Credential, userId: string, pers
     filter: { personIds: { any: [personId] }, visibility: { in: ["timeline"] } },
     withExif: true, withPeople: true, orderBy: { field: "fileCreatedAt", direction: "asc" },
   }, LIMITS.searchPages, (a) => (shown.has(a.id) ? toCandidate(a, userId) : null));
+}
+
+// These photos and videos (a topic's), as far as the timeline shows them, with the ones stacked under others marked.
+export async function candidatesForIds(cred: Credential, userId: string, ids: readonly string[]): Promise<Candidate[]> {
+  const found: Candidate[] = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_SEARCH) {
+    const batch = ids.slice(i, i + IDS_PER_SEARCH);
+    found.push(...await searchAll(cred, {
+      filter: { visibility: { in: ["timeline"] }, or: batch.map((id) => ({ id: { eq: id } })) },
+      withExif: true, withPeople: true, orderBy: { field: "fileCreatedAt", direction: "asc" },
+    }, LIMITS.searchPages, (a) => toCandidate(a, userId)));
+  }
+  const shown = await shownIn(cred, userId, [...new Set(found.map((c) => c.day.slice(0, 7)))].sort());
+  return found.map((c) => ({ ...c, stacked: !shown.has(c.id) }));
 }

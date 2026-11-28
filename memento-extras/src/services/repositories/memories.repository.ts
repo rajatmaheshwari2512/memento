@@ -73,10 +73,22 @@ export function history(userId: string, today: string): History {
   const trips: Array<{ first: string; last: string }> = [];
   let lastSpotlight: string | null = null;
   let lastPastBigDay: string | null = null;
+  let lastMade: string | null = null;
+  const topics = new Map<string, { last: string | null; tried: string; made: number }>();
   let madeToday = 0;
   for (const r of rows) {
     const made = r.status !== "skipped";
     if (made && r.made_on === today) madeToday++;
+    if (made && (!lastMade || r.made_on > lastMade)) lastMade = r.made_on;
+    if (r.theme === "topic") {
+      const topic = r.theme_key.split(":")[1]!;
+      const seen = topics.get(topic) ?? { last: null, tried: r.made_on, made: 0 };
+      topics.set(topic, {
+        last: made && (!seen.last || r.made_on > seen.last) ? r.made_on : seen.last,
+        tried: r.made_on > seen.tried ? r.made_on : seen.tried,
+        made: seen.made + (made ? 1 : 0),
+      });
+    }
     if (r.theme === "spotlight") {
       if (made && (!lastSpotlight || r.made_on > lastSpotlight)) lastSpotlight = r.made_on;
       if (r.person_id && (spotlightPeople.get(r.person_id) ?? "") < r.made_on) spotlightPeople.set(r.person_id, r.made_on);
@@ -87,7 +99,7 @@ export function history(userId: string, today: string): History {
       lastPastBigDay = r.made_on;
     }
   }
-  return { keys: new Set(rows.map((r) => r.theme_key)), madeToday, lastSpotlight, spotlightPeople, lastPastBigDay, trips };
+  return { keys: new Set(rows.map((r) => r.theme_key)), madeToday, lastSpotlight, spotlightPeople, lastPastBigDay, trips, lastMade, topics };
 }
 
 // Photos used in this person's themed memories since `since` (an ISO time).

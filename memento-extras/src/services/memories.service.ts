@@ -1,18 +1,20 @@
-// Themed memories: Spotlight on a person, Best of last month, trips and big days, made each morning for everyone who turned them on, and shown with Immich's own memories in every app. Each is a normal Immich "on this day" memory (POST /api/memories) with its label kept here (GET /memories/labels). Off (the themedMemories flag) stops the day's runs; nothing is deleted. Logs carry ids, themes and counts only.
+// Themed memories: Spotlight on a person, Best of last month, trips, big days and (with more themes on) topics like food or pets, made each morning for everyone who turned them on, and shown with Immich's own memories in every app. Each is a normal Immich "on this day" memory (POST /api/memories) with its label kept here (GET /memories/labels). Off (the themedMemories flag) stops the day's runs; nothing is deleted. Logs carry ids, themes and counts only.
 
 import { createMemory, deleteApiKey, ImmichRefused } from "../clients/immich.client.ts";
 import { config } from "../config.ts";
 import {
-  BIG_DAY, CARD_SHOW_DAYS, KEY_BROKEN, LIMITS, MANUAL_RUN_MINUTES, MAX_NEW_PER_DAY, MEMORIES_OFF, MONTH, PICK, RETRY_MINUTES, SHOW_DAYS, SPOTLIGHT, TRIP,
+  BIG_DAY, CARD_SHOW_DAYS, KEY_BROKEN, LIMITS, MANUAL_RUN_MINUTES, MAX_NEW_PER_DAY, MEMORIES_OFF, MONTH, NOT_MEMORIES, PICK, RETRY_MINUTES, ROTATION, SHOW_DAYS,
+  SPOTLIGHT, TOPICS, TRIP,
 } from "../constants/memories.constants.ts";
 import { atomically } from "../db/database.ts";
 import { kickWorker, proposeCreations, queueWeekly } from "./creations.service.ts";
 import { getFlags } from "./flags.service.ts";
 import { ensureKey, keyProblem, readKey } from "./memory-key.service.ts";
-import { candidatesForDays, candidatesForPerson, loadAllCounts, loadRecent, loadSpotlightPeople } from "./memory-library.service.ts";
+import { candidatesForDays, candidatesForIds, candidatesForPerson, loadAllCounts, loadRecent, loadSpotlightPeople } from "./memory-library.service.ts";
 import { pickPhotos, score, usable } from "./memory-picks.service.ts";
 import { runBudget, qualityFor } from "./memory-quality.service.ts";
-import { duePlans, labelFor, memoryDates, pastBigDayDue, spotlightDue } from "./memory-themes.service.ts";
+import { duePlans, labelFor, memoryDates, pastBigDayDue, spotlightDue, topicDue } from "./memory-themes.service.ts";
+import { taggedAssetIds } from "./repositories/captions.repository.ts";
 import { cardsOf, creationAssetIds } from "./repositories/creations.repository.ts";
 import {
   clearMemoryKey, type Due, forget, history, insertPending, insertSkipped, markCreated, markFailed, memoryUser, pauseMemories, recentlyUsed,
@@ -89,19 +91,27 @@ function photoCount(plan: Plan): number {
     case "month": return MONTH.count;
     case "big_day": return BIG_DAY.count;
     case "spotlight": return SPOTLIGHT.count;
+    case "topic": return ROTATION.count;
   }
 }
 
-// Everything a memory can be made from (stacked photos too).
-async function candidatesFor(cred: Credential, userId: string, scope: { personId: string } | { first: string; last: string }): Promise<Candidate[]> {
-  return "personId" in scope
-    ? candidatesForPerson(cred, userId, scope.personId)
-    : candidatesForDays(cred, userId, scope.first, scope.last, config.timeZone);
+// Everything a memory can be made from (stacked photos too). A topic's photos are in `topicPhotos`.
+async function candidatesFor(cred: Credential, userId: string, plan: Plan, topicPhotos: Map<string, string[]>): Promise<Candidate[]> {
+  switch (plan.theme) {
+    case "spotlight": return candidatesForPerson(cred, userId, plan.person.id);
+    case "topic": return candidatesForIds(cred, userId, topicPhotos.get(plan.topic.id) ?? []);
+    default: return candidatesForDays(cred, userId, plan.first, plan.last, config.timeZone);
+  }
+}
+
+// Each topic's photos, from the night captions' tags.
+export function topicPhotos(userId: string): Map<string, string[]> {
+  return new Map(TOPICS.map((t) => [t.id, taggedAssetIds(userId, t.tags, t.words, NOT_MEMORIES, ROTATION.maxIds)]));
 }
 
 // The stretch of time a memory's photos are spread across.
 function span(plan: Plan, all: Candidate[]): { start: number; end: number } {
-  if (plan.theme === "spotlight") {
+  if (plan.theme === "spotlight" || plan.theme === "topic") {
     const start = all.reduce((t, c) => Math.min(t, c.takenAt), Infinity);
     const end = all.reduce((t, c) => Math.max(t, c.takenAt), -Infinity);
     return { start, end: end + 1 };
@@ -116,7 +126,9 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
   const { items, months } = await loadRecent(cred, userId, day);
   const people = spotlightDue(past, day) ? await loadSpotlightPeople(cred) : undefined;
   const olderCounts = pastBigDayDue(past, day) ? await loadAllCounts(cred, userId, months, items, day) : undefined;
-  const plans = duePlans({ today: day, items, olderCounts, people, history: past });
+  const topics = getFlags().themedMemories.topics && topicDue(past, day) ? topicPhotos(userId) : new Map<string, string[]>();
+  const topicCounts = topics.size > 0 ? new Map([...topics].map(([id, ids]) => [id, ids.length])) : undefined;
+  const plans = duePlans({ today: day, items, olderCounts, people, topicCounts, history: past });
   if (plans.length === 0) return;
 
   const never = creationAssetIds(userId);
@@ -125,8 +137,9 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
   let made = past.madeToday;
   for (const plan of plans.slice(0, LIMITS.plansTried)) {
     if (made >= MAX_NEW_PER_DAY) break;
+    if (plan.theme === "topic" && made > 0) break;
     const due = dueOf(userId, plan, day);
-    const library = await candidatesFor(cred, userId, plan.theme === "spotlight" ? { personId: plan.person.id } : plan);
+    const library = await candidatesFor(cred, userId, plan, topics);
     const all = library.filter((c) => !c.stacked);
     const focusPersonId = plan.theme === "spotlight" ? plan.person.id : undefined;
     const quality: Map<string, Quality> = all.length > 0 && !inQuietHours() ? await qualityFor(cred, all, { avoid, never, focusPersonId }, budget) : new Map();
@@ -153,7 +166,7 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
 
 // A plan as recorded: its key, whose (Spotlight) and the days it covers.
 function dueOf(userId: string, plan: Plan, day: string): Due {
-  const days = plan.theme === "spotlight" ? { firstDay: null, lastDay: null } : { firstDay: plan.first, lastDay: plan.last };
+  const days = plan.theme === "spotlight" || plan.theme === "topic" ? { firstDay: null, lastDay: null } : { firstDay: plan.first, lastDay: plan.last };
   return { userId, theme: plan.theme, key: plan.key, personId: plan.theme === "spotlight" ? plan.person.id : null, ...days, madeOn: day };
 }
 

@@ -7,7 +7,7 @@ import type { CreationKind } from "../types/creations.types.ts";
 // What each theme can get.
 export const KINDS_FOR: Record<Theme, CreationKind[]> = {
   trip: ["collage", "recap", "animation", "cinematic"], big_day: ["collage", "recap", "animation", "cinematic"],
-  month: ["recap", "animation", "cinematic"], spotlight: ["recap", "cinematic"],
+  month: ["recap", "animation", "cinematic"], spotlight: ["recap", "cinematic"], topic: ["collage", "recap", "cinematic"],
 };
 
 // Recap videos: 10–20 photos (at least minPhotos), a few seconds from up to `videos` videos, none bigger than 4K.
@@ -16,7 +16,7 @@ export const RECAP = { minPhotos: 8, maxPhotos: 20, videos: 4, maxVideoMegapixel
 // A recap's music: the moods its track may have, by its memory's theme (`old` for a memory whose photos are all over a year old).
 export const RECAP_MOODS: Record<Theme | "old", Mood[]> = {
   trip: ["adventure", "upbeat"], big_day: ["festive", "indian-festive"], month: ["upbeat", "calm"], spotlight: ["calm", "indian-calm"],
-  old: ["nostalgic"],
+  topic: ["upbeat", "calm"], old: ["nostalgic"],
 };
 
 // Animations: a burst of 3–12 near-identical photos, each at most maxGapSeconds after the one before, all within maxSpanSeconds.
@@ -26,7 +26,7 @@ export const ANIMATION = { minFrames: LIMITS.animationFrames.min, maxFrames: LIM
 export const WEEKLY = { weekday: 0, days: 7 }; // Sunday (0 = Sunday … 6 = Saturday); memories of the last 7 days
 
 // Which memory is the week's best: by theme first, then by how good its photos are.
-export const THEME_RANK: Record<Theme, number> = { trip: 4, big_day: 3, month: 2, spotlight: 1 };
+export const THEME_RANK: Record<Theme, number> = { trip: 4, big_day: 3, month: 2, spotlight: 1, topic: 0 };
 
 // The queue: one worker, one job at a time across everyone.
 export const QUEUE = {

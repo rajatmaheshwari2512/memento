@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { animationFrames, evenly, isScreenshotOrDocument, pickPhotos, usable } from "../src/services/memory-picks.service.ts";
 import {
-  bigDayThreshold, chooseSpotlight, duePlans, findHome, findTrips, labelFor, memoryDates, placeName,
+  bigDayThreshold, chooseSpotlight, chooseTopics, duePlans, findHome, findTrips, labelFor, memoryDates, placeName, topicDue,
 } from "../src/services/memory-themes.service.ts";
 import type { Candidate, History, LibraryItem, Plan } from "../src/types/memories.types.ts";
 import { addDays, daysFromAnniversary, monthsBetween, startOfDay } from "../src/utils/local-date.ts";
@@ -27,7 +27,7 @@ const options = (count: number, from: Candidate[]) => ({
 });
 
 function history(over: Partial<History> = {}): History {
-  return { keys: new Set(), madeToday: 0, lastSpotlight: null, spotlightPeople: new Map(), lastPastBigDay: null, trips: [], ...over };
+  return { keys: new Set(), madeToday: 0, lastSpotlight: null, spotlightPeople: new Map(), lastPastBigDay: null, trips: [], lastMade: null, topics: new Map(), ...over };
 }
 
 test("screenshots and documents are told by their details, not their contents", () => {
@@ -275,4 +275,36 @@ test("calendar helpers: local midnight and anniversaries", () => {
   assert.equal(daysFromAnniversary("2024-12-30", "2026-01-02"), 3);
   assert.equal(daysFromAnniversary("2024-02-29", "2026-02-28"), 0);
   assert.deepEqual(monthsBetween("2025-11-30", "2026-02-01"), ["2025-11", "2025-12", "2026-01", "2026-02"]);
+});
+
+test("topics: due when nothing was made for a day; enough photos; the group shown longest ago first", () => {
+  const counts = new Map([["food", 100], ["cats", 50], ["dogs", 30], ["sunsets", 10]]);
+  assert.equal(topicDue(history(), "2026-11-29"), true);
+  assert.equal(topicDue(history({ lastMade: "2026-11-28" }), "2026-11-29"), false, "something made yesterday");
+  assert.equal(topicDue(history({ lastMade: "2026-11-27" }), "2026-11-29"), true);
+  assert.deepEqual(chooseTopics(counts, history(), "2026-11-29").map((t) => t.id), ["food", "cats", "dogs"], "sunsets: too few photos");
+
+  const foodShown = history({ topics: new Map([["food", { last: "2026-11-24", tried: "2026-11-24", made: 1 }]]) });
+  assert.deepEqual(chooseTopics(counts, foodShown, "2026-11-29").map((t) => t.id), ["cats", "dogs"], "food's group rests 10 days");
+  assert.deepEqual(chooseTopics(counts, foodShown, "2026-12-05").map((t) => t.id), ["cats", "dogs"], "and the topic itself 30");
+  const catsShown = history({ topics: new Map([["cats", { last: "2026-11-01", tried: "2026-11-01", made: 1 }]]) });
+  assert.deepEqual(chooseTopics(counts, catsShown, "2026-11-29").map((t) => t.id), ["food", "dogs"], "a group never shown comes first");
+
+  const catsSkipped = history({ topics: new Map([["cats", { last: null, tried: "2026-11-25", made: 0 }]]) });
+  assert.deepEqual(chooseTopics(counts, catsSkipped, "2026-11-29").map((t) => t.id), ["food", "dogs"], "a topic skipped for too few good photos rests; its group doesn't");
+});
+
+test("what's due: a topic after everything else, only with the topic counts (more themes on)", () => {
+  const counts = new Map([["food", 100]]);
+  assert.deepEqual(duePlans({ today: "2026-11-29", items: [], history: history() }), []);
+  const plans = duePlans({ today: "2026-11-29", items: [], topicCounts: counts, history: history() });
+  assert.deepEqual(plans.map((p) => p.key), ["topic:food:2026-11-29"]);
+  assert.deepEqual(duePlans({ today: "2026-11-29", items: [], topicCounts: counts, history: history({ lastMade: "2026-11-29" }) }), [], "made today");
+});
+
+test("a topic's titles take turns", () => {
+  const food = { theme: "topic", key: "topic:food:2026-11-29", topic: { id: "food", group: "food", tags: ["Food"], titles: ["What's on the menu?", "Let's eat"] }, turn: 0 } as const;
+  assert.equal(labelFor({ ...food, turn: 0 }, [], "2026-11-29"), "What's on the menu?");
+  assert.equal(labelFor({ ...food, turn: 1 }, [], "2026-11-29"), "Let's eat");
+  assert.equal(labelFor({ ...food, turn: 2 }, [], "2026-11-29"), "What's on the menu?");
 });

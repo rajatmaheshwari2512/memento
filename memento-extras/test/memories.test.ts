@@ -113,7 +113,7 @@ const local = (a: FakeAsset) => new Date(Date.parse(a.takenAt) + a.offsetH * 3_6
 const visibleInTimeline = (a: FakeAsset, userId: string) =>
   a.ownerId === userId && a.visibility === "timeline" && !stacks.some((s) => s.primaryAssetId !== a.id && s.assets.includes(a.id));
 
-const FILTER_KEYS = new Set(["takenAt", "visibility", "personIds"]);
+const FILTER_KEYS = new Set(["takenAt", "visibility", "personIds", "or"]);
 function assetJson(a: FakeAsset, withExif: boolean, withPeople: boolean) {
   return {
     id: a.id, ownerId: a.ownerId, type: a.type, fileCreatedAt: a.takenAt, localDateTime: local(a), isFavorite: a.favorite, duration: a.durationMs,
@@ -203,6 +203,7 @@ async function fakeImmich(req: IncomingMessage, res: ServerResponse): Promise<vo
       .filter((a) => !f.takenAt?.lt || a.takenAt < f.takenAt.lt)
       .filter((a) => !f.visibility?.in || f.visibility.in.includes(a.visibility))
       .filter((a) => !f.personIds?.any || f.personIds.any.some((p: string) => a.people.includes(p)))
+      .filter((a) => !f.or || f.or.some((o: { id?: { eq?: string } }) => o.id?.eq === a.id))
       .sort((x, y) => x.takenAt.localeCompare(y.takenAt));
     const offset = b.cursor ? Number(b.cursor) : 0;
     const page = 40;
@@ -920,6 +921,32 @@ test("a key Immich rejects pauses them; turning on again makes a new key", async
   assert.equal(keysOf(A.id).filter((k) => !k.revoked).length, 1);
   await night("2027-01-01");
   assert.equal((await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} })).status, 200);
+});
+
+test("more themes: off by default; on, a topic from the captions' tags when nothing was made for a day, then not the next morning", async () => {
+  const food = momIds.slice(0, 30);
+  const db = new DatabaseSync(join(dataDir, "data.db"));
+  for (const [i, id] of food.entries()) {
+    db.prepare("INSERT INTO captions (id, asset_id, owner_id, caption, model, created_at) VALUES (?, ?, ?, 'a plate of food', 'test', 't')").run(9000 + i, id, A.id);
+    db.prepare("INSERT INTO caption_tags (caption_id, tag) VALUES (?, 'Food')").run(9000 + i);
+  }
+  db.close();
+  await night("2027-01-03");
+  const off = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(off.body.made.filter((m: { theme: string }) => m.theme === "topic"), [], "switched off by default");
+
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { themedMemories: { topics: true } } })).status, 200);
+  await night("2027-01-03");
+  const on = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(on.body.made.map((m: { theme: string; label: string }) => [m.theme, m.label]), [["topic", "What's on the menu?"]]);
+  const memory = memoryOf(on.body.made[0].memoryId);
+  assert.ok(memory.assetIds.length >= 6 && memory.assetIds.every((id) => food.includes(id)), "only food photos");
+  assert.deepEqual(sqlAll("SELECT theme, theme_key FROM themed_memories WHERE theme = 'topic'"), [{ theme: "topic", theme_key: "topic:food:2027-01-03" }]);
+
+  await night("2027-01-04");
+  const next = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(next.body.made, [], "one was made yesterday");
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { themedMemories: { topics: false } } })).status, 200);
 });
 
 test("turning off deletes the key in Immich; memories and labels stay", async () => {

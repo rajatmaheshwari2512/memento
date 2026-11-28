@@ -1,5 +1,7 @@
 // Themed memories (services/memories.service.ts): the key they use in Immich, when they're made, how photos are chosen, and the messages people see.
 
+import type { Topic } from "../types/memories.types.ts";
+
 // --- The user's own key ---
 
 export const KEY_NAME = "Memento memories";
@@ -38,7 +40,7 @@ export const RETRY_MINUTES = 60;
 // New themed memories per person per day, at most; the rest wait for the next night.
 export const MAX_NEW_PER_DAY = 2;
 // How many days each shows in the memories strip (Immich's own "years ago" show for one).
-export const SHOW_DAYS = { trip: 3, month: 3, big_day: 2, spotlight: 2 } as const;
+export const SHOW_DAYS = { trip: 3, month: 3, big_day: 2, spotlight: 2, topic: 2 } as const;
 // Sunday's card with the week's creations: Sunday to Tuesday.
 export const CARD_SHOW_DAYS = 3;
 // "Make my memories now": each person at most once in this many minutes.
@@ -57,6 +59,31 @@ export const TRIP = { minKm: 100, lookbackDays: 30, gapDays: 1, homeMinDays: 10,
 
 // Big days: a day with at least `minItems` photos and videos, and more than nearly all of the person's other days (the percentile).
 export const BIG_DAY = { minItems: 30, percentile: 0.97, recentDays: 3, pastEveryDays: 7, pastMinAgeDays: 60, anniversaryDays: 7, count: 12 };
+
+// More themes (the themedMemories.topics switch): a topic memory is due when no themed memory was made for `everyDays` - 1 days, so one appears at least every `everyDays` days. Topics with at least `minPhotos` tagged photos are offered, the group used longest ago first; a group waits `groupCooldownDays` and a topic `topicCooldownDays` after being shown. At most `plansTried` topics are tried a morning, one made.
+export const ROTATION = { everyDays: 2, groupCooldownDays: 10, topicCooldownDays: 30, minPhotos: 24, count: 15, maxIds: 1500, plansTried: 3 };
+
+// Never in a topic memory: photos the night captions tagged as one of these.
+export const NOT_MEMORIES = ["Document", "Receipt", "Ticket", "Screenshot", "Whiteboard"] as const;
+
+// The topics, by group; titles take turns, at most MAX_LABEL characters.
+export const TOPICS: readonly Topic[] = [
+  { id: "food", group: "food", tags: ["Food", "Drink"], titles: ["What's on the menu?", "Let's eat", "Food, glorious food"] },
+  { id: "cats", group: "pets", tags: ["Pet"], words: ["cat", "kitten"], titles: ["Cuddles and purrs", "Cat naps"] },
+  { id: "dogs", group: "pets", tags: ["Pet"], words: ["dog", "puppy"], titles: ["Furry friends", "Who's a good boy?"] },
+  { id: "sunsets", group: "scenery", tags: ["Sunset"], titles: ["Golden hour", "Chasing sunsets"] },
+  { id: "mountains", group: "scenery", tags: ["Mountains"], titles: ["Mountain views", "The hills are calling"] },
+  { id: "beaches", group: "scenery", tags: ["Beach"], titles: ["Beach days", "Sun, sand and sea"] },
+  { id: "city_lights", group: "scenery", tags: ["Night"], words: ["city", "skyline", "lights"], titles: ["City lights"] },
+  { id: "snow", group: "scenery", tags: ["Snow"], titles: ["Snow days"] },
+  { id: "flowers", group: "scenery", tags: ["Flowers"], titles: ["In bloom", "Flower power"] },
+  { id: "nature", group: "scenery", tags: ["Nature"], titles: ["Into the wild", "Nature walks"] },
+  { id: "birthdays", group: "celebrations", tags: ["Birthday"], titles: ["Let them eat cake", "Birthday wishes"] },
+  { id: "weddings", group: "celebrations", tags: ["Wedding"], titles: ["Wedding bells"] },
+  { id: "parties", group: "celebrations", tags: ["Party"], titles: ["Party time"] },
+  { id: "selfies", group: "people", tags: ["Selfie"], titles: ["Selfie mode", "Say cheese"] },
+  { id: "groups", group: "people", tags: ["Group photo"], titles: ["The whole gang", "Squad goals"] },
+];
 
 // --- Choosing the photos ---
 

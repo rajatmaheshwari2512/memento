@@ -2,7 +2,10 @@
 
 import type { Quality } from "./creations.types.ts";
 
-export type Theme = "trip" | "month" | "big_day" | "spotlight";
+export type Theme = "trip" | "month" | "big_day" | "spotlight" | "topic";
+
+// A topic for the "more themes" memories (TOPICS in memories.constants.ts): photos the night captions tagged with any of `tags`, and with `words`, only those whose caption has one of them.
+export type Topic = { id: string; group: string; tags: readonly string[]; words?: readonly string[]; titles: readonly string[] };
 
 // One photo or video as the timeline buckets describe it: enough to find days, trips and home.
 export type LibraryItem = {
@@ -54,6 +57,8 @@ export type History = {
   spotlightPeople: Map<string, string>; // person → last day they had one
   lastPastBigDay: string | null;
   trips: Array<{ first: string; last: string }>; // the days of every trip made or skipped
+  lastMade: string | null; // local day the newest themed memory of any theme was made
+  topics: Map<string, { last: string | null; tried: string; made: number }>; // topic → the last day one was made, the last day one was tried (made or skipped), how many were made
 };
 
 // Something due tonight, before its photos are chosen. `first`/`last` are local days.
@@ -61,7 +66,8 @@ export type Plan =
   | { theme: "trip"; key: string; first: string; last: string; farIds: Set<string> }
   | { theme: "month"; key: string; month: string; first: string; last: string }
   | { theme: "big_day"; key: string; first: string; last: string; recent: boolean }
-  | { theme: "spotlight"; key: string; person: SpotlightPerson };
+  | { theme: "spotlight"; key: string; person: SpotlightPerson }
+  | { theme: "topic"; key: string; topic: Topic; turn: number }; // turn: how many of this topic were made before (its title takes turns)
 
 export type PickOptions = {
   count: number;

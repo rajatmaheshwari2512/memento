@@ -77,6 +77,24 @@ export function searchCaptions(ownerId: string, query: string, limit = 200): Cap
   return rows.map((r) => ({ assetId: r.asset_id, caption: r.caption, tags: JSON.parse(r.tags) as Tag[] }));
 }
 
+// Up to `limit` of the owner's photos tagged with any of `tags` (with `words`, only those whose caption or tags have one of them), in random order; never one also tagged with any of `exclude`.
+export function taggedAssetIds(
+  ownerId: string, tags: readonly string[], words: readonly string[] | undefined, exclude: readonly string[], limit: number,
+): string[] {
+  const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
+  const match = words && words.length > 0 ? words.map((w) => `"${w.replaceAll('"', "")}"`).join(" OR ") : null;
+  const rows = database().prepare(`
+    SELECT DISTINCT c.asset_id FROM captions c
+    JOIN caption_tags t ON t.caption_id = c.id AND t.tag IN (${marks(tags.length)})
+    WHERE c.owner_id = ?
+      AND NOT EXISTS (SELECT 1 FROM caption_tags x WHERE x.caption_id = c.id AND x.tag IN (${marks(exclude.length)}))
+      ${match ? "AND c.id IN (SELECT rowid FROM captions_fts WHERE captions_fts MATCH ?)" : ""}
+    ORDER BY random()
+    LIMIT ?
+  `).all(...tags, ownerId, ...exclude, ...(match ? [match] : []), limit) as { asset_id: string }[];
+  return rows.map((r) => r.asset_id);
+}
+
 // The same, only the photo IDs (Ask Photos asks Immich for the rest).
 export function searchCaptionIds(ownerId: string, query: string, limit = 200): string[] {
   const match = matchQuery(query);

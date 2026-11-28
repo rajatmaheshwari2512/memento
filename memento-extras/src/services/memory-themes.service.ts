@@ -1,9 +1,9 @@
 // What's due today, and what each themed memory is called. Pure: no requests, no database.
-// Themes, in the order they're made (at most MAX_NEW_PER_DAY a day): trip, month, big_day, spotlight, then an older big_day.
+// Themes, in the order they're made (at most MAX_NEW_PER_DAY a day): trip, month, big_day, spotlight, an older big_day, then a topic when one is due.
 // Each has a key ("trip:2026-10-12") recorded when it's made, so it's never made twice.
 
-import { BIG_DAY, MAX_LABEL, MONTH, SPOTLIGHT, TRIP } from "../constants/memories.constants.ts";
-import type { Candidate, History, LibraryItem, Plan, SpotlightPerson } from "../types/memories.types.ts";
+import { BIG_DAY, MAX_LABEL, MONTH, ROTATION, SPOTLIGHT, TOPICS, TRIP } from "../constants/memories.constants.ts";
+import type { Candidate, History, LibraryItem, Plan, SpotlightPerson, Topic } from "../types/memories.types.ts";
 import {
   addDays, daysBetween, daysFromAnniversary, firstOfMonth, lastOfMonth, longDate, monthName, previousMonth,
 } from "../utils/local-date.ts";
@@ -113,11 +113,38 @@ export type Due = {
   items: LibraryItem[]; // the past ~13 months (trips, recent big days, last month, home)
   olderCounts?: Map<string, number>; // photos per day over the whole library, when an older big day is due
   people?: SpotlightPerson[]; // when a Spotlight is due
+  topicCounts?: Map<string, number>; // tagged photos per topic, when a topic is due and more themes are switched on
   history: History;
 };
 
 export function spotlightDue(history: History, today: string): boolean {
   return !history.lastSpotlight || daysBetween(history.lastSpotlight, today) >= SPOTLIGHT.everyDays;
+}
+
+// A topic memory is due when no themed memory was made in the last ROTATION.everyDays - 1 days.
+export function topicDue(history: History, today: string): boolean {
+  return !history.lastMade || daysBetween(history.lastMade, today) >= ROTATION.everyDays;
+}
+
+// The topics worth trying today, best first: enough photos, the topic and its group rested, the group shown longest ago first, then the topic, then the one with the most photos.
+export function chooseTopics(counts: Map<string, number>, history: History, today: string): Topic[] {
+  const groupLast = new Map<string, string>();
+  for (const t of TOPICS) {
+    const last = history.topics.get(t.id)?.last;
+    if (last && (groupLast.get(t.group) ?? "") < last) groupLast.set(t.group, last);
+  }
+  const resting = (day: string | null | undefined, days: number) => Boolean(day) && daysBetween(day!, today) < days;
+  return TOPICS
+    .filter((t) =>
+      (counts.get(t.id) ?? 0) >= ROTATION.minPhotos &&
+      !resting(groupLast.get(t.group), ROTATION.groupCooldownDays) &&
+      !resting(history.topics.get(t.id)?.tried, ROTATION.topicCooldownDays))
+    .sort((a, b) =>
+      (groupLast.get(a.group) ?? "").localeCompare(groupLast.get(b.group) ?? "") ||
+      (history.topics.get(a.id)?.last ?? "").localeCompare(history.topics.get(b.id)?.last ?? "") ||
+      (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) ||
+      a.id.localeCompare(b.id))
+    .slice(0, ROTATION.plansTried);
 }
 
 export function pastBigDayDue(history: History, today: string): boolean {
@@ -126,7 +153,7 @@ export function pastBigDayDue(history: History, today: string): boolean {
 
 // Everything due today, most important first. The caller makes them in order until the
 // day's limit, skipping any whose photos aren't good enough.
-export function duePlans({ today, items, olderCounts, people, history }: Due): Plan[] {
+export function duePlans({ today, items, olderCounts, people, topicCounts, history }: Due): Plan[] {
   const plans: Plan[] = [];
   const recentCounts = countsByDay(items);
   const threshold = bigDayThreshold(recentCounts);
@@ -175,6 +202,13 @@ export function duePlans({ today, items, olderCounts, people, history }: Due): P
     const day = days[0]?.[0];
     if (day) plans.push({ theme: "big_day", key: `day:${day}`, first: day, last: day, recent: false });
   }
+
+  // A topic, at least every ROTATION.everyDays days: the caller makes one only if nothing else was made today.
+  if (topicCounts && topicDue(history, today)) {
+    for (const topic of chooseTopics(topicCounts, history, today)) {
+      plans.push({ theme: "topic", key: `topic:${topic.id}:${today}`, topic, turn: history.topics.get(topic.id)?.made ?? 0 });
+    }
+  }
   return plans;
 }
 
@@ -212,6 +246,7 @@ function fit(...options: string[]): string {
 //   big_day    recent: "A day in Shillong" / "A day to remember";
 //              older: "A day in Shillong, 2024" / "5 October 2024"
 //   spotlight  "Spotlight: Mom" (the first name, if the full one is long)
+//   topic      its titles in turn: "What's on the menu?", then "Let's eat", …
 export function labelFor(plan: Plan, all: Candidate[], today: string): string {
   switch (plan.theme) {
     case "trip": {
@@ -233,6 +268,8 @@ export function labelFor(plan: Plan, all: Candidate[], today: string): string {
       const name = plan.person.name;
       return fit(`Spotlight: ${name}`, `Spotlight: ${name.split(/\s+/)[0]}`);
     }
+    case "topic":
+      return plan.topic.titles[plan.turn % plan.topic.titles.length]!;
   }
 }
 
