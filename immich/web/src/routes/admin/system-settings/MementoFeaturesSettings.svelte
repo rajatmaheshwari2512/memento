@@ -181,6 +181,14 @@
                 isEdited={edit.themedMemories.enabled !== saved.themedMemories.enabled}
               />
 
+              <SettingSwitch
+                title="More memory themes"
+                subtitle="At least every 2 days, a memory from what's in the photos: food, pets, scenery, celebrations, selfies and groups (found by the night captions). Needs themed memories on. Off: only the themes above."
+                disabled={!edit.themedMemories.enabled}
+                bind:checked={edit.themedMemories.topics}
+                isEdited={edit.themedMemories.topics !== saved.themedMemories.topics}
+              />
+
               <hr />
 
               <SettingSwitch

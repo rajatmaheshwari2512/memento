@@ -15,7 +15,7 @@ export function defaultFlags(): Flags {
       dailyLimitPerUser: config.dailyLimitPerUser,
       monthlyLimitTotal: config.monthlyLimitTotal,
     },
-    themedMemories: { enabled: true },
+    themedMemories: { enabled: true, topics: false },
     creations: { enabled: true },
     liveAlbums: { enabled: true },
     askPhotos: { enabled: true, trainedReader: true, places: true },

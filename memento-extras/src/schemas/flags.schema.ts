@@ -46,6 +46,10 @@ export const RULES: Record<string, Rule> = {
     kind: "boolean", section: "Memories", title: "Make themed memories",
     subtitle: "Each morning after the night captions, for people who turned them on: Spotlight on a person (at most once a week), Best of last month (on the 1st), trips once they end (needs photos with a location) and big days. They show with Immich's own memories in every app; Memento's apps also show their titles. Off stops new ones; memories already made stay.",
   },
+  "themedMemories.topics": {
+    kind: "boolean", section: "Memories", title: "More memory themes",
+    subtitle: "At least every 2 days, a memory from what's in the photos: food, pets, scenery, celebrations, selfies and groups (found by the night captions). Needs themed memories on. Off: only the themes above.",
+  },
   "creations.enabled": {
     kind: "boolean", section: "Memories", title: "Make collages, recap videos, animations and cinematic photos",
     subtitle: "At most one collage, one short video, one animation (a burst of near-identical shots played as a loop) and one cinematic photo (a photo turned into a short 3D camera move) a week per person, from that week's best themed memory, shown together in a memory of their own from Sunday to Tuesday. Made on our server at the lowest priority (never during night captions), and saved into the person's library as normal photos and videos, in albums called Collages, Recaps, Animations and Cinematic. Each person can turn them off for themselves, and delete any like a photo. Off stops new ones; existing ones stay.",

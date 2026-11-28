@@ -91,7 +91,7 @@ export type MementoFlags = {
   askPhotos: { enabled: boolean };
   captions: { enabled: boolean };
   adjust: { enabled: boolean };
-  themedMemories: { enabled: boolean };
+  themedMemories: { enabled: boolean; topics: boolean };
   creations: { enabled: boolean };
   reduceNoise: { enabled: boolean };
   storageSaver: { enabled: boolean };

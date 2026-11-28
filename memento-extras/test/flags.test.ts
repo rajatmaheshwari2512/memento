@@ -90,7 +90,7 @@ test("reading flags needs a login, and shows the env limits as defaults", async 
   assert.equal(status, 200);
   assert.deepEqual(body.flags, {
     gemini: { enabled: true, tools: true, allow4k: true, dailyLimitPerUser: 3, monthlyLimitTotal: 5 },
-    themedMemories: { enabled: true },
+    themedMemories: { enabled: true, topics: false },
     creations: { enabled: true },
     liveAlbums: { enabled: true },
     askPhotos: { enabled: true, trainedReader: true, places: true },
@@ -236,7 +236,7 @@ test("GET /admin/settings describes every setting, for the app's Memento admin (
     body.settings.map((s: { key: string }) => s.key),
     [
       "gemini.enabled", "gemini.tools", "gemini.allow4k", "gemini.dailyLimitPerUser", "gemini.monthlyLimitTotal", "liveAlbums.enabled",
-      "askPhotos.enabled", "askPhotos.trainedReader", "askPhotos.places", "themedMemories.enabled", "creations.enabled",
+      "askPhotos.enabled", "askPhotos.trainedReader", "askPhotos.places", "themedMemories.enabled", "themedMemories.topics", "creations.enabled",
       "captions.enabled", "adjust.enabled", "reduceNoise.enabled", "storageSaver.enabled",
     ],
   );

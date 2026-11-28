@@ -18,6 +18,7 @@ export type Flags = {
   };
   themedMemories: {
     enabled: boolean; // Off: no new themed memories at night (Spotlight, Best of last month, trips, big days). Existing ones stay.
+    topics: boolean; // On: a new memory at least every 2 days from what's in the photos (food, pets, scenery, celebrations, selfies and groups).
   };
   creations: {
     enabled: boolean; // Off: no new collages, recap videos, animations or cinematic photos. Existing ones stay in people's libraries.
