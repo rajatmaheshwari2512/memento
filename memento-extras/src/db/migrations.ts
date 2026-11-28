@@ -257,4 +257,41 @@ export const MIGRATIONS: readonly Migration[] = [
       db.exec("ALTER TABLE noise_jobs DROP COLUMN step;");
     },
   },
+  {
+    name: "15: more themed memory themes",
+    run(db) {
+      db.exec(`
+        CREATE TABLE themed_memories_new (
+          id         INTEGER PRIMARY KEY,
+          user_id    TEXT NOT NULL,                        -- Immich user
+          theme      TEXT NOT NULL CHECK (theme IN (
+            'trip', 'month', 'big_day', 'spotlight',
+            'topic', 'over_the_years', 'then_and_now', 'together', 'birthday', 'this_week', 'season', 'year_review', 'moment', 'festival'
+          )),
+          theme_key  TEXT NOT NULL,                        -- e.g. trip:2026-10-12, month:2026-10, topic:food:2026-11-29, so each is made once
+          memory_id  TEXT UNIQUE,                          -- Immich memory, once created
+          status     TEXT NOT NULL CHECK (status IN ('pending', 'created', 'failed', 'skipped')), -- skipped: too few good photos
+          label      TEXT,                                 -- shown instead of "N years ago"; can hold a name: never logged. NULL when skipped
+          person_id  TEXT,                                 -- Spotlight: whose (Immich person)
+          first_day  TEXT,                                 -- the local days its photos cover (trips, big days, months)
+          last_day   TEXT,
+          score      REAL,                                 -- how good its photos are (the weekly creations pick)
+          memory_at  TEXT,                                 -- the day of its first photo; NULL when skipped
+          show_at    TEXT,
+          hide_at    TEXT,
+          made_on    TEXT NOT NULL,                        -- local day it was made or skipped (the nightly limit, cooldowns)
+          created_at TEXT NOT NULL,
+          UNIQUE (user_id, theme_key)
+        );
+        INSERT INTO themed_memories_new (
+          id, user_id, theme, theme_key, memory_id, status, label, person_id, first_day, last_day, score, memory_at, show_at, hide_at, made_on, created_at
+        ) SELECT
+          id, user_id, theme, theme_key, memory_id, status, label, person_id, first_day, last_day, score, memory_at, show_at, hide_at, made_on, created_at
+        FROM themed_memories;
+        DROP TABLE themed_memories;
+        ALTER TABLE themed_memories_new RENAME TO themed_memories;
+        CREATE INDEX themed_memories_user_made ON themed_memories (user_id, made_on);
+      `);
+    },
+  },
 ];

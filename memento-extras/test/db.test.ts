@@ -18,22 +18,22 @@ const { migrate } = await import("../src/db/database.ts");
 const version = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as any).user_version;
 const schema = (db: DatabaseSync) => db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY name").all().map((r) => ({ ...r }));
 
-test("a fresh database is migrated to version 14", () => {
+test("a fresh database is migrated to version 15", () => {
   const db = new DatabaseSync(":memory:");
   migrate(db, MIGRATIONS);
   assert.equal(BASELINE_VERSION, 12);
-  assert.equal(version(db), 14);
+  assert.equal(version(db), 15);
   assert.ok(schema(db).some((o) => o.name === "captions_fts"));
   assert.ok(schema(db).some((o) => o.name === "backup_settings"));
 });
 
-test("a database already at version 14 is left exactly as it is", () => {
+test("a database already at version 15 is left exactly as it is", () => {
   const db = new DatabaseSync(":memory:");
   migrate(db, MIGRATIONS);
   db.exec("INSERT INTO flags VALUES ('a.b', 'true', 't', 'admin')");
   const before = schema(db);
   migrate(db, MIGRATIONS);
-  assert.equal(version(db), 14);
+  assert.equal(version(db), 15);
   assert.deepEqual(schema(db), before);
   assert.equal((db.prepare("SELECT count(*) AS n FROM flags").get() as any).n, 1);
 });
@@ -65,7 +65,7 @@ test("a version-12 database with data is updated, and every row stays", () => {
   const noiseBefore = without("noise_jobs", "step");
   assert.equal(rows("noise_jobs")[0]!.step, "cleaning");
   migrate(db, MIGRATIONS);
-  assert.equal(version(db), 14);
+  assert.equal(version(db), 15);
   assert.deepEqual(Object.fromEntries(tables.map((t) => [t, rows(t)])), before);
   assert.deepEqual(rows("noise_jobs"), noiseBefore);
   assert.equal(rows("creation_cards").length, 3);
@@ -74,6 +74,14 @@ test("a version-12 database with data is updated, and every row stays", () => {
   db.exec("INSERT INTO backup_settings VALUES ('u1', 'saver', 't')");
   assert.throws(() => db.exec("INSERT INTO backup_settings VALUES ('u2', 'low', 't')"), /CHECK/);
   assert.throws(() => db.exec("INSERT INTO backup_settings VALUES ('u1', 'original', 't')"), /UNIQUE|PRIMARY/);
+  db.exec("INSERT INTO themed_memories (id, user_id, theme, theme_key, status, made_on, created_at) VALUES (2, 'u1', 'topic', 'topic:food:2026-11-29', 'created', '2026-11-29', 't')");
+  assert.throws(() => db.exec("INSERT INTO themed_memories (id, user_id, theme, theme_key, status, made_on, created_at) VALUES (3, 'u1', 'cats', 'x', 'created', 't', 't')"), /CHECK/);
+  assert.throws(() => db.exec("INSERT INTO themed_memories (id, user_id, theme, theme_key, status, made_on, created_at) VALUES (4, 'u1', 'month', 'month:2026-10', 'created', 't', 't')"), /UNIQUE/);
+  assert.ok(schema(db).some((o) => o.name === "themed_memories_user_made"));
+  assert.ok(!schema(db).some((o) => o.name === "themed_memories_new"));
+  db.exec("PRAGMA foreign_keys = ON; DELETE FROM themed_memories WHERE id = 1;");
+  assert.equal(rows("creation_cards").length, 0, "cards still follow their memory");
+  assert.equal(rows("creation_jobs").length, 0, "creations still follow their memory");
 });
 
 test("a database at versions 1 to 11 is refused, and left alone", () => {
@@ -96,20 +104,21 @@ test("a database from a newer version is refused", () => {
 test("steps after the baseline are numbered from 13 and applied in order, once", () => {
   assert.equal(MIGRATIONS[1]!.name, "13: backup quality");
   assert.equal(MIGRATIONS[2]!.name, "14: drop the unused noise step");
+  assert.equal(MIGRATIONS[3]!.name, "15: more themed memory themes");
   const steps = [
     ...MIGRATIONS,
-    { name: "15: a", run: (d: DatabaseSync) => d.exec("CREATE TABLE a (x)") },
-    { name: "16: b", run: (d: DatabaseSync) => d.exec("CREATE TABLE b (x)") },
+    { name: "16: a", run: (d: DatabaseSync) => d.exec("CREATE TABLE a (x)") },
+    { name: "17: b", run: (d: DatabaseSync) => d.exec("CREATE TABLE b (x)") },
   ];
   const old = new DatabaseSync(":memory:");
   migrate(old, MIGRATIONS);
   migrate(old, steps);
-  assert.equal(version(old), 16);
+  assert.equal(version(old), 17);
   migrate(old, steps);
-  assert.equal(version(old), 16);
+  assert.equal(version(old), 17);
   const fresh = new DatabaseSync(":memory:");
   migrate(fresh, steps);
-  assert.equal(version(fresh), 16);
+  assert.equal(version(fresh), 17);
   assert.deepEqual(schema(fresh), schema(old));
 });
 
