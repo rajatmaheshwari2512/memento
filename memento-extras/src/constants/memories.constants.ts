@@ -61,7 +61,7 @@ export const TRIP = { minKm: 100, lookbackDays: 30, gapDays: 1, homeMinDays: 10,
 export const BIG_DAY = { minItems: 30, percentile: 0.97, recentDays: 3, pastEveryDays: 7, pastMinAgeDays: 60, anniversaryDays: 7, count: 12 };
 
 // More themes (the themedMemories.topics switch): a topic memory is due when no themed memory was made for `everyDays` - 1 days, so one appears at least every `everyDays` days. Topics with at least `minPhotos` tagged photos are offered, the group used longest ago first; a group waits `groupCooldownDays` and a topic `topicCooldownDays` after being shown. At most `plansTried` topics are tried a morning, one made.
-export const ROTATION = { everyDays: 2, groupCooldownDays: 10, topicCooldownDays: 30, minPhotos: 24, count: 15, maxIds: 1500, plansTried: 3 };
+export const ROTATION = { everyDays: 2, groupCooldownDays: 10, topicCooldownDays: 30, minPhotos: 24, count: 15, maxIds: 300, plansTried: 3 };
 
 // Never in a topic memory: photos the night captions tagged as one of these.
 export const NOT_MEMORIES = ["Document", "Receipt", "Ticket", "Screenshot", "Whiteboard"] as const;

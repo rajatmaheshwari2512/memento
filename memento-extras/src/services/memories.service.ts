@@ -12,7 +12,7 @@ import { getFlags } from "./flags.service.ts";
 import { ensureKey, keyProblem, readKey } from "./memory-key.service.ts";
 import { candidatesForDays, candidatesForIds, candidatesForPerson, loadAllCounts, loadRecent, loadSpotlightPeople } from "./memory-library.service.ts";
 import { pickPhotos, score, usable } from "./memory-picks.service.ts";
-import { runBudget, qualityFor } from "./memory-quality.service.ts";
+import { type QualityBudget, runBudget, qualityFor } from "./memory-quality.service.ts";
 import { duePlans, labelFor, memoryDates, pastBigDayDue, spotlightDue, topicDue } from "./memory-themes.service.ts";
 import { taggedAssetIds } from "./repositories/captions.repository.ts";
 import { cardsOf, creationAssetIds } from "./repositories/creations.repository.ts";
@@ -119,6 +119,18 @@ function span(plan: Plan, all: Candidate[]): { start: number; end: number } {
   return { start: startOfDay(plan.first, config.timeZone), end: startOfDay(addDays(plan.last, 1), config.timeZone) };
 }
 
+// The photos a memory for `plan` gets: its candidates, measured where worth it (not in the night captions' hours), the best spread across its time.
+async function choose(
+  cred: Credential, userId: string, plan: Plan, topics: Map<string, string[]>, avoid: Set<string>, never: Set<string>, budget: QualityBudget,
+) {
+  const library = await candidatesFor(cred, userId, plan, topics);
+  const all = library.filter((c) => !c.stacked);
+  const focusPersonId = plan.theme === "spotlight" ? plan.person.id : undefined;
+  const quality: Map<string, Quality> = all.length > 0 && !inQuietHours() ? await qualityFor(cred, all, { avoid, never, focusPersonId }, budget) : new Map();
+  const chosen = all.length > 0 ? pickPhotos(all, { count: photoCount(plan), ...span(plan, all), avoid, never, focusPersonId, quality }) : [];
+  return { library, all, quality, chosen, focusPersonId };
+}
+
 async function makeThemedMemories(userId: string, cred: Credential, day: string, summary: RunSummary): Promise<void> {
   const past = history(userId, day);
   if (past.madeToday >= MAX_NEW_PER_DAY) return;
@@ -139,11 +151,7 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
     if (made >= MAX_NEW_PER_DAY) break;
     if (plan.theme === "topic" && made > 0) break;
     const due = dueOf(userId, plan, day);
-    const library = await candidatesFor(cred, userId, plan, topics);
-    const all = library.filter((c) => !c.stacked);
-    const focusPersonId = plan.theme === "spotlight" ? plan.person.id : undefined;
-    const quality: Map<string, Quality> = all.length > 0 && !inQuietHours() ? await qualityFor(cred, all, { avoid, never, focusPersonId }, budget) : new Map();
-    const chosen = all.length > 0 ? pickPhotos(all, { count: photoCount(plan), ...span(plan, all), avoid, never, focusPersonId, quality }) : [];
+    const { library, all, quality, chosen, focusPersonId } = await choose(cred, userId, plan, topics, avoid, never, budget);
     if (chosen.length === 0) {
       insertSkipped(due);
       summary.skipped.push({ theme: plan.theme, reason: "too few good photos" });
@@ -162,6 +170,24 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
     proposeCreations(userId, published.rowId, plan.theme, { chosen, quality, videos, library, never }, memoryScore);
     summary.made.push({ memoryId: published.memoryId, theme: plan.theme, label, assets: chosen.length });
   }
+}
+
+// What each topic would show this person today, making nothing (no memory, skip or cooldown): its first title, how many photos are tagged, and the photos the morning run would pick.
+export async function previewTopics(userId: string): Promise<Array<{ topic: string; title: string; tagged: number; picked: string[] }>> {
+  const read = readKey(userId);
+  if ("reason" in read) throw new HttpError(409, "Turn themed memories on first.");
+  const topics = topicPhotos(userId);
+  const never = creationAssetIds(userId);
+  const avoid = recentlyUsed(userId, new Date(Date.now() - PICK.cooldownDays * 86_400_000).toISOString());
+  const budget = runBudget();
+  const previews = [];
+  for (const topic of TOPICS) {
+    const tagged = topics.get(topic.id)?.length ?? 0;
+    const plan: Plan = { theme: "topic", key: `topic:${topic.id}:preview`, topic, turn: 0 };
+    const picked = tagged >= ROTATION.minPhotos ? (await choose(read.cred, userId, plan, topics, avoid, never, budget)).chosen.map((c) => c.id) : [];
+    previews.push({ topic: topic.id, title: topic.titles[0]!, tagged, picked });
+  }
+  return previews;
 }
 
 // A plan as recorded: its key, whose (Spotlight) and the days it covers.

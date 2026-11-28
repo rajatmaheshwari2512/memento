@@ -1,11 +1,12 @@
 // Themed memories (services/memories.service.ts and its helpers).
 
+import type { Tag } from "./captions.types.ts";
 import type { Quality } from "./creations.types.ts";
 
 export type Theme = "trip" | "month" | "big_day" | "spotlight" | "topic";
 
 // A topic for the "more themes" memories (TOPICS in memories.constants.ts): photos the night captions tagged with any of `tags`, and with `words`, only those whose caption has one of them.
-export type Topic = { id: string; group: string; tags: readonly string[]; words?: readonly string[]; titles: readonly string[] };
+export type Topic = { id: string; group: string; tags: readonly Tag[]; words?: readonly string[]; titles: readonly string[] };
 
 // One photo or video as the timeline buckets describe it: enough to find days, trips and home.
 export type LibraryItem = {
