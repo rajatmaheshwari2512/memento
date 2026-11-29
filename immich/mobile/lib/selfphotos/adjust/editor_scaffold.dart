@@ -70,16 +70,13 @@ class EditorScaffold extends ConsumerWidget {
     final darkScheme = ref.watch(immichThemeProvider).dark;
     final screen = MediaQuery.sizeOf(context).height;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    Widget tools = SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Builder(builder: tool),
+    final tools = ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: !compact || keyboard > 0 ? (screen - keyboard) * 0.38 : double.infinity),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: Builder(builder: tool),
+      ),
     );
-    if (!compact || keyboard > 0) {
-      tools = ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: (screen - keyboard) * 0.38),
-        child: tools,
-      );
-    }
     return PopScope(
       canPop: !hasChanges && !saving,
       onPopInvokedWithResult: (didPop, result) async {

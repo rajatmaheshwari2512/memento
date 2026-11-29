@@ -1416,6 +1416,23 @@ void main() {
     expect(tester.getRect(find.byType(TextField)).bottom, lessThanOrEqualTo(_screen.height / _pixelRatio - _keyboard));
   });
 
+  testWidgets('the description keeps its focus when the keyboard opens after the tap', (tester) async {
+    await pumpPage(tester, RemoteAssetFactory.create());
+
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    tester.view.viewInsets = const FakeViewPadding(bottom: _keyboard * _pixelRatio);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.state<EditableTextState>(find.byType(EditableText)),
+      same(field),
+      reason: 'not rebuilt, which would close the keyboard',
+    );
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets('"edits left today" reads right for 0, 1 and several', (tester) async {
     final context = await localizedContext(tester);
 
