@@ -135,6 +135,29 @@ To see everything Memento changes in Immich's code: `git diff --stat "immich-$OL
 This was tried from v3.4.1 to v3.4.2, where nothing conflicted. A bigger release will have
 conflicts to fix by hand.
 
+### The app's database: Memento's step 36
+
+The Immich app keeps a small database on the phone. Memento adds one upgrade step to it,
+**version 36** (Immich v3.4.2's app ends at 35): the `device_checksum` column on the phone-photo
+and trashed-photo tables, and the `remote_asset_storage_saver_entity` table with its index. Storage
+saver needs them to count a phone photo as backed up by its smaller copy.
+
+If the new Immich release also raises the app's database version (`schemaVersion` in
+`immich/mobile/lib/data/db/main/database.dart`), the two will clash: both releases call their step
+36, and a phone that already ran Memento's 36 would skip Immich's. Before testing:
+
+1. Keep Immich's steps as they are, and move Memento's to come after Immich's last one (for
+   example, Immich ends at 37: Memento's becomes 38). In `database.dart`, set `schemaVersion` to
+   the new number and move Memento's step (the one that adds `device_checksum` and the Storage
+   saver table) to the new `fromNToN+1`.
+2. Make Memento's step safe to run on a phone that already has its columns from the old 36: check
+   that the column and table don't exist before adding them.
+3. Regenerate the schema files from `immich/mobile`: `mise run codegen:drift:migration` and
+   `mise run codegen:drift:schema`. They write `drift_schemas/main/drift_schema_vN.json`,
+   `lib/data/db/main/database.steps.dart` and the generated tests.
+4. Run the app's database migration tests, and install the new app over the old one on a test
+   phone to check its photos still count as backed up.
+
 ### 3. Set the new version
 
 1. See whether Immich's compose file changed: `git diff "immich-$OLD" "immich-$NEW" -- docker/docker-compose.yml`.
