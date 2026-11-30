@@ -46,8 +46,8 @@ export const GEMINI_TIMEOUT_MS = 180_000;
 export const EDIT_FILES_FOLDER = "edit-files";
 export const EDITS_LOW_DISK = "The server is low on disk space, so AI edits can't be made right now. An admin needs to free some space.";
 
-export const EDITS_AT_ONCE = 16;
-export const EDITS_WAITING = 48;
+export const EDITS_AT_ONCE = 64;
+export const EDITS_WAITING = 192;
 export const EDIT_WAIT_MS = 3 * 60_000;
 export const EDITS_TOO_MANY = "Memento is making a lot of AI edits right now. Try again in a minute.";
 export const EDITS_TOO_LONG = "Memento was busy with other AI edits for too long. Try again.";

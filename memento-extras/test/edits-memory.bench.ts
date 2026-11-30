@@ -115,7 +115,7 @@ async function oneRun(kind: "whole" | "area", n: number, immichUrl: string, gemi
     const statuses = await Promise.all(Array.from({ length: n }, edit));
     done = true;
     await sampling;
-    if (statuses.some((s) => s !== 201)) throw new Error(`edits failed: ${statuses.join(", ")}`);
+    if (statuses.some((s) => s !== 201)) throw new Error(`edits failed: ${statuses.filter((s) => s !== 201).join(", ")}\n${service.logs.split("\n").filter((l) => /error|fail|"status":5/i.test(l)).slice(-8).join("\n")}`);
     return { fresh, peak: Math.max(sampled, memory(pid).peak ?? 0), atGoogle: geminiMost };
   } finally {
     await service.stop();

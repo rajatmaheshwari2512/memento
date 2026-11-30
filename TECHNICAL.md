@@ -216,7 +216,7 @@ your data.
     file, a piece at a time. Only the small rest of the reply (its status and any text) is kept.
   - If you save, the result is uploaded to Immich from that file, as a stacked copy.
 
-  So 16 edits at once peak at about 180 MB inside the service's 1 GB cap (measured).
+  So 64 edits at once peak at about 320 MB inside the service's 1 GB cap (measured).
 - **Which size comes back.** Gemini's price depends on the size of the picture it returns, not on
   the photo you send. The size is chosen automatically: photos over about 5 megapixels (measured
   after any crop) get 4K, smaller ones get 2K. An admin can switch 4K off.
@@ -237,14 +237,14 @@ your data.
 | Monthly limit for everyone | Caps the bill. |
 | Failed edits | Not counted. |
 | Prepaid balance | The hard cap: Google stops when it runs out. |
-| Edits at once | At most 16 run at once and 48 may wait up to 3 minutes. This protects the server, not the bill. |
+| Edits at once | At most 64 run at once and 192 may wait up to 3 minutes, first come, first served. This protects the server, not the bill. |
 
 | Number | Value | How it was set |
 | --- | --- | --- |
 | Price per edit | about $0.034 (1K), $0.050 (2K), $0.113 (4K) | Measured on real edits. Reading the photo itself is about $0.002. |
 | 4K threshold | over about 5.25 MP | Judgment: clearly bigger than a 2K result (about 4.2 MP) plus a quarter. |
 | Limits | 10 a day per person, 75 a month in all | Judgment. |
-| Edits at once | 16 | Measured with a stand-in for Gemini: 8 at once peak at about 167 MB, 16 at about 175 MB, 24 asked (16 at Google) at about 181 MB. |
+| Edits at once | 64 | Measured with a stand-in for Gemini: 16 at once peak at about 180–260 MB, 64 at about 250–310 MB, 96 asked (64 at Google) at about 270–320 MB; each extra edit adds about 2–3 MB. |
 | Unsaved results kept | 1 hour | Judgment. |
 
 ### The model comparison
