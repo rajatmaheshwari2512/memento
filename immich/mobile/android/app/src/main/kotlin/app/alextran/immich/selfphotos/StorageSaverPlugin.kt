@@ -456,7 +456,7 @@ private class JpegHeaders(val xmp: String, val multiPicture: Boolean) {
     private val DEPTH_MARKERS = listOf("GDepth", "GImage")
     private val ULTRA_HDR_ITEMS = setOf("Primary", "GainMap")
     private val ITEM_SEMANTIC = Regex("""Item:Semantic="([^"]+)"""")
-    private const val XMP_PREFIX = "http:
+    private const val XMP_PREFIX = "http://ns.adobe.com/"
     private val MPF_PREFIX = byteArrayOf('M'.code.toByte(), 'P'.code.toByte(), 'F'.code.toByte(), 0)
 
     fun read(file: File): JpegHeaders {
