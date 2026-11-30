@@ -19,15 +19,14 @@ import re
 import sys
 from pathlib import Path
 
-# Keys (or key prefixes ending in "_") whose text stays as it is, in every language.
 KEEP = (
-    "buy",                         # "Purchase Immich"
-    "purchase_",                   # buying a product key from Immich (FUTO)
-    "official_immich_resources",   # links to Immich's docs, GitHub, chat
-    "obtainium_",                  # installing the app from Immich's GitHub releases
-    "support_",                    # Immich's official support channels
-    "my_immich_",                  # my.immich.app, Immich's link service
-    "version_announcement_",       # "A new version of Immich is available" (with release notes)
+    "buy",
+    "purchase_",
+    "official_immich_resources",
+    "obtainium_",
+    "support_",
+    "my_immich_",
+    "version_announcement_",
 )
 
 NAME = re.compile(r"(?<![/.\w-])Immich(?!\.app)")

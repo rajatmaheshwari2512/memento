@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Renders every Memento image (web app, Android and iPhone apps) from the SVGs in this folder, and
-# puts them into ../../immich under the file names Immich already uses (plus a few
-# new ones for dark mode). Uses only macOS's built-in sips, which renders SVG with a
-# transparent background. Run after changing an SVG here, then rebuild.
-#
-# The mark: a photo frame whose two peaks spell M, and a small sun, in one colour:
-#   memento-mark-light.svg   black, for light mode      memento-mark-dark.svg   white, for dark mode
-#   memento-mark-auto.svg    browser tab: black, white when the system is in dark mode
-#   memento-home-*.svg       home-screen tiles (they need a background): white / near-black
-#   memento-inline-*, memento-stacked-*, memento-wordmark-*   with the name, light / dark
-#   memento-splash-android12-*.svg   Android 12+ splash (Android shows the middle as a circle)
-#   memento-glyph-white.svg  notification icon (Android always draws it as a white silhouette)
-#
 # Usage: apps/brand/render.sh
 set -euo pipefail
 
@@ -23,7 +10,6 @@ res="$mobile/android/app/src/main/res"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# render <svg> <width> <height> <out.png>: renders an SVG at that size, background transparent.
 render() {
   python3 -I - "$1" "$2" "$3" "$tmp/in.svg" <<'PY'
 import re, sys
@@ -46,7 +32,6 @@ for t in light dark; do
 done
 render "$brand/memento-glyph-white.svg" 1024 1024 "$tmp/glyph.png"
 
-# --- web app (web/static, web/src/lib/assets/memento) ---
 cp "$brand"/memento-{mark-light,mark-dark,inline-light,inline-dark,stacked-light,stacked-dark}.svg "$web/src/lib/assets/memento/"
 cp "$brand/memento-mark-auto.svg" "$web/static/icon.svg"
 resize "$tmp/home-light.png" 180 "$web/static/apple-icon-180.png"
@@ -65,9 +50,8 @@ for size, data in zip((16, 32, 48), imgs):
 open(out, "wb").write(struct.pack("<HHH", 0, 1, len(imgs)) + entries + blobs)
 EOF
 
-# --- Android app: images used inside the app (mobile/assets) ---
-cp "$tmp/mark-light.png" "$mobile/assets/immich-logo.png"          # light mode (and the default)
-cp "$tmp/mark-dark.png" "$mobile/assets/memento-logo-dark.png"     # dark mode (new)
+cp "$tmp/mark-light.png" "$mobile/assets/immich-logo.png"
+cp "$tmp/mark-dark.png" "$mobile/assets/memento-logo-dark.png"
 for t in light dark; do
   cp "$tmp/inline-$t.png" "$mobile/assets/immich-logo-inline-$t.png"
   cp "$tmp/wordmark-$t.png" "$mobile/assets/immich-text-$t.png"
@@ -78,7 +62,6 @@ resize "$tmp/home-light.png" 324 "$mobile/assets/immich-logo-android-adaptive-ic
 resize "$tmp/mark-light.png" 320 "$mobile/assets/immich-splash.png"
 cp "$tmp/splash12-light.png" "$mobile/assets/immich-splash-android12.png"
 
-# --- Android app: launcher icon fallbacks, splash screens, notification icon ---
 for pair in mdpi:48:80:288:24 hdpi:72:120:432:36 xhdpi:96:160:576:48 xxhdpi:144:240:864:72 xxxhdpi:192:320:1152:96; do
   IFS=: read -r d launcher splash splash12 notify <<<"$pair"
   resize "$tmp/home-light.png" "$launcher" "$res/mipmap-$d/ic_launcher.png"
@@ -89,7 +72,6 @@ for pair in mdpi:48:80:288:24 hdpi:72:120:432:36 xhdpi:96:160:576:48 xxhdpi:144:
   resize "$tmp/glyph.png" "$notify" "$res/drawable-$d/notification_icon.png"
 done
 
-# --- iPhone app: app icon (every size its Contents.json lists), launch screen ---
 xcassets="$mobile/ios/Runner/Assets.xcassets"
 for icon in "$xcassets/AppIcon.appiconset/"*.png; do
   resize "$tmp/home-light.png" "$(basename "$icon" .png)" "$icon"
@@ -99,7 +81,6 @@ for pair in :80 @2x:160 @3x:240; do
   resize "$tmp/mark-light.png" "$size" "$xcassets/LaunchImage.imageset/LaunchImage$scale.png"
   resize "$tmp/mark-dark.png" "$size" "$xcassets/LaunchImage.imageset/LaunchImageDark$scale.png"
 done
-# The launch background is the Android launcher icon's background colour (memento_colors.xml).
 for pair in values:background values-night:darkbackground; do
   IFS=: read -r values name <<<"$pair"
   color="$(sed -n 's/.*"memento_launcher_background">#FF\([0-9A-Fa-f]\{6\}\)<.*/\1/p' "$res/$values/memento_colors.xml")"

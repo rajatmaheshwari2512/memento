@@ -1,12 +1,3 @@
-# The steps apps/android/build.sh and apps/ios/build.sh share. Sourced by them, after they set
-# repo (this repo), src (its immich/) and env_file (the settings file):
-#   env_value NAME          NAME's value in the settings file, or nothing
-#   save_build_inputs       keeps a copy of the lock files and i18n/ that the build rewrites
-#   restore_build_inputs    puts them back (from the build script's EXIT trap)
-#   generate_code           Memento's texts, the API client, Flutter packages and generated code;
-#                           ends in $src/mobile
-
-# env_value NAME: NAME's value in the settings file, or nothing.
 env_value() {
   [ -f "$env_file" ] || return 0
   sed -n "s/^[[:space:]]*$1=//p" "$env_file" | tail -n 1 |
@@ -34,7 +25,6 @@ restore_build_inputs() {
 }
 
 generate_code() {
-  # Memento branding for the UI texts (all languages), only for this build.
   python3 -I "$repo/apps/brand/rebrand-i18n.py" "$src"
 
   echo "== Generating the API client"

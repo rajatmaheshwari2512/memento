@@ -1,16 +1,6 @@
 #!/usr/bin/env bash
-# Run before pushing: fails if a file that would be committed (tracked, or untracked and not
-# ignored) holds one of your private strings or a value from .env, in its text or its name.
-#
 #   scripts/privacy-check.sh
 #   PRIVACY_PATTERNS=/path/to/patterns.txt scripts/privacy-check.sh
-#
-# Patterns file (default private/privacy-patterns.txt, never committed): one string per line,
-# matched anywhere, ignoring case. Blank lines and lines starting with # are skipped.
-# .env values of 8 characters or more are matched as they are; only file:line and the name
-# of the setting are shown, never the value.
-# Not checked: TZ, DEV_TZ, AWS_REGION, ANDROID_KEYSTORE_PATH and ANDROID_KEYSTORE_ALIAS.
-# Exit: 0 nothing found, 1 something found, 2 the check couldn't run.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,8 +28,6 @@ tr '\0' '\n' < "$work/files.z" > "$work/files"
 count=$(tr -cd '\0' < "$work/files.z" | wc -c | tr -d ' ')
 [ "$(wc -l < "$work/files" | tr -d ' ')" = "$count" ] || cant_run "A file name has a line break in it: rename it first."
 
-# scan LIST [-i]: the files whose name or text matches a string in LIST, into $work/hits
-# (one "name: <path>", "<path>:<line>" or "<path> (binary)" per line).
 scan() {
   local list=$1 status path line
   shift

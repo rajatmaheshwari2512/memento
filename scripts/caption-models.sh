@@ -1,13 +1,6 @@
 #!/bin/sh
-# On the big caption machine: run N copies of the caption model (llama-server), T threads each,
-# P photos at once each, on ports 8080 upwards.
-#   sh caption-models.sh 8 8 1                  # 8 copies x 8 threads, listening on 127.0.0.1
-#   HOST=<private-address> sh caption-models.sh 8 8 1   # listening on the machine's private network address
-# HOST is the address the models listen on (default 127.0.0.1). Never use a public address.
-# Needs Docker. Before the first run, download the model's image part (the F16 file) once:
-#   sudo docker run --rm -v llama-cache:/root/.cache alpine wget -q -O /root/.cache/mmproj-F16.gguf \
-#     https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/mmproj-F16.gguf
-# Run it again to restart the copies with other numbers. Each copy uses about 2.5 GB of memory.
+#   sh caption-models.sh 8 8 1                  # 8 copies x 8 threads
+#   HOST=<private-address> sh caption-models.sh 8 8 1
 N=$1; T=$2; P=$3
 HOST=${HOST:-127.0.0.1}
 LLAMA=ghcr.io/ggml-org/llama.cpp:server@sha256:5b43086e3ba7ea5794d72904654f6cd41224a9b1c6ac0398f4940ee380d30f23

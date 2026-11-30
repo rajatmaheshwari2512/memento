@@ -1,28 +1,22 @@
 #!/usr/bin/env bash
-# Memento's one command (docs/setup-dev.md).
-#
 #   ./memento dev up                             start dev, then print the login link
-#   ./memento dev down                           stop it; the data stays
+#   ./memento dev down                           stop it
 #   ./memento dev reset                          stop it and delete .local/dev/
-#   ./memento dev logs [service] [--no-follow]   the logs: all, or one (memento-extras, immich-server, ...)
+#   ./memento dev logs [service] [--no-follow]   the logs
 #   ./memento dev status                         what's running, and the link
-#   ./memento dev sample-memories                add two "on this day" memories, one with a Memento title
-#   ./memento dev config immich|memento [options]   the merged compose files (shows dev's secrets)
+#   ./memento dev sample-memories                add two "on this day" memories
+#   ./memento dev config immich|memento [options]   the merged compose files
 #
-#   ./memento prod check                         what's missing in .env, and which optional parts are on; changes nothing
-#   ./memento prod setup                         installs the tools, fills in the generated settings, makes the server,
-#                                                DNS and backup bucket (Terraform: shows the plan, asks), then deploys
+#   ./memento prod check                         what's missing in .env
+#   ./memento prod setup                         tools, settings, server, DNS, backup bucket, deploy
 #   ./memento prod deploy [--web] [ansible-playbook options]
-#                                                sets up the server (Ansible); builds the website first if it isn't
-#                                                built, or with --web (a new build is a new website on the server)
-#   ./memento prod dry-run                       what deploy and Terraform would change (--check, plan); changes nothing
-#   ./memento prod update <version>              runs a release (like v1.2.0) on the server: checks its images are there,
-#                                                shows what would change, asks, then sets MEMENTO_VERSION in .env and deploys
+#   ./memento prod dry-run                       what deploy and Terraform would change
+#   ./memento prod update <version>              run a release on the server
 #
-#   ./memento android                            builds the Android app (apps/android/build.sh)
-#   ./memento android keystore                   makes the app's signing key, if there's none
+#   ./memento android                            build the Android app
+#   ./memento android keystore                   make the app's signing key
 #
-# Settings: .env (see .env.example), or for one run: DEV_ML=0 ./memento dev up
+# Settings: .env, or for one run: DEV_ML=0 ./memento dev up
 # Another settings file: MEMENTO_ENV_FILE=/path/to/file ./memento ...
 set -euo pipefail
 
@@ -49,14 +43,12 @@ fail() {
   exit 1
 }
 
-# file_value NAME FILE: NAME's value in FILE (KEY=value lines; the last one counts), or nothing.
 file_value() {
   [ -f "$2" ] || return 0
   sed -n "s/^[[:space:]]*$1=//p" "$2" | tail -n 1 |
     sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
 }
 
-# setting NAME [default]: from the environment, else from the settings file, else the default.
 setting() {
   local value
   value=$(printenv "$1" 2>/dev/null || true)
@@ -175,7 +167,6 @@ memento_compose() {
 
 immich_profiles() { if [ "$ml" = 1 ]; then printf '%s\n' --profile ml; fi; }
 
-# foreign_dirs PROJECT DIR: the folders of PROJECT's containers that aren't DIR.
 foreign_dirs() {
   docker ps -a --filter "label=com.docker.compose.project=$1" \
     --format '{{.Label "com.docker.compose.project.working_dir"}}' | sort -u | grep -v -x -F "$2" || true
@@ -326,7 +317,6 @@ download_reader() {
   done
 }
 
-# Sets reader_dir: READER_MODEL_DIR, else the download; empty if none.
 find_reader() {
   local dir file
   reader_dir=""
@@ -509,9 +499,6 @@ config() {
   esac
 }
 
-# ── prod ────────────────────────────────────────────────────────────────────────────────────────
-
-# value NAME [default]: NAME from the settings file only (never the shell), else the default.
 value() {
   local v
   v=$(file_value "$1" "$env_file")
@@ -521,7 +508,6 @@ value() {
 expand_home() { case "$1" in "~"/*) printf '%s' "$HOME/${1#"~/"}" ;; *) printf '%s' "$1" ;; esac; }
 is_ipv4() { [[ $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; }
 
-# oci_value KEY: KEY in the OCI_CONFIG_PROFILE section of ~/.oci/config, or nothing.
 oci_value() {
   [ -f "$HOME/.oci/config" ] || return 0
   awk -v section="[$(value OCI_CONFIG_PROFILE DEFAULT)]" -v key="$1" '
@@ -539,8 +525,6 @@ load_prod() {
   plan_file="$root/infra/memento.tfplan"
 }
 
-# Sets which optional parts are on (1) or off (0), from the settings file: oracle (setup makes the
-# Oracle server), dns (Cloudflare), backups (Ansible's nightly backup), aws (setup makes the bucket).
 prod_parts() {
   domain=$(value MEMENTO_DOMAIN)
   server_host=$(value SERVER_HOST)
@@ -559,9 +543,6 @@ prod_parts() {
   release_settings
 }
 
-# Sets release (MEMENTO_VERSION: the release the server runs; empty: built from this checkout) and
-# images (where releases' images are: MEMENTO_IMAGES, else ghcr.io/<owner> from the git remote
-# origin on GitHub, else empty; in lower case, without a / at the end).
 release_settings() {
   local owner
   release=$(value MEMENTO_VERSION)
@@ -574,14 +555,12 @@ release_settings() {
   images=$(printf '%s' "$images" | tr '[:upper:]' '[:lower:]' | sed 's#/*$##')
 }
 
-# Notes about the settings for a release: READER_MODEL_DIR isn't used.
 release_notes() {
   if [ -n "$release" ] && [ -n "$(value READER_MODEL_DIR)" ]; then
     say "  NOTE: READER_MODEL_DIR is set, but a release doesn't use it: its reader image has the model."
   fi
 }
 
-# check_release VERSION: adds to problems what's wrong with running release VERSION.
 check_release() {
   [[ $1 =~ ^v[0-9][0-9A-Za-z._-]*$ ]] ||
     problems+=("MEMENTO_VERSION: \"$1\" isn't a release's tag, like v1.2.0 (empty: built from this checkout).")
@@ -592,7 +571,6 @@ check_release() {
   fi
 }
 
-# Fills problems (for the person to fix) and todos (setup fills them in).
 check_settings() {
   local v profile key cidr
   problems=() todos=()
@@ -744,7 +722,6 @@ need_ready() {
   fi
 }
 
-# set_value NAME VALUE: writes NAME=VALUE into the settings file, on NAME's last line, else at the end.
 set_value() {
   local line tmp
   line=$(grep -n "^[[:space:]]*$1=" "$env_file" | tail -n 1 | cut -d: -f1 || true)
@@ -759,12 +736,10 @@ set_value() {
   say "  $1 added to $env_file"
 }
 
-# fill NAME VALUE: set_value, only when NAME is empty.
 fill() { if [ -z "$(value "$1")" ]; then set_value "$1" "$2"; fi; }
 
 new_secret() { openssl rand -base64 32 2>/dev/null || head -c 32 /dev/urandom | base64; }
 
-# secret_names: the settings fill_secrets makes, when empty.
 secret_names() {
   printf '%s\n' IMMICH_DB_PASSWORD MEMENTO_SECRET
   if [ "$new_bucket" = 1 ]; then printf '%s\n' BACKUP_CRYPT_PASSWORD_OBSCURED BACKUP_CRYPT_PASSWORD2_OBSCURED; fi
@@ -802,7 +777,6 @@ fill_secrets() {
   fi
 }
 
-# Installs what's missing: Ansible, Terraform when a Terraform part is on, rclone for new backup passwords.
 install_tools() {
   local tool missing=() wanted=(ansible-playbook)
   if [ "$terraform_on" = 1 ]; then wanted+=(terraform); fi
@@ -849,7 +823,6 @@ Ansible: docs.ansible.com; rclone: rclone.org/install), then run this again."
   fi
 }
 
-# tf ARGS...: terraform in infra/, with only the settings it needs from the settings file.
 tf() {
   (
     while IFS= read -r name; do unset "$name"; done < <(env | sed -nE 's/^((TF_VAR|AWS|CLOUDFLARE|OCI)_[A-Za-z0-9_]*)=.*/\1/p')
@@ -881,8 +854,6 @@ set_tf_env() {
   fi
 }
 
-# Stops when Terraform's state has a part that .env now turns off: Terraform would delete it.
-# Keeps the state's addresses in tf_state ("" without infra/terraform.tfstate).
 check_state() {
   local state
   tf_state=""
@@ -911,7 +882,6 @@ tf_ready() {
   check_state
 }
 
-# The plan, shown, then applied only after the person types yes (new server, for a new server).
 terraform_apply() {
   local rc=0 verdict refused answer confirm=yes
   vm_created=0
@@ -961,8 +931,6 @@ To do it anyway, run terraform in infra/ yourself."
   rm -f "$plan_file"
 }
 
-# After Terraform: the backup user's keys into .env; deploy_host, the Oracle server's address for the
-# deploy, when it's new or MEMENTO_DOMAIN doesn't point at it yet.
 after_terraform() {
   local ip
   deploy_host=""
@@ -981,7 +949,6 @@ after_terraform() {
   fi
 }
 
-# wait_for_ssh ADDRESS: waits until ADDRESS answers on port 22, at most 5 minutes.
 wait_for_ssh() {
   say "Waiting for the server at $1 to answer on port 22 (up to 5 minutes)..."
   python3 -I -c 'import socket, sys, time
@@ -1074,9 +1041,6 @@ prod_dry_run() {
   ansible_run site.yml --check
 }
 
-# prod update VERSION: runs release VERSION on the server. Checks its four images can be pulled
-# without logging in (as the server pulls them), shows what the deploy would change, asks for yes,
-# then sets MEMENTO_VERSION in the settings file (that line only) and deploys.
 prod_update() {
   local version=${1-} log answer release_immich packages="github.com/<owner>?tab=packages"
   if [ $# -ne 1 ] || [ -z "$version" ]; then fail "Usage: ./memento prod update <version>, a release's tag like v1.2.0."; fi
@@ -1127,8 +1091,6 @@ public ($packages → the package → Package settings → Change visibility). N
   set_value MEMENTO_VERSION "$version"
   prod_deploy
 }
-
-# ── android ─────────────────────────────────────────────────────────────────────────────────────
 
 load_android() {
   keystore=$(expand_home "$(value ANDROID_KEYSTORE_PATH "$HOME/.config/memento/android/memento.jks")")

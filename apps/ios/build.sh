@@ -1,24 +1,7 @@
 #!/usr/bin/env bash
-# Builds the Memento iPhone app from source: for the iOS simulator, or onto a plugged-in iPhone.
-# The full guide is docs/setup-iphone.md.
-#
-#   Source: ../../immich   (Immich's code with Memento's changes, in this repo)
-#
-# One-time setup:
-#   - a Mac with Xcode, opened once, its licence accepted and its iOS simulator installed
-#   - CocoaPods: brew install cocoapods
-#   - tools at the versions Immich pins, installed with mise from inside the repo
-#     (no other tools from Immich's config):
-#       cd immich && for f in mise.toml mobile/mise.toml native/mise.toml; do mise trust "$f"; done
-#       cd mobile && mise install aqua:flutter/flutter java rust
-#       cd .. && mise install node pnpm npm:@openapitools/openapi-generator-cli
-#       cd native && mise install rust
-#   - for an iPhone: your Apple ID in Xcode (Settings → Apple Accounts), and
-#     MEMENTO_IOS_BUNDLE_ID, MEMENTO_IOS_TEAM_ID and MEMENTO_IOS_FREE_SIGNING in .env
-#
-# Usage: apps/ios/build.sh           builds for the simulator and says how to open it there
-#        apps/ios/build.sh device    builds for the plugged-in iPhone, installs and opens it
-#        MEMENTO_ENV_FILE=/path/to/file apps/ios/build.sh   (settings from another file than .env)
+# Usage: apps/ios/build.sh           simulator
+#        apps/ios/build.sh device    plugged-in iPhone
+#        MEMENTO_ENV_FILE=/path/to/file apps/ios/build.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -60,7 +43,6 @@ if [ "$target" = device ] && { [ -z "$bundle_id" ] || [ -z "$team_id" ]; }; then
   exit 1
 fi
 
-# The app ID, team and entitlements, through Immich's own override of ios/Signing.xcconfig.
 if [ -n "$bundle_id" ]; then
   {
     echo "// Written by apps/ios/build.sh from MEMENTO_IOS_* in .env, on each build."

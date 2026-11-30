@@ -1,19 +1,3 @@
-# Builds a Memento release from each push to main that has a feat or fix since the last release,
-# or by hand (Actions → Release → Run workflow, on main). Other pushes stop after the first job
-# (queued behind a release that's still building).
-# The version comes from the commit messages (Conventional Commits): fix: or perf: → 1.0.1,
-# feat: → 1.1.0, feat!: or a BREAKING CHANGE: footer → 2.0.0. Each fork builds its own, into its own packages.
-#
-#   Images, for linux/amd64 and linux/arm64, at ghcr.io/<owner>/<name>:<version>:
-#     memento-server     Immich's server image with Memento's website in it
-#     memento-extras     Memento's service
-#     memento-reader     Ask's reader, with its model
-#     memento-creations  the creations container
-#   A GitHub Release and tag v<version>: notes from the commits, the website (.tar.gz), the
-#   Android app (.apk) and SHA256SUMS.
-#
-# Servers never follow it by themselves: ./memento prod update <version> (docs/upgrades.md).
-# The app is signed with the "release" environment's ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEYSTORE_ALIAS; without them the release has no app.
 name: Release
 
 on:

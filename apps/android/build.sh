@@ -1,24 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Immich Android app WITH our AI edit changes: "Immich AI"
-# (app.alextran.immich.selfphotos), which installs next to the official Play Store app.
-#
-#   Source: ../../immich   (Immich's code with Memento's changes, in this repo)
-#   Output: dist/memento-<immich version>-<commit>.apk   (arm64 phones)
-#
-#
-# One-time setup:
-#   - tools at the versions Immich pins, installed with mise from inside the repo
-#     (no other tools from Immich's config):
-#       cd immich && for f in mise.toml mobile/mise.toml native/mise.toml; do mise trust "$f"; done
-#       cd mobile && mise install aqua:flutter/flutter java rust
-#       cd .. && mise install node pnpm npm:@openapitools/openapi-generator-cli
-#       cd native && mise install rust
-#   - brew install --cask android-commandlinetools, and its licenses accepted
-#   - the signing key and its password: ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_ALIAS and
-#     ANDROID_KEYSTORE_PASSWORD in .env (./memento android keystore makes one)
-#
 # Usage: apps/android/build.sh   (or ./memento android)
-#        MEMENTO_ENV_FILE=/path/to/file apps/android/build.sh   (settings from another file than .env)
+#        MEMENTO_ENV_FILE=/path/to/file apps/android/build.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -69,7 +51,6 @@ export ALIAS="$key_alias" ANDROID_KEY_PASSWORD="$password" ANDROID_STORE_PASSWOR
 generate_code
 
 echo "== Making sure Gradle itself is downloaded"
-# Fetches Gradle with curl into the folder the launcher looks in.
 dist_url="$(sed -n 's/^distributionUrl=//p' android/gradle/wrapper/gradle-wrapper.properties | sed 's/\\:/:/g')"
 dist_name="$(basename "$dist_url" .zip)"
 dist_hash="$(python3 -I -c 'import hashlib,sys

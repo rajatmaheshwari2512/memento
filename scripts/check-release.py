@@ -1,11 +1,4 @@
-# Checks that a Memento release's four images can be pulled without logging in, as a server
-# pulls them, for both linux/amd64 and linux/arm64. Used by ./memento prod update and by the
-# release workflow.
-#
 #   python3 -I scripts/check-release.py <images> <version>     like: ghcr.io/<owner> v1.2.0
-#
-# Prints one line per image. Exit: 0 all there, 1 one or more missing, not public or not for both
-# platforms, 2 the registry couldn't be reached or answered with an error (try again).
 import json
 import re
 import sys

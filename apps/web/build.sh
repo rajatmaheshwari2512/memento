@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# Builds Immich's web app WITH Memento's changes, using Immich's own build image in
-# Docker.
-#
-#   Source: ../../immich   (Immich's code with Memento's changes, in this repo)
-#   Output: dist/<immich version>/            the web app (static files)
-#           dist/<immich version>.build.json  which release and commit it came from
-#
 # Usage: apps/web/build.sh
-#        WEB_BUILD_DIR=/some/folder apps/web/build.sh   (build into another folder than dist/)
+#        WEB_BUILD_DIR=/some/folder apps/web/build.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -26,7 +19,6 @@ if [ -n "$(git -C "$repo" status --porcelain -- immich)" ]; then
   commit="$commit-uncommitted"
 fi
 
-# Memento branding for the UI texts (all languages), only for this build.
 cid=""
 i18n_copy="$(mktemp -d)"
 cp -R "$src/i18n/." "$i18n_copy/"
