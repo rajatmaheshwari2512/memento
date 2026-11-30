@@ -50,6 +50,10 @@ export const RULES: Record<string, Rule> = {
     kind: "boolean", section: "Memories", title: "More memory themes",
     subtitle: "Memories from what's in the photos (food, pets, scenery and more), at least every 2 days.",
   },
+  "themedMemories.peopleAndCalendar": {
+    kind: "boolean", section: "Memories", title: "People and calendar memories",
+    subtitle: "People over the years and together, best moments, seasons, the year, Diwali and Holi.",
+  },
   "creations.enabled": {
     kind: "boolean", section: "Memories", title: "Make collages, recap videos, animations and cinematic photos",
     subtitle: "Once a week, from the week's best memory, saved to the person's library.",

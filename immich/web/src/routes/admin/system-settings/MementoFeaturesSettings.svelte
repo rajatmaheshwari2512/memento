@@ -189,6 +189,14 @@
                 isEdited={edit.themedMemories.topics !== saved.themedMemories.topics}
               />
 
+              <SettingSwitch
+                title="People and calendar memories"
+                subtitle="People over the years and together, best moments, seasons, the year, Diwali and Holi."
+                disabled={!edit.themedMemories.enabled}
+                bind:checked={edit.themedMemories.peopleAndCalendar}
+                isEdited={edit.themedMemories.peopleAndCalendar !== saved.themedMemories.peopleAndCalendar}
+              />
+
               <hr />
 
               <SettingSwitch

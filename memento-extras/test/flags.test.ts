@@ -90,7 +90,7 @@ test("reading flags needs a login, and shows the env limits as defaults", async 
   assert.equal(status, 200);
   assert.deepEqual(body.flags, {
     gemini: { enabled: true, tools: true, allow4k: true, dailyLimitPerUser: 3, monthlyLimitTotal: 5 },
-    themedMemories: { enabled: true, topics: false },
+    themedMemories: { enabled: true, topics: false, peopleAndCalendar: false },
     creations: { enabled: true },
     liveAlbums: { enabled: true },
     askPhotos: { enabled: true, trainedReader: true, places: true },
@@ -236,8 +236,8 @@ test("GET /admin/settings describes every setting, for the app's Memento admin (
     body.settings.map((s: { key: string }) => s.key),
     [
       "gemini.enabled", "gemini.tools", "gemini.allow4k", "gemini.dailyLimitPerUser", "gemini.monthlyLimitTotal", "liveAlbums.enabled",
-      "askPhotos.enabled", "askPhotos.trainedReader", "askPhotos.places", "themedMemories.enabled", "themedMemories.topics", "creations.enabled",
-      "captions.enabled", "adjust.enabled", "reduceNoise.enabled", "storageSaver.enabled",
+      "askPhotos.enabled", "askPhotos.trainedReader", "askPhotos.places", "themedMemories.enabled", "themedMemories.topics",
+      "themedMemories.peopleAndCalendar", "creations.enabled", "captions.enabled", "adjust.enabled", "reduceNoise.enabled", "storageSaver.enabled",
     ],
   );
   for (const setting of body.settings as Array<{ key: string; section: string; title: string; subtitle: string }>) {
@@ -247,6 +247,21 @@ test("GET /admin/settings describes every setting, for the app's Memento admin (
   }
   const daily = body.settings[3];
   assert.deepEqual([daily.kind, daily.min, daily.max], ["int", 0, 1000]);
+});
+
+test("People and calendar memories: a switch under Memories, off by default, an admin can turn it on and off", async () => {
+  const { body } = await call("GET", "/admin/settings", { cookie: ADMIN_COOKIE });
+  const setting = body.settings.find((s: { key: string }) => s.key === "themedMemories.peopleAndCalendar");
+  assert.deepEqual([setting.kind, setting.section, setting.title], ["boolean", "Memories", "People and calendar memories"]);
+  assert.equal(body.defaults.themedMemories.peopleAndCalendar, false);
+
+  assert.equal((await setFlags({ themedMemories: { peopleAndCalendar: 1 } })).status, 400);
+  assert.equal((await setFlags({ themedMemories: { peopleAndCalendar: true } }, USER_COOKIE)).status, 403);
+  const on = await setFlags({ themedMemories: { peopleAndCalendar: true } });
+  assert.equal(on.status, 200);
+  assert.deepEqual(on.body.flags.themedMemories, { enabled: true, topics: false, peopleAndCalendar: true });
+  assert.equal((await call("GET", "/flags", { cookie: USER_COOKIE })).body.flags.themedMemories.peopleAndCalendar, true);
+  assert.equal((await setFlags({ themedMemories: { peopleAndCalendar: false } })).body.flags.themedMemories.peopleAndCalendar, false);
 });
 
 test("Adjust has its own switch in the Editing section, on by default, and an admin can turn it off", async () => {
