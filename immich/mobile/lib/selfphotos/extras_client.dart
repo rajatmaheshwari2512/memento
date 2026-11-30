@@ -53,8 +53,7 @@ class ExtrasClient {
     return _decode(response);
   }
 
-  /// POSTs raw bytes, e.g. a photo, with their own type (also a type other sites can't send, like
-  /// JSON), and returns the decoded answer.
+  /// POSTs raw bytes, e.g. a photo, with their own type, and returns the decoded answer.
   Future<Object?> upload(String path, Uint8List bytes, String contentType) async {
     final response = await NetworkRepository.client.post(
       uri(path),

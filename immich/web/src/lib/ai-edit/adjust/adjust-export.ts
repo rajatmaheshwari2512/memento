@@ -94,7 +94,7 @@ const hasVisiblePixel = (pixels: Uint8ClampedArray) => {
 export const toBlob = (canvas: HTMLCanvasElement, type: string) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, JPEG_QUALITY));
 
-// PNG originals stay PNG (they may have transparent parts); everything else becomes a JPEG.
+// PNG originals stay PNG; everything else becomes a JPEG.
 export const copyType = (asset: AssetResponseDto) =>
   /\.png$/i.test(asset.originalFileName) ? ('image/png' as const) : ('image/jpeg' as const);
 

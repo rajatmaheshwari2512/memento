@@ -91,7 +91,7 @@ class ReduceNoiseFollower {
   final ReduceNoiseService _service;
   final Duration interval;
 
-  /// An hour: the server's longest wait and cleaning together.
+  /// An hour.
   final Duration giveUpAfter;
   final _following = <String>{};
 

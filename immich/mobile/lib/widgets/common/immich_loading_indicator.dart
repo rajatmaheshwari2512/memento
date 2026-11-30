@@ -11,7 +11,7 @@ class ImmichLoadingIndicator extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    // SelfPhotos: the Memento logo pulses instead of spinning.
+    // SelfPhotos: the Memento logo pulses.
     final logoAnimationController = useAnimationController(duration: const Duration(milliseconds: 1400));
     unawaited(logoAnimationController.repeat(reverse: true));
 
@@ -53,7 +53,7 @@ class GradientBorderPainter extends CustomPainter {
   final double animation;
   final double strokeWidth;
   final double opacity = 0.7;
-  // SelfPhotos: neutral greys to match the black-and-white Memento mark, instead of Immich's five colours.
+  // SelfPhotos: neutral greys.
   final colors = [
     const Color(0xFF9E9E9E),
     const Color(0xFF616161),

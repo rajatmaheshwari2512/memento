@@ -16,7 +16,6 @@ import 'package:immich_mobile/selfphotos/extras_client.dart';
 import 'package:immich_mobile/selfphotos/work_folder.dart';
 import 'package:path/path.dart' as p;
 
-// Small enough for any phone GPU even when turned (a tile's source part is up to √2 bigger).
 const _tileSize = 1024;
 
 const _maxPart = 2048;

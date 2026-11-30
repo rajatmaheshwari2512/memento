@@ -185,7 +185,7 @@ Float32List feather(Float32List alpha, int width, int height, int radius) {
   return soft;
 }
 
-/// The highlighted area: white with soft edges on transparent, small (it's stretched to any size),
+/// The highlighted area: white with soft edges on transparent,
 /// and the part of the photo it covers (0–1), or null when it covers nothing.
 class AiMask {
   final ui.Image image;
