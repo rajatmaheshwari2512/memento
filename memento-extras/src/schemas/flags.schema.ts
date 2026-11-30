@@ -8,67 +8,67 @@ import { HttpError } from "../utils/http-error.ts";
 export const RULES: Record<string, Rule> = {
   "gemini.enabled": {
     kind: "boolean", section: GEMINI_SECTION, title: "Enable Gemini AI edits",
-    subtitle: "Off hides the AI Edit button on the web and in the app, and the server refuses AI edits. Saved edits stay.",
+    subtitle: "AI Edit on the web and in the app. Off hides it; saved edits stay.",
   },
   "gemini.tools": {
     kind: "boolean", section: GEMINI_SECTION, title: "Enable AI tools: presets and highlighting",
-    subtitle: "Preset edits in the photo editor (Unblur, Enhance, Better sky, styles and more; up to 3 in one edit), and brushing over an area to edit just that area; only the brushed area is pasted onto the original. Each costs like any AI edit. Off hides them, and the server refuses highlighted edits. Typed instructions still work while AI edits are on.",
+    subtitle: "Preset edits (Unblur, Enhance, Better sky…) and brushing over an area to edit just that part. Each costs like an AI edit.",
   },
   "gemini.allow4k": {
     kind: "boolean", section: GEMINI_SECTION, title: "Allow full quality (4K)",
-    subtitle: "Phone photos are edited at 4K (about ₹12 an edit). Off: every edit is 2K, about 4 megapixels (about ₹5).",
+    subtitle: "Edits phone photos at 4K (about ₹12 each). Off: 2K (about ₹5).",
   },
   "gemini.dailyLimitPerUser": {
     kind: "int", min: 0, max: 1000, section: GEMINI_SECTION, title: "AI edits per person per day",
-    subtitle: "Resets at midnight. Everyone's default; Memento admin can set a different one for a person.",
+    subtitle: "Resets at midnight. Memento admin can set a different limit for one person.",
   },
   "gemini.monthlyLimitTotal": {
     kind: "int", min: 0, max: 10000, section: GEMINI_SECTION, title: "AI edits per month, everyone together",
-    subtitle: "A cap on the monthly Gemini bill. The prepaid Google balance is the hard stop.",
+    subtitle: "Caps the monthly Gemini bill.",
   },
   "liveAlbums.enabled": {
     kind: "boolean", section: "Live Albums", title: "Enable live albums",
-    subtitle: "Off hides the Live albums page, stops the checks and refuses changes. Live albums stay, as normal albums with all their photos.",
+    subtitle: "Albums that fill themselves with photos of chosen people. Off: they stay as normal albums.",
   },
   "askPhotos.enabled": {
     kind: "boolean", section: "Ask Photos", title: "Enable Ask Photos",
-    subtitle: "Off hides the Ask search type and the server refuses questions. Captions stay. Nothing leaves our servers either way.",
+    subtitle: "Search by asking a question. Nothing leaves our servers.",
   },
   "askPhotos.trainedReader": {
     kind: "boolean", section: "Ask Photos", title: "Read questions with the trained model",
-    subtitle: "A small model trained on Hinglish and English reads each question: people, dates, places, newest or oldest, videos, favourites. Off, or if the model is slow or down, the question goes to Immich's search as it is, without those. It runs on our server.",
+    subtitle: "A small model picks out people, dates and places in English and Hinglish questions. Off: Immich's own search.",
   },
   "askPhotos.places": {
     kind: "boolean", section: "Ask Photos", title: "Understand places",
-    subtitle: "\"Last time in Goa\" puts photos taken in Goa first, then everything else that matches. Needs the trained model (it spots which words say where), and uses the places Immich found in each person's own photos (only photos with a location have one).",
+    subtitle: "\"Last time in Goa\" shows photos taken in Goa first. Needs the trained model.",
   },
   "themedMemories.enabled": {
     kind: "boolean", section: "Memories", title: "Make themed memories",
-    subtitle: "Each morning after the night captions, for people who turned them on: Spotlight on a person (at most once a week), Best of last month (on the 1st), trips once they end (needs photos with a location) and big days. They show with Immich's own memories in every app; Memento's apps also show their titles. Off stops new ones; memories already made stay.",
+    subtitle: "Spotlights, Best of last month, trips and big days, each morning, for people who turn them on.",
   },
   "themedMemories.topics": {
     kind: "boolean", section: "Memories", title: "More memory themes",
-    subtitle: "At least every 2 days, a memory from what's in the photos: food, pets, scenery, celebrations, selfies and groups (found by the night captions). Needs themed memories on. Off: only the themes above.",
+    subtitle: "Memories from what's in the photos (food, pets, scenery and more), at least every 2 days.",
   },
   "creations.enabled": {
     kind: "boolean", section: "Memories", title: "Make collages, recap videos, animations and cinematic photos",
-    subtitle: "At most one collage, one short video, one animation (a burst of near-identical shots played as a loop) and one cinematic photo (a photo turned into a short 3D camera move) a week per person, from that week's best themed memory, shown together in a memory of their own from Sunday to Tuesday. Made on our server at the lowest priority (never during night captions), and saved into the person's library as normal photos and videos, in albums called Collages, Recaps, Animations and Cinematic. Each person can turn them off for themselves, and delete any like a photo. Off stops new ones; existing ones stay.",
+    subtitle: "Once a week, from the week's best memory, saved to the person's library.",
   },
   "captions.enabled": {
     kind: "boolean", section: "Captions for new photos", title: "Caption new photos at night",
-    subtitle: "Runs at night at the lowest priority, so Memento and Ask always go first. Off stops it; existing captions stay. Photos never leave our servers.",
+    subtitle: "A small model on this server describes new photos, so Ask can find them. Captions stay when off.",
   },
   "adjust.enabled": {
     kind: "boolean", section: "Editing", title: "Enable Adjust: sliders, filters and straighten",
-    subtitle: "Light and colour sliders, filters and straighten in the photo editor, saved as a copy stacked on the original. Off hides Adjust on the web and in the app, and the server refuses to save. Saved copies stay. Free: it runs on your own device.",
+    subtitle: "Edits on your own device, saved as a copy next to the original.",
   },
   "reduceNoise.enabled": {
     kind: "boolean", section: "Videos", title: "Reduce noise for videos",
-    subtitle: "A Reduce noise button on your own videos: our server cleans up the sound (wind, traffic, hum) with DeepFilterNet, a small open model that works best on speech, and saves a copy stacked on the original. The picture isn't changed. Videos up to 10 minutes and 2 GB, one at a time, not at night while photos are captioned. Free: nothing leaves our server. Off hides the button and the server refuses. Cleaned copies stay.",
+    subtitle: "Cleans up wind, traffic and hum in your videos' sound, saved as a copy.",
   },
   "storageSaver.enabled": {
     kind: "boolean", section: "Backup", title: "Enable Storage saver",
-    subtitle: "Lets each person choose smaller backups from Memento's phone app: Storage saver (videos at 1080p, about 4 Mbps) or Storage saver, high (videos at 2K, about 8 Mbps); photos over 16 MP become 16 MP, and screenshots become JPEG. Motion photos and portrait photos stay full size, and so does a Live Photo's video. HDR photos and videos are shrunk and stay HDR; a phone that can't keep them HDR backs them up full size. Website uploads always stay full size. Off: backups are full size again from the next upload; copies already made stay as they are.",
+    subtitle: "Lets each person back up smaller copies from the phone app: 1080p, or 2K with Storage saver, high.",
   },
 };
 

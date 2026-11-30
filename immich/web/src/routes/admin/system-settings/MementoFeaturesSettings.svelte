@@ -73,19 +73,19 @@
           <SettingAccordion
             key="memento-gemini"
             title="Gemini AI Edits"
-            subtitle="AI Edit, and every edit made by Google's Gemini. When off, nothing is sent to Google."
+            subtitle="Edits made by Google's Gemini. Off: nothing is sent to Google."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable Gemini AI edits"
-                subtitle="Off hides the AI Edit button on the web and in the app, and the server refuses AI edits. Saved edits stay."
+                subtitle="AI Edit on the web and in the app. Off hides it; saved edits stay."
                 bind:checked={edit.gemini.enabled}
                 isEdited={edit.gemini.enabled !== saved.gemini.enabled}
               />
 
               <SettingSwitch
                 title="Enable AI tools: presets and highlighting"
-                subtitle="Preset edits in the photo editor (Unblur, Enhance, Better sky, styles and more; up to 3 in one edit), and brushing over an area to edit just that area; only the brushed area is pasted onto the original. Each costs like any AI edit. Off hides them, and the server refuses highlighted edits. Typed instructions still work while AI edits are on."
+                subtitle="Preset edits (Unblur, Enhance, Better sky…) and brushing over an area to edit just that part. Each costs like an AI edit."
                 disabled={!edit.gemini.enabled}
                 bind:checked={edit.gemini.tools}
                 isEdited={edit.gemini.tools !== saved.gemini.tools}
@@ -95,7 +95,7 @@
 
               <SettingSwitch
                 title="Allow full quality (4K)"
-                subtitle="Edits are 2K, about 4 megapixels (about ₹5.4). With this on, the Full quality switch and edits of a highlighted area use 4K for phone photos (about ₹12). Off: every edit is 2K."
+                subtitle="Edits phone photos at 4K (about ₹12 each). Off: 2K (about ₹5)."
                 disabled={!edit.gemini.enabled}
                 bind:checked={edit.gemini.allow4k}
                 isEdited={edit.gemini.allow4k !== saved.gemini.allow4k}
@@ -103,7 +103,7 @@
               <SettingInputField
                 inputType={SettingInputFieldType.NUMBER}
                 label="AI edits per person per day"
-                description="Resets at midnight. Everyone's default; Memento admin can set a different one for a person."
+                description="Resets at midnight. Memento admin can set a different limit for one person."
                 min={0}
                 max={1000}
                 bind:value={edit.gemini.dailyLimitPerUser}
@@ -113,7 +113,7 @@
               <SettingInputField
                 inputType={SettingInputFieldType.NUMBER}
                 label="AI edits per month, everyone together"
-                description="A cap on the monthly Gemini bill. The prepaid Google balance is the hard stop."
+                description="Caps the monthly Gemini bill."
                 min={0}
                 max={10_000}
                 bind:value={edit.gemini.monthlyLimitTotal}
@@ -126,12 +126,12 @@
           <SettingAccordion
             key="memento-live-albums"
             title="Live Albums"
-            subtitle="Albums that fill themselves with photos of chosen people, checked every few minutes."
+            subtitle="Albums of chosen people, kept up to date."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable live albums"
-                subtitle="Off hides the Live albums page, stops the checks and refuses changes. Live albums stay, as normal albums with all their photos."
+                subtitle="Albums that fill themselves with photos of chosen people. Off: they stay as normal albums."
                 bind:checked={edit.liveAlbums.enabled}
                 isEdited={edit.liveAlbums.enabled !== saved.liveAlbums.enabled}
               />
@@ -141,12 +141,12 @@
           <SettingAccordion
             key="memento-ask-photos"
             title="Ask Photos"
-            subtitle="An Ask search type: type a question like “Mom and me at the beach last December” and get the matching photos."
+            subtitle="Type a question like “Mom and me at the beach last December”."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable Ask Photos"
-                subtitle="Off hides the Ask search type and the server refuses questions. Captions stay. Nothing leaves our servers either way."
+                subtitle="Search by asking a question. Nothing leaves our servers."
                 bind:checked={edit.askPhotos.enabled}
                 isEdited={edit.askPhotos.enabled !== saved.askPhotos.enabled}
               />
@@ -156,12 +156,12 @@
           <SettingAccordion
             key="memento-captions"
             title="Captions for new photos"
-            subtitle="Each night, a small open model on this server describes new photos in one sentence, so Ask can find them by what's in them."
+            subtitle="A one-sentence description of each photo, for Ask and memories."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Caption new photos at night"
-                subtitle="Runs at night at the lowest priority, so Memento and Ask always go first. Off stops it; existing captions stay. Photos never leave our servers."
+                subtitle="A small model on this server describes new photos, so Ask can find them. Captions stay when off."
                 bind:checked={edit.captions.enabled}
                 isEdited={edit.captions.enabled !== saved.captions.enabled}
               />
@@ -171,19 +171,19 @@
           <SettingAccordion
             key="memento-memories"
             title="Memories"
-            subtitle="Themed memories (Spotlight, Best of last month, trips, big days) and weekly collages and recap videos, for the people who turn them on."
+            subtitle="Themed memories and weekly creations, for people who turn them on."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Make themed memories"
-                subtitle="Each morning after the night captions, for people who turned them on: Spotlight on a person (at most once a week), Best of last month (on the 1st), trips once they end (needs photos with a location) and big days. They show with Immich's own memories in every app; Memento's apps also show their titles. Off stops new ones; memories already made stay."
+                subtitle="Spotlights, Best of last month, trips and big days, each morning, for people who turn them on."
                 bind:checked={edit.themedMemories.enabled}
                 isEdited={edit.themedMemories.enabled !== saved.themedMemories.enabled}
               />
 
               <SettingSwitch
                 title="More memory themes"
-                subtitle="At least every 2 days, a memory from what's in the photos: food, pets, scenery, celebrations, selfies and groups (found by the night captions). Needs themed memories on. Off: only the themes above."
+                subtitle="Memories from what's in the photos (food, pets, scenery and more), at least every 2 days."
                 disabled={!edit.themedMemories.enabled}
                 bind:checked={edit.themedMemories.topics}
                 isEdited={edit.themedMemories.topics !== saved.themedMemories.topics}
@@ -192,8 +192,8 @@
               <hr />
 
               <SettingSwitch
-                title="Make collages and recap videos"
-                subtitle="At most one collage and one short video a week per person, from that week's best themed memory, shown together in a memory of their own from Sunday to Tuesday. Made on our server at the lowest priority (never during night captions), and saved into the person's library as normal photos and videos, in albums called Collages and Recaps. Each person can turn them off for themselves, and delete any like a photo. Off stops new ones; existing ones stay."
+                title="Make collages, recap videos, animations and cinematic photos"
+                subtitle="Once a week, from the week's best memory, saved to the person's library."
                 bind:checked={edit.creations.enabled}
                 isEdited={edit.creations.enabled !== saved.creations.enabled}
               />
@@ -203,12 +203,12 @@
           <SettingAccordion
             key="memento-editing"
             title="Editing"
-            subtitle="Adjust in the photo editor: light and colour sliders, filters and straighten, saved as a copy stacked on the original."
+            subtitle="Adjust in the photo editor."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable Adjust: sliders, filters and straighten"
-                subtitle="Light and colour sliders, filters and straighten in the photo editor, saved as a copy stacked on the original. Off hides Adjust on the web and in the app, and the server refuses to save. Saved copies stay. Free: it runs on your own device."
+                subtitle="Edits on your own device, saved as a copy next to the original."
                 bind:checked={edit.adjust.enabled}
                 isEdited={edit.adjust.enabled !== saved.adjust.enabled}
               />
@@ -218,12 +218,12 @@
           <SettingAccordion
             key="memento-videos"
             title="Videos"
-            subtitle="Reduce noise: the sound of your own videos cleaned up on our server, saved as a copy stacked on the original."
+            subtitle="Cleaner sound for your videos."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Reduce noise for videos"
-                subtitle="A Reduce noise button on your own videos: our server cleans up the sound (wind, traffic, hum) with DeepFilterNet, a small open model that works best on speech, and saves a copy stacked on the original. The picture isn't changed. Videos up to 10 minutes and 2 GB, one at a time, not at night while photos are captioned. Free: nothing leaves our server. Off hides the button and the server refuses. Cleaned copies stay."
+                subtitle="Cleans up wind, traffic and hum in your videos' sound, saved as a copy."
                 bind:checked={edit.reduceNoise.enabled}
                 isEdited={edit.reduceNoise.enabled !== saved.reduceNoise.enabled}
               />
@@ -233,12 +233,12 @@
           <SettingAccordion
             key="memento-backup"
             title="Backup"
-            subtitle="Storage saver: smaller backups from Memento's phone app, for the people who choose it."
+            subtitle="Smaller backups from the phone app."
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable Storage saver"
-                subtitle="Lets each person choose smaller backups from Memento's phone app: Storage saver (videos at 1080p, about 4 Mbps) or Storage saver, high (videos at 2K, about 8 Mbps); photos over 16 MP become 16 MP, and screenshots become JPEG. Motion photos and portrait photos stay full size, and so does a Live Photo's video. HDR photos and videos are shrunk and stay HDR; a phone that can't keep them HDR backs them up full size. Website uploads always stay full size. Off: backups are full size again from the next upload; copies already made stay as they are."
+                subtitle="Lets each person back up smaller copies from the phone app: 1080p, or 2K with Storage saver, high."
                 bind:checked={edit.storageSaver.enabled}
                 isEdited={edit.storageSaver.enabled !== saved.storageSaver.enabled}
               />
