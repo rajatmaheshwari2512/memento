@@ -1,7 +1,8 @@
-// Captions: the checks, storage and search, and asking a fake llama-server for a photo's caption.
+// Captions: the checks, storage and search, importing a results file, asking a fake llama-server for a photo's caption, and the backlog script.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,8 +17,9 @@ process.env.DATA_DIR = dataDir;
 process.env.GEMINI_API_KEY = "test";
 process.env.MEMENTO_SECRET ??= "A".repeat(44);
 const { captionPhoto, captionRequest, modelName } = await import("../src/services/captions.service.ts");
-const { parseCaption } = await import("../src/schemas/captions.schema.ts");
-const { saveCaption, searchCaptions } = await import("../src/services/repositories/captions.repository.ts");
+const { parseCaption, parseRecord } = await import("../src/schemas/captions.schema.ts");
+const { importCaptions } = await import("../src/services/caption-records.service.ts");
+const { saveCaption, searchCaptions, taggedAssetIds } = await import("../src/services/repositories/captions.repository.ts");
 const { database, snapshotDatabase, closeDatabase } = await import("../src/db/database.ts");
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
@@ -47,6 +49,13 @@ describe("the checker", () => {
     for (const bad of [undefined, 42, "", "not json", "[]", '{"tags": []}', '{"caption": "  "}', '{"caption": 5}']) {
       assert.equal(parseCaption(bad), null, String(bad));
     }
+  });
+
+  test("results-file lines need real IDs and a model", () => {
+    const good = { assetId: asset(1), ownerId: OWNER, model: "m", caption: "A dog.", tags: ["Pet"] };
+    assert.deepEqual(parseRecord(JSON.stringify(good)), good);
+    assert.equal(parseRecord(JSON.stringify({ ...good, assetId: "../etc" })), null);
+    assert.equal(parseRecord(JSON.stringify({ ...good, model: "" })), null);
   });
 
   test("the request carries the image, the tag list, the JSON shape and no thinking", () => {
@@ -113,6 +122,54 @@ describe("storage and search", () => {
   });
 });
 
+describe("importing a results file", () => {
+  const file = join(dataDir, "import.jsonl");
+  const line = (n: number, caption: string, tags: string[] = [], owner = OWNER) =>
+    JSON.stringify({ assetId: asset(n), ownerId: owner, model: "test-model", caption, tags });
+  const count = (table: string) => (database().prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  after(() => closeDatabase());
+
+  test("imports good lines and skips bad ones", () => {
+    const before = count("captions");
+    writeFileSync(file, [
+      line(20, "A kitten asleep on a sofa.", ["Pet"]),
+      line(21, "A kitten playing with a ball.", ["Pet", "Snow"]),
+      "not json",
+      JSON.stringify({ assetId: asset(22), ownerId: OWNER, model: "m", caption: "" }),
+      "",
+    ].join("\n"));
+    assert.deepEqual(importCaptions(file), { imported: 2, skipped: 2, total: before + 2 });
+  });
+
+  test("imported captions get their tags and search entries, like the night run's", () => {
+    assert.deepEqual(searchCaptions(OWNER, "kitten").map((m) => m.assetId).sort(), [asset(20), asset(21)]);
+    assert.deepEqual(taggedAssetIds(OWNER, ["Snow"], undefined, [], 10), [asset(21)]);
+    assert.deepEqual(taggedAssetIds(OWNER, ["Pet"], undefined, ["Snow"], 10), [asset(20)]);
+    const row = database().prepare("SELECT model FROM captions WHERE asset_id = ?").get(asset(20)) as { model: string };
+    assert.equal(row.model, "test-model");
+  });
+
+  test("importing again replaces captions and tags, and never duplicates", () => {
+    const captions = count("captions");
+    const tags = count("caption_tags");
+    assert.equal(importCaptions(file).imported, 2);
+    assert.equal(count("captions"), captions);
+    assert.equal(count("caption_tags"), tags);
+    writeFileSync(file, line(21, "A puppy with a ball.", ["Pet"]));
+    importCaptions(file);
+    assert.deepEqual(taggedAssetIds(OWNER, ["Snow"], undefined, [], 10), []);
+    assert.deepEqual(searchCaptions(OWNER, "kitten").map((m) => m.assetId), [asset(20)]);
+  });
+
+  test("an import clears the failure recorded for the photo", () => {
+    database().prepare("INSERT INTO caption_failures (asset_id, nights, last_error, last_at) VALUES (?, 1, 'x', 'now')").run(asset(20));
+    writeFileSync(file, line(20, "A kitten.", ["Pet"]));
+    importCaptions(file);
+    assert.equal(database().prepare("SELECT 1 FROM caption_failures WHERE asset_id = ?").get(asset(20)), undefined);
+  });
+});
+
 describe("asking llama-server for a caption", () => {
   const dir = mkdtempSync(join(tmpdir(), "memento-captionphoto-"));
   const photo = (image: string) => {
@@ -138,13 +195,98 @@ describe("asking llama-server for a caption", () => {
   test("a good reply becomes a record, with the model's name and only known tags", async () => {
     const model = await modelName(url);
     assert.equal(model, "fake-vl.gguf");
-    assert.deepEqual(await captionPhoto(url, model, photo("one"), 5000), {
-      assetId: asset(1), ownerId: OWNER, model, caption: "A photo called one.", tags: ["Pet"],
+    const { seconds, ...record } = await captionPhoto(url, model, photo("one"), 5000);
+    assert.ok(seconds >= 0);
+    assert.deepEqual(record, {
+      assetId: asset(1), ownerId: OWNER, model, caption: "A photo called one.", tags: ["Pet"], promptTokens: 300, completionTokens: 20,
     });
   });
 
   test("an unusable reply, or a model that thought first, throws", async () => {
     await assert.rejects(captionPhoto(url, "m", photo("bad"), 5000), /unusable reply/);
     await assert.rejects(captionPhoto(url, "m", photo("thinker"), 5000), /thought/);
+  });
+});
+
+describe("the backlog script", () => {
+  const dir = mkdtempSync(join(tmpdir(), "memento-backlog-"));
+  const assetsFile = join(dir, "assets.tsv");
+  const out = join(dir, "captions.jsonl");
+  const requests: { server: number; image: string }[] = [];
+  const servers: Server[] = [];
+  const urls: string[] = [];
+
+  const llama = (n: number): Server =>
+    fakeLlama({
+      reply: (image) => {
+        requests.push({ server: n, image });
+        return image === "bad" ? { content: "I can't help with that." }
+          : image === "thinker" ? { content: '{"caption": "A cat.", "tags": []}', reasoning_content: "Let me think..." }
+          : { content: JSON.stringify({ caption: `A photo called ${image}.`, tags: ["Pet", "Unknown"] }) };
+      },
+    });
+
+  function run(...extra: string[]): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        "--disable-warning=ExperimentalWarning", "src/scripts/caption-backlog.ts",
+        "--assets", assetsFile, "--out", out, "--llama", urls.join(","), "--concurrency", "2", ...extra,
+      ], { cwd: join(import.meta.dirname, ".."), stdio: ["ignore", "pipe", "pipe"] });
+      let output = "";
+      child.stdout.on("data", (d: Buffer) => (output += d));
+      child.stderr.on("data", (d: Buffer) => (output += d));
+      child.on("exit", (code) => (code === 0 ? resolve(output) : reject(new Error(`exit ${code}: ${output}`))));
+    });
+  }
+
+  const lines = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+  before(async () => {
+    for (const n of [0, 1]) {
+      const server = llama(n);
+      servers.push(server);
+      urls.push(`http://127.0.0.1:${await listen(server)}`);
+    }
+    const rows: string[] = [];
+    for (const [n, content] of [[1, "one"], [2, "two"], [3, "bad"], [4, "three"], [5, "thinker"]] as const) {
+      writeFileSync(join(dir, `${n}.jpg`), content);
+      rows.push([asset(n), OWNER, "IMAGE", join(dir, `${n}.jpg`)].join("\t"));
+    }
+    rows.push([asset(6), OWNER, "VIDEO", join(dir, "missing.jpg")].join("\t"));
+    writeFileSync(assetsFile, rows.join("\n") + "\n");
+  });
+
+  after(() => servers.forEach((s) => s.close()));
+
+  test("--limit does only that many", async () => {
+    await run("--limit", "1");
+    assert.equal(lines(out).length, 1);
+  });
+
+  test("captions the rest, records failures separately, spreads the work", async () => {
+    const output = await run();
+    const results = lines(out);
+    assert.deepEqual(results.map((r) => r.assetId).sort(), [asset(1), asset(2), asset(4)]);
+    const first = results.find((r) => r.assetId === asset(1));
+    assert.equal(first.model, "fake-vl.gguf");
+    assert.deepEqual(first.tags, ["Pet"]);
+    assert.equal(first.promptTokens, 300);
+    const errors = lines(`${out}.errors.jsonl`);
+    assert.deepEqual(errors.map((e) => e.assetId).sort(), [asset(3), asset(5), asset(6)]);
+    assert.match(errors.find((e) => e.assetId === asset(5)).error, /thought/);
+    assert.equal(requests.filter((r) => r.image === "bad").length, 2);
+    assert.ok(requests.some((r) => r.server === 0) && requests.some((r) => r.server === 1));
+    assert.match(output, /"event":"finished"/);
+  });
+
+  test("a second run only retries the failures, and its results import", async () => {
+    const before = requests.length;
+    writeFileSync(out, readFileSync(out, "utf8") + '{"assetId": "half a li');
+    await run();
+    const tried = requests.slice(before).map((r) => r.image);
+    assert.ok(!tried.includes("one") && !tried.includes("two") && !tried.includes("three"));
+    assert.ok(tried.includes("bad") && tried.includes("thinker"));
+    assert.equal(importCaptions(out).imported, 3);
+    closeDatabase();
   });
 });
