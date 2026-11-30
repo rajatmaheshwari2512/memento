@@ -9,6 +9,9 @@ immich_db_data_location: /opt/immich/postgres
 
 immich_timezone: Etc/UTC
 
+immich_ml_model_ttl: 0
+immich_smart_search_model: ViT-B-16-SigLIP2__webli
+
 immich_db_password: ""
 
 immich_custom_web_dir: ""
