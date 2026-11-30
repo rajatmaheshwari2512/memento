@@ -1,5 +1,3 @@
-// Feature flags, by running the real service against a fake Immich and a fake Gemini. Run: npm test
-
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";

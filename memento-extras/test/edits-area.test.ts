@@ -1,6 +1,3 @@
-// AI tools: edit of a highlighted area, sizes, the AI tools switch, turns, logging, saving the pasted photo.
-// Runs the real service against a fake Immich and a fake Gemini. Run: npm test
-
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createServer, request, type IncomingMessage, type Server } from "node:http";

@@ -1,5 +1,3 @@
-// Calls Immich's API as the calling user, with that user's own login.
-
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { type FileHandle, open, rm } from "node:fs/promises";
@@ -45,14 +43,10 @@ async function call(
   return res;
 }
 
-// Immich didn't answer (down, restarting, or too slow).
 export class ImmichUnreachable extends HttpError {}
 
-// Thrown when Immich refuses a stored key.
 export class KeyRejected extends Error {}
 
-// Logs Immich's answer and throws a message the user can read (`message`, when given, with
-// Immich's status).
 async function failed(res: Response, what: string, message?: string): Promise<never> {
   const text = (await res.text()).slice(0, 300);
   console.error(JSON.stringify({ event: "immich_error", what, status: res.status, body: text }));
@@ -126,7 +120,6 @@ export async function getSourceImage(cred: Credential, asset: Asset, folder: str
 
 const tooLargeToEdit = () => new HttpError(413, "This photo is too large to edit.");
 
-// The original, or null if Gemini can't take it (RAW and other formats, or too large).
 async function tryOriginal(cred: Credential, asset: Asset, path: string): Promise<SourceImage | null> {
   const res = await call(cred, "GET", `/api/assets/${encodeURIComponent(asset.id)}/original?edited=true`);
   if (!res.ok) await failed(res, "download the photo");
@@ -179,7 +172,6 @@ async function fileHead(path: string): Promise<Buffer> {
   }
 }
 
-// A new photo or video of the calling user from `data` (bytes, or a file on disk).
 export async function uploadBlob(cred: Credential, data: Blob, filename: string, fileCreatedAt: string, what: string, timeoutMs?: number): Promise<Uploaded> {
   const form = new FormData();
   form.set("assetData", data, filename);
@@ -254,7 +246,6 @@ export async function uploadFile(
   return (await res.json()) as Uploaded;
 }
 
-// Takes assets out of the trash (Immich's own restore). False if Immich refused.
 export async function restoreFromTrash(cred: Credential, ids: string[]): Promise<boolean> {
   const res = await call(cred, "POST", "/api/trash/restore/assets", { json: { ids } });
   if (!res.ok) {
@@ -265,7 +256,6 @@ export async function restoreFromTrash(cred: Credential, ids: string[]): Promise
   return true;
 }
 
-// Copies the original's date, time zone and place onto an edited copy.
 export async function copyDateAndPlace(cred: Credential, id: string, from: Asset): Promise<void> {
   const date = from.dateTimeOriginal === null ? from.fileCreatedAt : localDateWithOffset(from.dateTimeOriginal, from.localDateTime);
   const update: Record<string, unknown> = { dateTimeOriginal: date };
@@ -277,7 +267,6 @@ export async function copyDateAndPlace(cred: Credential, id: string, from: Asset
   if (!res.ok) await failed(res, "copy the date and place");
 }
 
-// Stacks the edit on top of the original.
 export async function stackOnTop(cred: Credential, editId: string, original: Asset): Promise<void> {
   const other = original.stackPrimaryAssetId ?? original.id;
   if (other === editId) return;
@@ -285,7 +274,6 @@ export async function stackOnTop(cred: Credential, editId: string, original: Ass
   if (!res.ok) await failed(res, "stack the edit with the original");
 }
 
-// An Immich API key for the user whose login is `cred`. `what` names its use in the message shown if Immich refuses.
 export async function createApiKey(cred: Credential, name: string, permissions: string[], what = "live albums"): Promise<NewApiKey> {
   const res = await call(cred, "POST", "/api/api-keys", { json: { name, permissions } });
   if (!res.ok) await failed(res, `create a key for ${what}`);
@@ -308,7 +296,6 @@ export async function createAlbum(cred: Credential, albumName: string): Promise<
   return toAlbum((await res.json()) as AlbumJson);
 }
 
-// null when the album doesn't exist or this login can't see it.
 export async function getAlbum(cred: Credential, id: string): Promise<Album | null> {
   const res = await call(cred, "GET", `/api/albums/${encodeURIComponent(id)}?withoutAssets=true`);
   if (res.status === 400 || res.status === 403 || res.status === 404) return null;
@@ -316,7 +303,6 @@ export async function getAlbum(cred: Credential, id: string): Promise<Album | nu
   return toAlbum((await res.json()) as AlbumJson);
 }
 
-// True when this login can see the person (i.e. it's one of the user's people).
 export async function personExists(cred: Credential, id: string): Promise<boolean> {
   const res = await call(cred, "GET", `/api/people/${encodeURIComponent(id)}`);
   if (res.status === 400 || res.status === 403 || res.status === 404) return false;
@@ -330,9 +316,6 @@ export async function addToAlbum(cred: Credential, albumId: string, ids: string[
   return (await res.json()) as AddResult[];
 }
 
-// --- Ask Photos (services/ask.service.ts) ---
-
-// The user's people (not hidden ones), in Immich's order.
 export async function listPeople(cred: Credential): Promise<PersonEntry[]> {
   const people: PersonEntry[] = [];
   for (let page = 1; page <= 50; page++) {
@@ -345,14 +328,12 @@ export async function listPeople(cred: Credential): Promise<PersonEntry[]> {
   return people;
 }
 
-// The cities, states or countries in the user's photos, as Immich names them.
 export async function placeNames(cred: Credential, kind: PlaceKind): Promise<string[]> {
   const res = await call(cred, "GET", `/api/search/suggestions?type=${kind}&includeNull=false`);
   if (!res.ok) await failed(res, "read your places");
   return ((await res.json()) as Array<string | null>).filter((name): name is string => typeof name === "string" && name.trim() !== "");
 }
 
-// Places worldwide matching a name, other name or close spelling, best first (up to 20). Given up after `timeoutMs`.
 export async function searchPlaces(cred: Credential, name: string, timeoutMs: number): Promise<PlaceFound[]> {
   const res = await call(cred, "GET", `/api/search/places?name=${encodeURIComponent(name)}`, undefined, timeoutMs);
   if (!res.ok) await failed(res, "look up a place");
@@ -366,7 +347,6 @@ export async function searchSmart(cred: Credential, body: SmartSearch): Promise<
   return ((await res.json()) as { assets: { items: AssetJson[] } }).assets.items;
 }
 
-// Ranked by date, newest first (or as `orderBy` says), one page at a time.
 export async function searchMetadata(
   cred: Credential,
   body: MetadataSearch,
@@ -378,7 +358,6 @@ export async function searchMetadata(
   return { items: out.assets.items, nextCursor: out.assets.nextCursor ?? null };
 }
 
-// Thrown when Immich answered with an error (the request was refused).
 export class ImmichRefused extends Error {
   readonly status: number;
   constructor(status: number) {
@@ -387,7 +366,6 @@ export class ImmichRefused extends Error {
   }
 }
 
-// Months with photos in the user's own timeline. With `personId`, that person's photos only.
 export async function timelineMonths(cred: Credential, personId?: string): Promise<Array<{ month: string; count: number }>> {
   const query = new URLSearchParams({ visibility: "timeline", withStacked: "true", ...(personId ? { personId } : {}) });
   const res = await call(cred, "GET", `/api/timeline/buckets?${query}`);
@@ -396,7 +374,6 @@ export async function timelineMonths(cred: Credential, personId?: string): Promi
   return body.map((b) => ({ month: b.timeBucket.slice(0, 7), count: b.count }));
 }
 
-// One month of the user's own timeline, compactly. With `personId`, that person's photos only.
 export async function timelineMonth(cred: Credential, month: string, personId?: string): Promise<TimelineMonth> {
   const query = new URLSearchParams({
     timeBucket: `${month}-01T00:00:00.000Z`, visibility: "timeline", withStacked: "true", withCoordinates: "true", ...(personId ? { personId } : {}),
@@ -424,7 +401,6 @@ export async function searchAll<T>(
   return out;
 }
 
-// Creates a memory. Throws ImmichRefused if Immich answers with an error.
 export async function createMemory(cred: Credential, body: NewMemory): Promise<{ id: string; assets: number }> {
   const res = await call(cred, "POST", "/api/memories", { json: body });
   if (!res.ok) {
@@ -435,7 +411,6 @@ export async function createMemory(cred: Credential, body: NewMemory): Promise<{
   return { id: memory.id, assets: memory.assets?.length ?? 0 };
 }
 
-// Streams an Immich file (a preview, thumbnail or playback copy) to `file`, stopping at `maxBytes`.
 export async function downloadTo(cred: Credential, path: string, file: string, maxBytes: number, timeoutMs = 120_000): Promise<number> {
   const res = await call(cred, "GET", path, undefined, timeoutMs);
   if (!res.ok) await failed(res, "download a photo");
@@ -443,7 +418,6 @@ export async function downloadTo(cred: Credential, path: string, file: string, m
   return saveBody(res, file, maxBytes, () => new HttpError(413, "Too large to use."));
 }
 
-// Where faces are in a photo, as fractions of its size.
 export async function facesOf(cred: Credential, assetId: string): Promise<Array<[number, number, number, number]>> {
   const res = await call(cred, "GET", `/api/faces?id=${encodeURIComponent(assetId)}`);
   if (!res.ok) await failed(res, "read a photo's faces");
@@ -455,7 +429,6 @@ export async function facesOf(cred: Credential, assetId: string): Promise<Array<
     .filter(([x1, y1, x2, y2]) => x1 < x2 && y1 < y2);
 }
 
-// Tags photos with a tag of this name ("Memento/Creations"), made if it doesn't exist.
 export async function tagAssets(cred: Credential, tag: string, ids: string[]): Promise<void> {
   const upsert = await call(cred, "PUT", "/api/tags", { json: { tags: [tag] } });
   if (!upsert.ok) await failed(upsert, "make the creations tag");

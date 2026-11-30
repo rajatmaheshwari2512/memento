@@ -1,8 +1,3 @@
-// Edit results waiting to be saved or discarded, on disk in <DATA_DIR>/edits/:
-//   <id>.bin   the image
-//   <id>.json  who it belongs to, which photo, its type, and whether it was saved
-// How long they're kept: services/edits.service.ts (removeExpiredEdits).
-
 import { mkdir, open, readdir, readFile, rename, rm, writeFile, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "../../config.ts";
@@ -20,7 +15,6 @@ async function writeAtomic(path: string, data: string): Promise<void> {
   await rename(`${path}.tmp`, path);
 }
 
-// A new result: its image is moved in from `imagePath` (a file under DATA_DIR), then its record written.
 export async function putEdit(record: EditRecord, imagePath: string): Promise<void> {
   await rename(imagePath, editImagePath(record));
   await writeAtomic(join(dir, `${record.id}.json`), JSON.stringify(record));
@@ -39,13 +33,10 @@ export async function getEdit(id: string): Promise<EditRecord | null> {
   }
 }
 
-// Where the result's image is (for an upload from disk, or a copy).
 export function editImagePath(record: EditRecord): string {
   return join(dir, `${record.id}.bin`);
 }
 
-// The result's image, opened (it stays readable if the result is removed meanwhile), and its
-// size; null if it's gone.
 export async function openEditImage(record: EditRecord): Promise<{ file: FileHandle; size: number } | null> {
   let file: FileHandle;
   try {
@@ -68,7 +59,6 @@ export async function removeEdit(id: string): Promise<void> {
   await rm(join(dir, `${id}.json`), { force: true });
 }
 
-// Every edit result on disk, by ID.
 export async function editIds(): Promise<string[]> {
   return (await readdir(dir)).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -".json".length));
 }

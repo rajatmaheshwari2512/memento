@@ -1,5 +1,3 @@
-// What POST /edits and /edits/area accept, and the alignment an app reports.
-
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { config } from "../config.ts";
@@ -13,7 +11,6 @@ import { sniffImage } from "../utils/image-type.ts";
 const TOOL_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 const isToolName = (value: unknown): value is string => typeof value === "string" && TOOL_NAME.test(value);
 
-// A whole-photo edit, typed or with tools.
 export function parseEditRequest(body: Record<string, unknown>): EditRequest {
   const { assetId, fromEditId } = body;
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
@@ -32,7 +29,6 @@ export function parseEditRequest(body: Record<string, unknown>): EditRequest {
   };
 }
 
-// The tools picked: `tools`, 1 to MAX_TOOLS different names. Not sent: a typed instruction ([]).
 function parseTools(body: Record<string, unknown>): string[] {
   const { tools } = body;
   if (tools === undefined || tools === null) return [];
@@ -45,7 +41,6 @@ function parseTools(body: Record<string, unknown>): string[] {
   return tools;
 }
 
-// An edit of a highlighted area, read as it arrives: the mark and the photo (base64 strings) are decoded into files in the edit's folder; the rest is a /edits request's few fields.
 export async function readAreaRequest(req: IncomingMessage, folder: string): Promise<EditRequest> {
   const images = new Map<string, Base64ToFile>();
   let files = 0;
@@ -73,7 +68,6 @@ function parseAreaRequest(body: Record<string, unknown>, images: ReadonlyMap<str
   return { ...request, mark, photo };
 }
 
-// An image, base64 (decoded into `file` as it came): a JPEG, PNG or WebP by its bytes, not too big. Not sent (or null): none.
 function parseImage(value: unknown, file: Base64ToFile | undefined, name: string): EditMark | null {
   if (!file) {
     if (value === undefined || value === null) return null;
@@ -86,7 +80,6 @@ function parseImage(value: unknown, file: Base64ToFile | undefined, name: string
   return { path: file.path, mime, bytes: file.bytes };
 }
 
-// Numbers only, each within reason.
 export function parseAlignmentReport(body: Record<string, unknown>): AlignmentReport {
   const number = (name: string, min: number, max: number) => {
     const value = body[name];

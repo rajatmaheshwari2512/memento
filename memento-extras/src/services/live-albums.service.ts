@@ -1,5 +1,3 @@
-// Live albums: an album that fills itself with photos of chosen people. Every few minutes this service asks Immich for those people's photos and adds the new ones to the album. It only adds, with a key of the user's own (KEY_PERMISSIONS), only for their own albums and people, never Memento's own creations. Off (the liveAlbums flag) stops the checks and refuses changes.
-
 import { randomUUID } from "node:crypto";
 import { addToAlbum, createAlbum, deleteApiKey, getAlbum, KeyRejected, personExists, searchAll } from "../clients/immich.client.ts";
 import { config } from "../config.ts";
@@ -20,7 +18,6 @@ import { log } from "../utils/http.ts";
 const running = new Set<string>();
 let passRunning = false;
 
-// Every few minutes, plus once shortly after start. unref: never keeps the process alive.
 export function startLiveAlbumChecks(): void {
   setTimeout(() => void runAll(), 30_000).unref();
   setInterval(() => void runAll(), config.liveAlbumsIntervalSeconds * 1000).unref();
@@ -45,11 +42,8 @@ function pause(id: string, reason: string): void {
   log({ event: "live_album_paused", liveAlbum: id, reason });
 }
 
-// --- The user's key ---
-
 const KEY: KeySpec = {
   purpose: KEY_PURPOSE, name: KEY_NAME, permissions: KEY_PERMISSIONS, what: "live albums",
-  // Still accepted by Immich? A quick read with it answers that.
   check: (key) => getAlbum(key, "00000000-0000-4000-8000-000000000000"),
 };
 
@@ -58,13 +52,10 @@ function readKey(userId: string): Credential | null {
   return stored ? openKey(KEY, userId, stored.sealed) : null;
 }
 
-// Makes sure the user has a working key, using their login (they're saving a live album).
 async function ensureKey(user: User, cred: Credential): Promise<void> {
   const renewed = await renewKey(user, cred, KEY, userKey(user.id), true);
   if (renewed) saveUserKey(user.id, renewed);
 }
-
-// --- Checking one live album ---
 
 export async function runLiveAlbum(id: string): Promise<RunResult> {
   if (running.has(id)) return { added: 0, considered: 0, skipped: "already running" };
@@ -129,7 +120,6 @@ export async function runLiveAlbum(id: string): Promise<RunResult> {
   }
 }
 
-// One pass over every live album, one at a time. Skipped while the flag is off.
 export async function runAll(): Promise<void> {
   if (passRunning || !getFlags().liveAlbums.enabled) return;
   passRunning = true;
@@ -139,8 +129,6 @@ export async function runAll(): Promise<void> {
     passRunning = false;
   }
 }
-
-// --- What the apps call ---
 
 export function requireLiveAlbums(): void {
   if (!getFlags().liveAlbums.enabled) throw new HttpError(403, LIVE_ALBUMS_OFF);
@@ -156,7 +144,6 @@ export function listLiveAlbums(user: User): LiveAlbum[] {
   return liveAlbumRows(user.id).map(toLiveAlbum);
 }
 
-// An album of the user's ({ albumId }) or a new one ({ albumName }), with its rules.
 export async function createLiveAlbum(user: User, cred: Credential, { album: choice, rules }: NewLiveAlbum): Promise<LiveAlbum> {
   if (liveAlbumCount(user.id) >= config.maxLiveAlbumsPerUser) throw new HttpError(400, `You can have at most ${config.maxLiveAlbumsPerUser} live albums.`);
   await checkPeople(cred, rules);
@@ -184,7 +171,6 @@ export async function createLiveAlbum(user: User, cred: Credential, { album: cho
   return toLiveAlbum(rowFor(id, user.id));
 }
 
-// Changes the rules. Saving also clears a pause and replaces a key that stopped working.
 export async function updateLiveAlbum(user: User, cred: Credential, id: string, rules: Rules): Promise<LiveAlbum> {
   rowFor(id, user.id);
   await checkPeople(cred, rules);
@@ -198,8 +184,6 @@ export async function updateLiveAlbum(user: User, cred: Credential, id: string, 
   return toLiveAlbum(rowFor(id, user.id));
 }
 
-// Stops it filling. The album and its photos stay. With no live albums left, the user's
-// key is deleted in Immich too.
 export async function deleteLiveAlbum(user: User, cred: Credential, id: string): Promise<void> {
   rowFor(id, user.id);
   deleteLiveAlbumRow(id);

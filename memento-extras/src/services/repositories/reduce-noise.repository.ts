@@ -1,5 +1,3 @@
-// The record of videos whose noise was reduced (noise_jobs: db/migrations.ts).
-
 import { database } from "../../db/database.ts";
 import type { NoiseJobRow } from "../../types/reduce-noise.types.ts";
 

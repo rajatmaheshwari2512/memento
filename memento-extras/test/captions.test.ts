@@ -1,5 +1,3 @@
-// Captions: the checks, storage and search, importing a results file, asking a fake llama-server for a photo's caption, and the backlog script.
-
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

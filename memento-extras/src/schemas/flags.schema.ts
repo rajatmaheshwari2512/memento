@@ -1,10 +1,7 @@
-// Every setting an admin may change, its allowed values, and how it's shown.
-
 import { GEMINI_SECTION } from "../constants/flags.constants.ts";
 import type { FlagUpdate, Rule, Setting } from "../types/flags.types.ts";
 import { HttpError } from "../utils/http-error.ts";
 
-// Every setting an admin may change, as "group.name". Anything else is refused.
 export const RULES: Record<string, Rule> = {
   "gemini.enabled": {
     kind: "boolean", section: GEMINI_SECTION, title: "Enable Gemini AI edits",
@@ -76,7 +73,6 @@ export const RULES: Record<string, Rule> = {
   },
 };
 
-// The settings an admin may change, in display order, with their labels and limits.
 export function settingsList(): Setting[] {
   return Object.entries(RULES).map(([key, rule]) => ({ key, ...rule }));
 }
@@ -86,13 +82,11 @@ export function valid(rule: Rule, value: unknown): boolean {
   return typeof value === "number" && Number.isInteger(value) && value >= rule.min && value <= rule.max;
 }
 
-// Whether `value` is allowed for the setting `key`.
 export function validSetting(key: string, value: unknown): boolean {
   const rule = RULES[key];
   return rule !== undefined && valid(rule, value);
 }
 
-// An admin's changes, e.g. { gemini: { enabled: false } }: every setting known and every value in range, or nothing is changed.
 export function parseFlagChanges(patch: Record<string, unknown>): FlagUpdate[] {
   const updates: FlagUpdate[] = [];
   for (const [group, values] of Object.entries(patch)) {

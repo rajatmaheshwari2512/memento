@@ -1,6 +1,3 @@
-// What code reads in a phrase the trained reader marked (readPhrase): dates, names, birthdays, time zones.
-// "Today" is fixed at Friday 20 Nov 2026. Run: npm test
-
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { findMe, rangeInstants, readPhrase, startOfDay, todayIn } from "../src/services/ask-parser.service.ts";

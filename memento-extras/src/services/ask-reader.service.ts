@@ -1,17 +1,12 @@
-// Ask Photos with the trained reader (memento-extras/reader/): the model labels each word of the question; people, dates and places are then looked up for the asker (ask-parser.service.ts, readPhrase). If the model is slow, down or answers something odd, the caller searches the question as is.
-
 import { readQuestion } from "../clients/reader.client.ts";
 import { FILLER, FIRST_PERSON, RELATIONS } from "../constants/ask.constants.ts";
 import { findMe, meHint, readDate, readPhrase } from "./ask-parser.service.ts";
 import type { Person, Plan, ReaderContext, ReaderReply, ReaderSpan } from "../types/ask.types.ts";
 import { hasRun, wordsOf } from "../utils/words.ts";
 
-// "Mom's" → "mom", "Vikas'" → "vikas", "I’m" → "i'm".
 const stripPossessive = (word: string) => word.toLowerCase().replace(/’/gu, "'").replace(/'s$/u, "").replace(/(?<=s)'$/u, "");
-// The asker: one of the first-person words, or "I am" marked as one phrase.
 const isFirstPerson = (plain: string) => FIRST_PERSON.has(plain) || plain === "i am";
 
-// The labelled phrases, in order: "B-DATE I-DATE" is one date.
 export function spansOf({ tokens, tags }: ReaderReply): ReaderSpan[] {
   const spans: ReaderSpan[] = [];
   tags.forEach((tag, i) => {
@@ -24,7 +19,6 @@ export function spansOf({ tokens, tags }: ReaderReply): ReaderSpan[] {
   return spans;
 }
 
-// A phrase the model marked as a person → a face on the asker's People page, or null.
 function faceFor(mention: string, ctx: ReaderContext): Person | null {
   const plain = stripPossessive(mention.trim());
   if (isFirstPerson(plain)) return findMe(ctx.people, ctx.accountName);
@@ -61,7 +55,7 @@ export function planFromReply(question: string, reply: ReaderReply, ctx: ReaderC
   const datePhrase = spans.filter((s) => s.kind === "DATE").map((s) => s.words.join(" ")).join(" ");
   const dateWords = new Set(wordsOf(datePhrase));
   let dates: Plan["dates"] = null;
-  const undated: string[] = []; // date words the date reader can't convert ("diwali", "summer")
+  const undated: string[] = [];
   if (datePhrase) {
     const read = readDate(datePhrase, ctx);
     dates = read.dates;
@@ -73,7 +67,6 @@ export function planFromReply(question: string, reply: ReaderReply, ctx: ReaderC
     read.hints.forEach(addHint);
   }
 
-  // The safety net: People-page names in the question that the model didn't mark.
   const things = new Set(spans.filter((s) => s.kind === "WORD" || s.kind === "PLACE").flatMap((s) => s.words.flatMap(wordsOf)));
   const questionWords = wordsOf(question);
   const me = findMe(ctx.people, ctx.accountName);
@@ -85,7 +78,6 @@ export function planFromReply(question: string, reply: ReaderReply, ctx: ReaderC
     addPerson(p);
   }
 
-  // Things and places, as the model marked them: the caption search's words, and the search model's text. When the model marked nothing, the question goes as it is.
   const searched = spans.filter((s) => s.kind === "WORD" || s.kind === "PLACE");
   for (const w of searched.flatMap((s) => s.words.flatMap((t) => wordsOf(stripPossessive(t))))) {
     if (!personWords.has(w) && !dateWords.has(w) && !words.includes(w)) words.push(w);
@@ -105,7 +97,6 @@ export function planFromReply(question: string, reply: ReaderReply, ctx: ReaderC
   };
 }
 
-// The question read by the trained model, or null (slow, down, odd reply): then it's searched as typed.
 export async function readWithModel(question: string, ctx: ReaderContext): Promise<Plan | null> {
   const reply = await readQuestion(question);
   return reply ? planFromReply(question, reply, ctx) : null;

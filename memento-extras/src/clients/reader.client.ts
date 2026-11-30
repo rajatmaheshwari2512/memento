@@ -1,7 +1,3 @@
-// The trained question reader (memento-extras/reader/, its own container): labels each word
-// of a question. Any failure, a reply that doesn't fit, or a slow answer gives null, and Ask
-// searches the question as it is instead (services/ask.service.ts). The question isn't logged.
-
 import { config } from "../config.ts";
 import { READER_LABEL } from "../constants/ask.constants.ts";
 import type { ReaderReply } from "../types/ask.types.ts";

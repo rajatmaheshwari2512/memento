@@ -1,5 +1,3 @@
-// How good each candidate photo looks (sharpness, exposure), measured by the creations container on Immich's thumbnails. Each photo is measured once (asset_quality), at most QUALITY.perRun in one person's run. If the container is down or busy, picking goes on with the details alone.
-
 import { measureQuality } from "../clients/creations.client.ts";
 import { downloadTo } from "../clients/immich.client.ts";
 import { MAX_BYTES, TIMEOUT_MS } from "../constants/creations.constants.ts";
@@ -12,7 +10,6 @@ import type { Candidate, PickOptions } from "../types/memories.types.ts";
 import { log } from "../utils/http.ts";
 import { inFolder, inWorkFolder } from "../utils/work-folder.ts";
 
-// One run's allowance, shared by all of a person's memories that day.
 export type QualityBudget = { left: number; unavailable: boolean };
 
 export function runBudget(): QualityBudget {
@@ -39,7 +36,6 @@ async function measure(cred: Credential, ids: string[]): Promise<Map<string, Qua
   });
 }
 
-// Quality for the candidates worth knowing it for, from the cache or measured now.
 export async function qualityFor(
   cred: Credential, candidates: Candidate[], options: Omit<PickOptions, "count" | "start" | "end">, budget: QualityBudget,
 ): Promise<Map<string, Quality>> {

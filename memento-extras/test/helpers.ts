@@ -1,5 +1,3 @@
-// Shared by the tests: start the real service against fakes, and talk to it.
-
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";

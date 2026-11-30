@@ -1,15 +1,11 @@
-// Base64 to and from files, a piece at a time.
-
 import { open, type FileHandle } from "node:fs/promises";
 import type { StringSink } from "./json-stream.ts";
 
 // How much of a file is encoded at a time: a multiple of 3 bytes.
 const READ_BYTES = 3 * 16 * 1024;
 
-// How long `bytes` bytes are in base64, padding included.
 export const base64Length = (bytes: number): number => Math.ceil(bytes / 3) * 4;
 
-// The file's bytes in base64 (ASCII), a piece at a time.
 export async function* base64OfFile(path: string): AsyncGenerator<Buffer> {
   const file = await open(path, "r");
   try {

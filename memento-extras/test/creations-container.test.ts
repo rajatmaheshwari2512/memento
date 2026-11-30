@@ -1,5 +1,3 @@
-// The creations container's pure parts: collage layouts and crops, the EXIF block, job checks, quality maths.
-
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

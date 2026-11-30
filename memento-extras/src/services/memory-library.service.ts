@@ -1,5 +1,3 @@
-// What themed memories know about a person's library, read from Immich with their key each night: the timeline (month by month), the photo search (with EXIF and people), people and pairs. Only the user's own photos; a stack counts as its top photo.
-
 import { listPeople, searchAll, timelineMonth, timelineMonths } from "../clients/immich.client.ts";
 import { IDS_PER_SEARCH } from "../constants/ask.constants.ts";
 import { BIG_DAY, LIMITS, MOMENT, TOGETHER } from "../constants/memories.constants.ts";
@@ -11,7 +9,6 @@ import { countsByDay, type Span } from "./memory-themes.service.ts";
 
 const HOUR = 3_600_000;
 
-// Immich sends the timeline's times without a zone; they're UTC.
 function utc(value: string): number {
   return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`);
 }
@@ -30,7 +27,6 @@ export function itemsOf(m: TimelineMonth, userId: string): LibraryItem[] {
   return items;
 }
 
-// The past ~13 months, and the list of every month with its count.
 export async function loadRecent(cred: Credential, userId: string, today: string) {
   const months = await timelineMonths(cred);
   const since = monthOf(addDays(today, -400));
@@ -41,7 +37,6 @@ export async function loadRecent(cred: Credential, userId: string, today: string
   return { items, months };
 }
 
-// Photos per day over the whole library; only months with enough photos for a big day are read (at most LIMITS.olderMonths, newest first).
 export async function loadAllCounts(
   cred: Credential, userId: string, months: Array<{ month: string; count: number }>, recent: LibraryItem[], today: string,
 ): Promise<Map<string, number>> {
@@ -55,7 +50,6 @@ export async function loadAllCounts(
   return counts;
 }
 
-// Named people (at most LIMITS.spotlightPeople), with their photos per month and in all. Hidden people aren't listed.
 export async function loadSpotlightPeople(cred: Credential): Promise<NamedPerson[]> {
   const people = (await listPeople(cred)).filter((p) => p.name.trim() !== "").slice(0, LIMITS.spotlightPeople);
   const out: NamedPerson[] = [];
@@ -67,8 +61,6 @@ export async function loadSpotlightPeople(cred: Credential): Promise<NamedPerson
   return out;
 }
 
-// Pairs of `people` and how many photos they're in together, counted on the photos of the TOGETHER.people most-photographed (at most TOGETHER.pages of 1,000 each).
-// Each pair's first is the one with more photos.
 export async function loadPairs(cred: Credential, userId: string, people: NamedPerson[]): Promise<Pair[]> {
   const byId = new Map(people.map((p) => [p.id, p]));
   const shared = new Map<string, Set<string>>();
@@ -89,8 +81,6 @@ export async function loadPairs(cred: Credential, userId: string, people: NamedP
   });
 }
 
-// The ids of the best favourite and 5-star photos and videos taken before `before` (an ISO time), by their details: at most MOMENT.shortlist,
-// from the newest MOMENT.pages of 1,000, none of `leaveOut`.
 export async function standoutIds(cred: Credential, userId: string, before: string, leaveOut: Set<string>): Promise<string[]> {
   const found = await searchAll(cred, {
     filter: { takenAt: { lt: before }, visibility: { in: ["timeline"] }, or: [{ isFavorite: { eq: true } }, { rating: { eq: 5 } }] },
@@ -109,7 +99,6 @@ type SearchedAsset = AssetJson & {
   people?: Array<{ id: string; name?: string; isHidden?: boolean }>;
 };
 
-// Immich's photo JSON → what a memory's photos are chosen by. null for someone else's photo.
 export function toCandidate(json: AssetJson, userId: string): Candidate | null {
   const a = json as SearchedAsset;
   if (a.ownerId !== userId) return null;
@@ -143,7 +132,6 @@ export function toCandidate(json: AssetJson, userId: string): Candidate | null {
   };
 }
 
-// What the person's timeline shows in these months, optionally only one person's.
 async function shownIn(cred: Credential, userId: string, months: string[], personId?: string): Promise<Set<string>> {
   const ids = new Set<string>();
   for (const month of months.slice(-LIMITS.olderMonths)) {
@@ -152,12 +140,10 @@ async function shownIn(cred: Credential, userId: string, months: string[], perso
   return ids;
 }
 
-// The search's time range for these local days, wide enough for any time zone they were taken in.
 function takenOn({ first, last }: Span, timeZone: string): { gte: string; lt: string } {
   return { gte: new Date(startOfDay(first, timeZone) - 14 * HOUR).toISOString(), lt: new Date(startOfDay(addDays(last, 1), timeZone) + 14 * HOUR).toISOString() };
 }
 
-// Every photo and video taken on these local days that the timeline shows, and the photos stacked under them.
 export async function candidatesForDays(cred: Credential, userId: string, first: string, last: string, timeZone: string): Promise<Candidate[]> {
   const shown = await shownIn(cred, userId, monthsBetween(first, last));
   return searchAll(cred, {
@@ -169,7 +155,6 @@ export async function candidatesForDays(cred: Credential, userId: string, first:
   });
 }
 
-// Every photo and video of one person that the timeline shows. With `with`, only those that person is in too; with `days`, only those taken on its local days.
 export async function candidatesForPerson(
   cred: Credential, userId: string, personId: string, scope: { with?: string; days?: { spans: Span[]; timeZone: string } } = {},
 ): Promise<Candidate[]> {
@@ -189,7 +174,6 @@ export async function candidatesForPerson(
   });
 }
 
-// These photos and videos (a topic's), as far as the timeline shows them, with the ones stacked under others marked.
 export async function candidatesForIds(cred: Credential, userId: string, ids: readonly string[]): Promise<Candidate[]> {
   const found: Candidate[] = [];
   for (let i = 0; i < ids.length; i += IDS_PER_SEARCH) {

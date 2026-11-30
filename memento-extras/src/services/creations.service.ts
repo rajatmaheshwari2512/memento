@@ -1,5 +1,3 @@
-// Collages, recap videos, animations and cinematic photos for themed memories. Once a week per person (WEEKLY) the week's best memory gets a card and its proposals are queued; one worker makes queued jobs later, one at a time (creation-render.service.ts).
-
 import { randomUUID } from "node:crypto";
 import { CreationsBusy, CreationsUnreachable, ready, RenderUnsuitable } from "../clients/creations.client.ts";
 import { createMemory, ImmichRefused, ImmichUnreachable } from "../clients/immich.client.ts";
@@ -30,7 +28,6 @@ import { clearWorkFolder, removeJobFolder } from "../utils/work-folder.ts";
 let draining = false;
 let startup: Promise<unknown> = Promise.resolve();
 
-// At start: jobs a crash left running go back in the queue, leftover folders go, and the worker looks for work every CREATIONS_CHECK_SECONDS.
 export function startCreationWorker(): void {
   const requeued = requeueRunning();
   const onError = (name: string, error: unknown) => log({ event: "creations_leftover_kept", name, error: error instanceof Error ? error.message : String(error) });
@@ -41,7 +38,6 @@ export function startCreationWorker(): void {
   setInterval(kickWorker, config.creationsCheckSeconds * 1000).unref();
 }
 
-// Makes whatever's due now, in the background. Never throws (a failure is logged).
 export function kickWorker(): void {
   drain().catch((error: unknown) => log({ event: "creations_worker_failed", error: error instanceof Error ? error.message : String(error) }));
 }
@@ -55,7 +51,6 @@ async function drain(): Promise<void> {
     if (!allowed()) return;
     await finishCards();
     for (let n = 0; n < QUEUE.perDrain && allowed(); n++) {
-      // A person's video waiting: only a job whose render is already done (its upload to retry).
       const job = nextDue(new Date().toISOString(), videosWaiting());
       if (!job || !fitsBeforeQuiet(TIMEOUT_MS[job.kind] + AROUND_MS)) return;
       if (!(await runOne(job))) return;
@@ -76,7 +71,6 @@ function stop(job: Job, reason: string, fields: Record<string, unknown>): void {
   log({ event: "creation_dropped", ...fields, reason });
 }
 
-// Runs one job. False when the worker should stop until its next look.
 async function runOne(job: Job): Promise<boolean> {
   const fields = { job: job.id, user: job.user_id, kind: job.kind };
   const unwanted = memoryUser(job.user_id)?.creations !== 1 ? "turned off by its owner"
@@ -127,9 +121,6 @@ async function runOne(job: Job): Promise<boolean> {
   }
 }
 
-// --- Sunday's cards ---
-
-// Every card whose jobs are all finished becomes a memory.
 async function finishCards(): Promise<void> {
   for (const card of cardsToFinish(new Date().toISOString())) {
     try {
@@ -144,7 +135,6 @@ async function finishCards(): Promise<void> {
 
 async function finishCard(card: WaitingCard): Promise<void> {
   const { creations, photos } = cardAssets(card);
-  // None made, or the person turned creations off meanwhile: no card.
   if (creations.length === 0 || memoryUser(card.user_id)?.creations !== 1) return setCard(card.id, "empty");
   if (today() > addDays(card.week, CARD_SHOW_DAYS - 1)) return setCard(card.id, "late");
   const key = readKey(card.user_id);
@@ -164,7 +154,6 @@ async function finishCard(card: WaitingCard): Promise<void> {
   }
 }
 
-// Immich's own trouble (5xx): tried again after 30, then 60 minutes, then given up.
 function retryCard(card: WaitingCard, status: number): void {
   const attempt = card.attempts + 1;
   if (attempt >= QUEUE.attempts) setCard(card.id, "failed");
@@ -172,14 +161,11 @@ function retryCard(card: WaitingCard, status: number): void {
   log({ event: attempt >= QUEUE.attempts ? "creation_card_failed" : "creation_card_postponed", card: card.id, user: card.user_id, status, attempt });
 }
 
-// --- Proposals and the weekly pick ---
-
-// `secondsBefore` the first of `chosen`, where it was taken: its wall-clock time and UTC offset there, and the first place among them.
 export function stampFor(chosen: Candidate[], secondsBefore: number): CreationStamp {
   const first = chosen[0]!;
   const utc = new Date(first.takenAt - secondsBefore * 1000).toISOString();
   const local = new Date(Date.parse(first.localDateTime) - secondsBefore * 1000).toISOString();
-  const withOffset = localDateWithOffset(utc, local); // "2026-10-20T08:59:58.000+05:30"
+  const withOffset = localDateWithOffset(utc, local);
   const place = chosen.find((c) => c.lat !== null && c.lon !== null);
   return {
     local: withOffset.slice(0, 19), offset: /[+-]\d\d:\d\d$/.exec(withOffset)?.[0] ?? "+00:00", utc,
@@ -187,10 +173,8 @@ export function stampFor(chosen: Candidate[], secondsBefore: number): CreationSt
   };
 }
 
-// What a themed memory gives its creations: its photos (oldest first) and their measured quality, the event's other usable videos (`videos`), and for an animation everything the event has (`library`) but never these (`never`).
 export type MemoryForCreations = { chosen: Candidate[]; quality: Map<string, Quality>; videos?: Candidate[]; library?: Candidate[]; never?: Set<string> };
 
-// The photos (and, for a recap, videos) a kind of creation would use; none if the memory hasn't enough.
 export function itemsFor(kind: CreationKind, { chosen, quality, videos = [], library = [], never = new Set() }: MemoryForCreations): Candidate[] {
   const images = chosen.filter((c) => c.isImage).length;
   switch (kind) {
@@ -213,26 +197,21 @@ export function itemsFor(kind: CreationKind, { chosen, quality, videos = [], lib
   }
 }
 
-// When and where each is dated (`memory`: the memory's first place; `own`: its own place).
 const DATED: Record<CreationKind, { at: "memory" | "own"; secondsBefore: number }> = {
   collage: { at: "memory", secondsBefore: 2 }, recap: { at: "memory", secondsBefore: 1 },
   animation: { at: "own", secondsBefore: 0 }, cinematic: { at: "own", secondsBefore: 0 },
 };
 
-// Whether creations are on, for everyone (the admins' switch) and for this person (their own).
 export function creationsWanted(userId: string): boolean {
   return getFlags().creations.enabled && memoryUser(userId)?.creations === 1;
 }
 
-// `memory` without photos and videos taken on the days in `spans`.
 export function awayFrom(memory: MemoryForCreations, spans: Span[]): MemoryForCreations {
   if (spans.length === 0) return memory;
   const away = (c: Candidate) => !overlaps({ first: c.day, last: c.day }, spans);
   return { ...memory, chosen: memory.chosen.filter(away), videos: memory.videos?.filter(away), library: memory.library?.filter(away) };
 }
 
-// What a new themed memory could get (KINDS_FOR), proposed for Sunday's pick, if creations are wanted. Photos from the days of memories
-// that got creations in the last USED_EVENTS.days (before the local `day`) are left out, except for the year in review.
 export function proposeCreations(userId: string, themedMemoryId: number, theme: Theme, memory: MemoryForCreations, score: number, day: string): void {
   if (!creationsWanted(userId)) return;
   const fresh = theme === "year_review" ? memory : awayFrom(memory, usedSpans(userId, addDays(day, -USED_EVENTS.days)));
@@ -242,7 +221,6 @@ export function proposeCreations(userId: string, themedMemoryId: number, theme: 
   }
 }
 
-// What a kind of creation would be made from for a memory, with the date and place it carries, or null. Nothing is saved.
 export function proposalFor(kind: CreationKind, memory: MemoryForCreations, theme: Theme, now = Date.now()): JobInputs | null {
   const items = itemsFor(kind, memory);
   if (items.length === 0) return null;
@@ -254,18 +232,15 @@ export function proposalFor(kind: CreationKind, memory: MemoryForCreations, them
   };
 }
 
-// A recap's music moods (RECAP_MOODS): its theme's, or nostalgic ones if even the memory's newest photo is over a year before `now` (ms).
 function recapMoods(theme: Theme, chosen: Candidate[], now: number): Mood[] {
   const newest = Math.max(...chosen.map((c) => c.takenAt));
   return RECAP_MOODS[now - newest > 365 * 86_400_000 ? "old" : theme];
 }
 
-// Whether the queue has no room for this person's creations (QUEUE: theirs, or everyone's).
 export function queueFull(userId: string): boolean {
   return queuedCount(userId) >= QUEUE.perUser || queuedCount() >= QUEUE.total;
 }
 
-// The weekly pick (WEEKLY): on its day, or when asked (`now`), the week's best memory gets a card and its proposals are queued. Returns how many were queued.
 export function queueWeekly(userId: string, day: string, now = false): number {
   if (!now && new Date(`${day}T00:00:00Z`).getUTCDay() !== WEEKLY.weekday) return 0;
   if (!creationsWanted(userId)) return 0;

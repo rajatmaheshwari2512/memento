@@ -1,6 +1,3 @@
-// Captions: the tag list, what the model is asked, and the night run's limits.
-
-// Tags the model may choose from; anything else it says is dropped.
 export const TAGS = [
   "Food", "Drink", "Document", "Receipt", "Ticket", "Screenshot", "Whiteboard",
   "Selfie", "Group photo", "Baby", "Pet", "Wildlife",
@@ -28,7 +25,6 @@ export const NIGHT_PHOTO_TIMEOUT_MS = 10 * 60_000;
 
 export const FAILED_NIGHTS = 3;
 
-// Clean-up: at most this share of the captions in one night (and at least MIN_REMOVALS). A bigger one-off clean-up: --max-removals.
 export const MAX_REMOVED_SHARE = 0.02;
 
 export const MIN_REMOVALS = 50;

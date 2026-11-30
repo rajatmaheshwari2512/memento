@@ -1,21 +1,17 @@
-// A cheap check of a photo from Immich's small thumbnail: how sharp it is and how it's exposed
-// (mean brightness, how dark its brightest pixels or how bright its darkest are).
-
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Deadline, run } from "./run.ts";
 import { pnmHeader } from "./vips.ts";
 
 export type Quality = {
-  sharpness: number; // variance of the Laplacian; blurred shots are low
-  brightness: number; // mean, 0–255
-  p2: number; // 2% of pixels are darker than this
-  p98: number; // 2% are brighter than this
+  sharpness: number;
+  brightness: number;
+  p2: number;
+  p98: number;
 };
 
 export type Grey = { w: number; h: number; pixels: Uint8Array };
 
-// A binary PPM (P6, colour) or PGM (P5, grey) as greyscale.
 export function parsePnm(bytes: Uint8Array): Grey {
   const { magic, w, h, max, offset: pos } = pnmHeader(bytes);
   const bands = magic === "P6" ? 3 : magic === "P5" ? 1 : 0;
@@ -60,7 +56,6 @@ export function measure({ w, h, pixels }: Grey): Quality {
   return { sharpness: sum2 / n - mean * mean, brightness: total / pixels.length, p2: percentile(0.02), p98: percentile(0.98) };
 }
 
-// Each file in the job's folder, measured; null for one that couldn't be read.
 export async function measureFiles(files: string[], dir: string, tmp: string, deadline: Deadline): Promise<Array<Quality | null>> {
   const out: Array<Quality | null> = [];
   for (const [i, file] of files.entries()) {

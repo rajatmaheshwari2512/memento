@@ -1,6 +1,3 @@
-// Ask Photos with the trained reader: how the model's labels become a search, and the reader client.
-// No model is needed: the labels are written by hand. Run: npm test
-
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { after, describe, test } from "node:test";

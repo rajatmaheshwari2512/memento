@@ -1,8 +1,3 @@
-// The 3D camera move of a cinematic photo (cinematic.ts): from a photo and its depth (depth.py), the
-// frames of a slow push-in with a slight sideways orbit around the subject.
-// Run as its own process, it writes the frames as raw RGB to stdout, for ffmpeg:
-// node parallax.ts <frame.ppm> <depth.pgm> <plan json>
-
 import { readFile } from "node:fs/promises";
 import { pnmHeader } from "./vips.ts";
 
@@ -13,7 +8,6 @@ export type Scene = { cut: number; subject: number; focus: { x: number; y: numbe
 
 export type Plan = { scene: Scene; frames: number; drift: 1 | -1 };
 
-// How big the camera move is: the one number to tune (1 is very subtle).
 export const MOVE_SIZE = 2;
 const MOVE = {
   zoom: 0.05 * MOVE_SIZE,
@@ -28,15 +22,12 @@ const CLEAR = 3;
 const ITERATIONS = 4;
 const GRID = 8;
 
-// --- Reading the files vips and depth.py write --------------------------------------------------
-
 export function readPpm(bytes: Uint8Array): Rgb {
   const { magic, w, h, max, offset } = pnmHeader(bytes);
   if (magic !== "P6" || max !== 255 || !(w > 0 && h > 0) || bytes.length - offset < w * h * 3) throw new Error("not an 8-bit PPM");
   return { w, h, data: bytes.subarray(offset, offset + w * h * 3) };
 }
 
-// A 16-bit PGM (as depth.py writes it) as values 0–1.
 export function readDepth(bytes: Uint8Array): Plane {
   const { magic, w, h, max, offset } = pnmHeader(bytes);
   if (magic !== "P5" || max !== 65535 || !(w > 0 && h > 0) || bytes.length - offset < w * h * 2) throw new Error("not a 16-bit PGM");
@@ -44,8 +35,6 @@ export function readDepth(bytes: Uint8Array): Plane {
   for (let i = 0; i < w * h; i++) data[i] = ((bytes[offset + 2 * i]! << 8) | bytes[offset + 2 * i + 1]!) / 65535;
   return { w, h, data };
 }
-
-// --- Small operations on planes -----------------------------------------------------------------
 
 const smoothstep = (lo: number, hi: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
@@ -56,7 +45,6 @@ function map(p: Plane, f: (v: number) => number): Plane {
   return { w: p.w, h: p.h, data: p.data.map(f) };
 }
 
-// One pass of a separable filter (box blur or maximum) of radius r, along x or y.
 function pass(p: Plane, r: number, along: "x" | "y", op: "mean" | "max"): Plane {
   const { w, h, data } = p;
   const out = new Float32Array(w * h);
@@ -84,7 +72,6 @@ export function dilate(p: Plane, r: number): Plane {
   return r < 1 ? p : pass(pass(p, r, "x", "max"), r, "y", "max");
 }
 
-// Fills in values where `weight` is low from the values around them; `channels` values a pixel.
 export function fill(values: Float32Array, weight: Float32Array, w: number, h: number, channels: number): Float32Array {
   if (w <= 1 && h <= 1) return weight[0]! > 0 ? values.slice(0, channels) : new Float32Array(channels);
   const w2 = Math.ceil(w / 2);
@@ -133,7 +120,6 @@ function fillPlane(p: Plane, weight: Plane): Plane {
   return { w: p.w, h: p.h, data: fill(p.data, weight.data, p.w, p.h, 1) };
 }
 
-// The plane's value at (x, y) in its own pixels, interpolated; clamped at the edges.
 function sample(p: Plane, x: number, y: number): number {
   const { w, h, data } = p;
   const cx = x < 0 ? 0 : x > w - 1 ? w - 1 : x;
@@ -149,10 +135,6 @@ function sample(p: Plane, x: number, y: number): number {
   return top + (bottom - top) * fy;
 }
 
-// --- What the depth says ------------------------------------------------------------------------
-
-// Finds the subject's outline in the depth; `faces` (fractions of the frame, if any) say where the subject is.
-// Null if there's no clear outline.
 export function analyse(depth: Plane, faces: Array<[number, number, number, number]> = []): Scene | null {
   const d = blur(depth, 1);
   const { w, h } = d;
@@ -193,8 +175,6 @@ export function analyse(depth: Plane, faces: Array<[number, number, number, numb
     : { x: middle(outline.map((j) => j.x)) / (w - 1), y: middle(outline.map((j) => j.y)) / (h - 1) };
   return { cut, subject, focus, edges, area };
 }
-
-// --- The layers and the move --------------------------------------------------------------------
 
 export type Layers = {
   photo: Rgb;
@@ -242,7 +222,6 @@ export function layers(photo: Rgb, depth: Plane, scene: Scene): Layers {
   return { photo, background: { w, h, data: background }, alpha, near, far, box };
 }
 
-// The camera at time e (0 → 1, eased): the zoom centre, and how a pixel at depth v is scaled and shifted.
 type Camera = { cx: number; cy: number; scale: (v: number) => number; shift: (v: number) => number };
 
 function camera(plan: Plan, w: number, h: number, e: number, margin: number): Camera {
@@ -258,7 +237,6 @@ function camera(plan: Plan, w: number, h: number, e: number, margin: number): Ca
   };
 }
 
-// The zoom that keeps the frame's edges inside the photo, at most MAX_MARGIN.
 export function marginFor(plan: Plan, w: number, h: number): number {
   for (let margin = 0; margin < MAX_MARGIN; margin += 0.005) {
     let inside = true;
@@ -276,10 +254,8 @@ export function marginFor(plan: Plan, w: number, h: number): number {
   return MAX_MARGIN;
 }
 
-// Eased time for frame i of n: slow in, slow out.
 export const ease = (i: number, n: number) => smoothstep(0, 1, n > 1 ? i / (n - 1) : 0);
 
-// Where each point of a GRID-pixel grid over the frame comes from in a layer of depth `depth`, as x, y pairs.
 function locate(depth: Plane, cam: Camera, w: number, h: number, gw: number, gh: number): Float32Array {
   const sx = depth.w / w;
   const sy = depth.h / h;
@@ -303,7 +279,6 @@ function locate(depth: Plane, cam: Camera, w: number, h: number, gw: number, gh:
   return out;
 }
 
-// The colour of `img` (w × h) at (x, y), interpolated, into rgb.
 function read(img: Uint8Array, w: number, h: number, x: number, y: number, rgb: Float32Array): void {
   const cx = x < 0 ? 0 : x > w - 1 ? w - 1 : x;
   const cy = y < 0 ? 0 : y > h - 1 ? h - 1 : y;
@@ -322,7 +297,6 @@ function read(img: Uint8Array, w: number, h: number, x: number, y: number, rgb: 
   }
 }
 
-// Draws frame i into `out` (w × h × 3 bytes, the photo's size).
 export function drawFrame(l: Layers, plan: Plan, i: number, margin: number, out: Uint8Array): void {
   const { w, h } = l.photo;
   const cam = camera(plan, w, h, ease(i, plan.frames), margin);
@@ -384,8 +358,6 @@ export function drawFrame(l: Layers, plan: Plan, i: number, margin: number, out:
     }
   }
 }
-
-// --- As its own process ---------------------------------------------------------------------------
 
 async function main(framePath: string, depthPath: string, planJson: string): Promise<void> {
   const plan = JSON.parse(planJson) as Plan;

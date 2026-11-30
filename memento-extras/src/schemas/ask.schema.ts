@@ -1,5 +1,3 @@
-// What POST /ask accepts (controllers/ask.controller.ts).
-
 import { MAX_QUESTION_CHARS } from "../constants/ask.constants.ts";
 import type { AskRequest } from "../types/ask.types.ts";
 import { HttpError } from "../utils/http-error.ts";

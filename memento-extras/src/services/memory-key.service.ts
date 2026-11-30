@@ -1,5 +1,3 @@
-// Each person's own Immich key for themed memories and creations (KEY_PERMISSIONS), made from their login when they turn themed memories on.
-
 import { KeyRejected, timelineMonths } from "../clients/immich.client.ts";
 import { KEY_BROKEN, KEY_NAME, KEY_OUTDATED, KEY_PERMISSIONS, KEY_PURPOSE } from "../constants/memories.constants.ts";
 import { type KeySpec, openKey, renewKey } from "./api-key.service.ts";
@@ -13,8 +11,6 @@ const KEY: KeySpec = {
   check: (key) => timelineMonths(key),
 };
 
-// The person's key as a credential, or why there's none: "off" (they turned memories off),
-// or a reason to show them (outdated, or it can't be opened).
 export function readKey(userId: string): { cred: Credential } | { reason: string } {
   const row = memoryUser(userId);
   if (!row?.sealed) return { reason: "off" };
@@ -26,13 +22,10 @@ export function readKey(userId: string): { cred: Credential } | { reason: string
   }
 }
 
-// Whether an error means Immich no longer accepts the key (deleted, or missing a permission).
 export function keyProblem(error: unknown): boolean {
   return error instanceof KeyRejected;
 }
 
-// Makes sure the person has a working key with today's permissions, using their login. Saving
-// it (new or kept) clears a pause.
 export async function ensureKey(user: User, cred: Credential): Promise<void> {
   const row = memoryUser(user.id);
   const stored = row?.sealed && row.key_id ? { keyId: row.key_id, sealed: row.sealed } : undefined;

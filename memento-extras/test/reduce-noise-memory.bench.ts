@@ -1,5 +1,3 @@
-// Peak memory (RSS) of the service while Reduce noise moves a 2 GB video in and a ~2.1 GB copy out.
-// Needs ~2.5 GB of free disk (the copy is sparse), and ~9 GB free for the service's own disk check.
 // Run: npm run bench:reduce-noise
 import { execFileSync } from "node:child_process";
 import { closeSync, ftruncateSync, mkdtempSync, openSync, rmSync, writeSync } from "node:fs";

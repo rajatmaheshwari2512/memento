@@ -1,13 +1,6 @@
 #!/bin/sh
-# A check after a deploy: renders one cinematic photo on the server through the running creations
-# container and prints the outcome, how long it took, and the container's memory peak.
-# Run from the repository on the Mac:
-#
 #   ssh ubuntu@photos.example.com 'sudo sh -s' < memento-extras/creations/check-cinematic.sh
 #   ssh ubuntu@photos.example.com 'sudo sh -s -- /path/to/photo.jpg' < memento-extras/creations/check-cinematic.sh
-#
-# Without a photo it takes the newest preview Immich made. A photo with no clear subject answers
-# "unsuitable", which also means the container works. If it is busy, try again in a minute.
 set -eu
 WORK=/opt/memento-extras/creations-work
 PHOTO=${1:-$(find /opt/immich/thumbs -name '*_preview.jpeg' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)}

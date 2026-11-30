@@ -83,7 +83,7 @@ def make_handler(labeller: Labeller, settings: Settings) -> type[BaseHTTPRequest
             self.end_headers()
             self.wfile.write(data)
 
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 (stdlib name)
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             """Logs no request lines."""
 
     return Handler

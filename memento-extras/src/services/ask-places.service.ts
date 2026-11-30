@@ -1,5 +1,3 @@
-// Places in Ask Photos ("last time in goa"): the phrase the trained reader marks as where the photos were taken is looked up in the asker's own places. A place that isn't in their photos isn't a filter: its words stay search words.
-
 import { setTimeout as sleep } from "node:timers/promises";
 import { placeNames, searchPlaces } from "../clients/immich.client.ts";
 import { PLACES_CACHE_MS, PLACES_RETRY_MS, PLACES_WAIT_MS } from "../constants/ask.constants.ts";
@@ -10,14 +8,11 @@ import { wordsOf } from "../utils/words.ts";
 
 const KINDS: PlaceKind[] = ["country", "state", "city"];
 
-// A user's places by key ("new delhi", "manali" for "Manāli").
 export type PlaceIndex = Map<string, Place>;
 
-// How a place name is compared: its words without accents or "and".
 const placeWords = (name: string): string[] => wordsOf(name.normalize("NFD").replace(/\p{M}/gu, "")).filter((w) => w !== "and");
 export const placeKey = (name: string): string => placeWords(name).join(" ");
 
-// `words` without one of each of `remove`, from the end: "new car in new delhi" keeps "new car".
 export function withoutOnce(words: string[], remove: string[]): string[] {
   const left = [...words];
   for (const w of remove) {
@@ -38,7 +33,6 @@ export function indexPlaces(lists: Record<PlaceKind, string[]>): PlaceIndex {
   return index;
 }
 
-// Null when Immich is slow or fails.
 const inTime = <T>(work: Promise<T>): Promise<T | null> =>
   Promise.race([work, sleep(PLACES_WAIT_MS, null, { ref: false })]).catch(() => null);
 
@@ -46,13 +40,11 @@ const cache = new Map<string, { index: PlaceIndex; expires: number }>();
 const loading = new Map<string, Promise<PlaceIndex>>();
 const failedUntil = new Map<string, number>();
 
-// The asker's places if they've been read already.
 export const cachedPlaces = (userId: string): PlaceIndex | null => {
   const hit = cache.get(userId);
   return hit && hit.expires > Date.now() ? hit.index : null;
 };
 
-// The asker's places, kept for a few minutes; null when Immich is slow or can't list them.
 export async function placesOf(cred: Credential, userId: string): Promise<PlaceIndex | null> {
   const cached = cachedPlaces(userId);
   if (cached) return cached;
@@ -78,7 +70,6 @@ export async function placesOf(cred: Credential, userId: string): Promise<PlaceI
   return inTime(load);
 }
 
-// The longest run of a phrase's words that's one of the asker's places.
 function byName(phrase: string, index: PlaceIndex): PlaceMatch | null {
   const words = placeWords(phrase);
   for (let n = words.length; n >= 1; n--) {
@@ -101,7 +92,6 @@ async function placeSearch(cred: Credential, phrase: string): Promise<PlaceFound
   return found;
 }
 
-// The place the question names, if it's one of the asker's: each phrase the reader marked as where, by its own name, or else by Immich's place search. The first phrase that matches wins.
 export async function findPlace(cred: Credential, plan: Plan, index: PlaceIndex): Promise<PlaceMatch | null> {
   if (index.size === 0) return null;
   for (const phrase of plan.places) {

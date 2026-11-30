@@ -1,4 +1,3 @@
-// The waiting line saves take turns in (utils/wait-line.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WaitLine } from "../src/utils/wait-line.ts";

@@ -1,5 +1,3 @@
-// Ask Photos: a question in plain English → matching photos (services/ask.service.ts).
-
 import { requireUser } from "../middleware/auth.middleware.ts";
 import { parseAskRequest } from "../schemas/ask.schema.ts";
 import { ask, requireAskPhotos } from "../services/ask.service.ts";

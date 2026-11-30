@@ -1,5 +1,3 @@
-// An animation: a burst of near-identical photos played forward, then back, as a short silent loop (MP4).
-
 import { link, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { type AnimationJob, LIMITS, OUTPUT_FILE, type RenderNotes, Unsuitable } from "./job.ts";
@@ -53,14 +51,12 @@ export function burstStretch(tiny: Grey[]): { start: number; end: number } {
   return best;
 }
 
-// The photos, upright and the same size, as tmp/frame-<i>.tif.
 async function normalise(job: AnimationJob, dir: string, tmp: string, deadline: Deadline): Promise<Size> {
   const size = await fitPhoto(join(dir, job.frames[0]!), join(tmp, "first.tif"), deadline);
   for (const [i, file] of job.frames.entries()) await framePhoto(join(dir, file), size, join(tmp, `frame-${i}.tif`), deadline);
   return size;
 }
 
-// The near-identical stretch of the photos, as tmp/burst-<k>.tif; Unsuitable if too short for an animation.
 async function keepBurst(count: number, tmp: string, deadline: Deadline): Promise<number> {
   const tiny: Grey[] = [];
   for (let i = 0; i < count; i++) {
@@ -74,7 +70,6 @@ async function keepBurst(count: number, tmp: string, deadline: Deadline): Promis
   return end - start;
 }
 
-// The burst lined up with its first photo, as tmp/aligned-<k>.tif; else the step that failed.
 async function align(tmp: string, size: Size, fps: number, deadline: Deadline): Promise<{ aligned: true } | { aligned: false; failed: string }> {
   const motion = join(tmp, "motion.trf");
   if (!SAFE_PATH.test(motion)) return { aligned: false, failed: "path" };
@@ -100,7 +95,6 @@ export async function renderAnimation(job: AnimationJob, dir: string, tmp: strin
   const { fps, order } = playOrder(kept);
   const alignment = await align(tmp, size, fps, deadline);
   const source = alignment.aligned ? "aligned" : "burst";
-  // The play order as a numbered sequence of links to the frames (no copies).
   for (const [k, i] of order.entries()) await link(join(tmp, `${source}-${i}.tif`), join(tmp, `play-${k}.tif`));
   const out = join(dir, OUTPUT_FILE.animation);
   await run("ffmpeg", [

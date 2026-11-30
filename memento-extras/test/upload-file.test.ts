@@ -1,6 +1,3 @@
-// A cleaned video's upload to Immich (uploadFile) against fake Immich servers that answer, refuse, drop or stall.
-// Run: npm test
-
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

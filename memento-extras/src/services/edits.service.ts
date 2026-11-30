@@ -1,5 +1,3 @@
-// AI edits: making one with Gemini, showing the result to whoever made it, saving it into their library next to the original, discarding it, and deleting old results.
-
 import { randomUUID } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import { copyFile, mkdir, rm, stat } from "node:fs/promises";
@@ -28,21 +26,18 @@ import { log } from "../utils/http.ts";
 import { extensionFor, imageFileSize } from "../utils/image-type.ts";
 import { WaitLine } from "../utils/wait-line.ts";
 
-// Automatic, by the photo's size: 4K when the original is clearly bigger than a 2K result, otherwise 2K.
 function sizeFor(asset: Asset): ImageSize {
   if (config.imageSize !== "auto") return config.imageSize;
   const { width, height } = shownSize(asset);
   return width * height > FOUR_K_OVER_PIXELS ? "4K" : "2K";
 }
 
-// The photo as shown (with Immich's own crop), else the original's; 0 × 0 when Immich doesn't know.
 function shownSize(asset: Asset): { width: number; height: number } {
   return asset.shownWidth !== null && asset.shownHeight !== null
     ? { width: asset.shownWidth, height: asset.shownHeight }
     : { width: asset.width ?? 0, height: asset.height ?? 0 };
 }
 
-// Very large photos aren't AI-edited (constants/edits.constants.ts, MAX_EDIT_PIXELS).
 function requireEditableSize(asset: Asset): void {
   const { width, height } = shownSize(asset);
   if (width * height > MAX_EDIT_PIXELS || Math.max(width, height) > MAX_EDIT_SIDE) {
@@ -50,28 +45,22 @@ function requireEditableSize(asset: Asset): void {
   }
 }
 
-// The admin's "Allow full quality (4K)" switch. Off: nothing is made at 4K, including
-// "Edit more" on an earlier 4K result.
 function allowedSize(size: ImageSize, flags: Flags): ImageSize {
   return size === "4K" && !flags.gemini.allow4k ? "2K" : size;
 }
 
-// Loads an edit result, but only for the user who made it.
 async function ownEdit(id: string, userId: string): Promise<EditRecord> {
   const record = isUuid(id) ? await getEdit(id) : null;
   if (!record || record.userId !== userId) throw new HttpError(404, "Edit not found. Unsaved edits are deleted after an hour.");
   return record;
 }
 
-// Checked before anything else by the route: when off, nothing is read from Immich or sent
-// to Google.
 export function requireGemini(): Flags {
   const flags = getFlags();
   if (!flags.gemini.enabled) throw new HttpError(403, GEMINI_OFF);
   return flags;
 }
 
-// The AI tools (presets and highlighting) on top of that: refused when off.
 export function requireTools(flags: Flags): void {
   if (!flags.gemini.tools) throw new HttpError(403, TOOLS_OFF);
 }
@@ -84,7 +73,6 @@ const edits = new WaitLine({
   tooLong: () => new HttpError(503, EDITS_TOO_LONG),
 });
 
-// Runs an edit when its turn comes (EDITS_AT_ONCE at a time), with a fresh folder for its files, removed afterwards. Refused (507) when the disk is nearly full.
 export function inEditLine<T>(job: (folder: string) => Promise<T>): Promise<T> {
   return edits.run(async () => {
     await requireFreeSpace(EDITS_LOW_DISK);
@@ -105,7 +93,6 @@ export async function clearEditFiles(): Promise<void> {
   await rm(join(config.dataDir, EDIT_FILES_FOLDER), { recursive: true, force: true });
 }
 
-// Made in `folder`, the edit's own. `wanted` is asked again just before the edit is counted: null if the person left.
 export async function makeEdit(
   user: User, cred: Credential, flags: Flags, request: EditRequest, folder: string, wanted: () => boolean = () => true,
 ): Promise<EditMade | null> {
@@ -116,7 +103,6 @@ export async function makeEdit(
 
   requireEditableSize(asset);
 
-  // "Edit more" works on the previous result instead of the original, at its size.
   let source: EditSource;
   let parentEditId: string | null = null;
   let size: ImageSize;
@@ -129,7 +115,6 @@ export async function makeEdit(
     parentEditId = previous.id;
     size = allowedSize(previous.size, flags);
   } else {
-    // A highlighted edit: the app's upright photo (EditRequest).
     source = photo ? { ...photo, from: "app" } : await getSourceImage(cred, asset, folder);
     size = allowedSize(sizeFor(asset), flags);
   }
@@ -164,7 +149,6 @@ export async function makeEdit(
   }
 }
 
-// The result, for whoever made it, opened to be sent from disk, with the name it downloads under.
 export async function editImage(user: User, id: string): Promise<EditImage> {
   const record = await ownEdit(id, user.id);
   const image = await openEditImage(record);
@@ -172,7 +156,6 @@ export async function editImage(user: User, id: string): Promise<EditImage> {
   return { record, ...image, filename: `ai-edit-${id.slice(0, 8)}.${extensionFor(record.mime)}` };
 }
 
-// Saves the result into the user's library, stacked on top of the original. Safe to retry. A highlighted edit is normally pasted by the app (saveAreaEdit); its whole result only when the app says so (`whole`).
 export async function saveEdit(user: User, cred: Credential, id: string, whole: boolean): Promise<string> {
   const record = await ownEdit(id, user.id);
   if (record.area && !whole) {
@@ -183,7 +166,6 @@ export async function saveEdit(user: User, cred: Credential, id: string, whole: 
   const original = await getAsset(cred, record.assetId);
   if (original.ownerId !== user.id) throw new HttpError(403, "You can only save edits of your own photos.");
 
-  // Takes its turn with other saves (copies.service.ts).
   const savedAssetId = await inSaveLine(async () => {
     if (!record.savedAssetId) {
       const image = await openAsBlob(editImagePath(record), { type: record.mime });
@@ -199,7 +181,6 @@ export async function saveEdit(user: User, cred: Credential, id: string, whole: 
   return savedAssetId;
 }
 
-// An edit of a highlighted area: the app pastes that area of the result onto the original at full size and sends the photo, which `receive` streams to a file. Saved like saveEdit's; safe to retry.
 export async function saveAreaEdit(
   user: User, cred: Credential, id: string, mime: ImageMime, receive: (path: string) => Promise<void>,
 ): Promise<string> {
@@ -226,15 +207,12 @@ export async function saveAreaEdit(
   return savedAssetId;
 }
 
-// The original with an area pasted on, at full size: the photo's size as shown or, when Immich doesn't say, the original's either way round.
 function isFullSize(size: { width: number; height: number }, original: Asset): boolean {
   if (original.shownWidth !== null && original.shownHeight !== null) return fitsFullSize(size, original.shownWidth, original.shownHeight);
   if (original.width === null || original.height === null) return true;
   return fitsFullSize(size, original.width, original.height) || fitsFullSize(size, original.height, original.width);
 }
 
-// Each side at least FULL_SIZE_MIN_SHARE of the full size and not larger, the same orientation,
-// and the same shape within FULL_SIZE_SHAPE_TOLERANCE.
 function fitsFullSize({ width, height }: { width: number; height: number }, fullWidth: number, fullHeight: number): boolean {
   if (width > fullWidth || height > fullHeight) return false;
   if (width < fullWidth * FULL_SIZE_MIN_SHARE || height < fullHeight * FULL_SIZE_MIN_SHARE) return false;
@@ -242,7 +220,6 @@ function fitsFullSize({ width, height }: { width: number; height: number }, full
   return Math.abs(width / height / (fullWidth / fullHeight) - 1) <= FULL_SIZE_SHAPE_TOLERANCE;
 }
 
-// How an app lined a highlighted edit's result up with the photo: logged, numbers only.
 export async function logAlignment(user: User, id: string, report: AlignmentReport): Promise<void> {
   const record = await ownEdit(id, user.id);
   log({ event: "alignment", edit: id, user: user.id, size: record.size, ...report });
@@ -253,7 +230,6 @@ export async function discardEdit(user: User, id: string): Promise<void> {
   await removeEdit(id);
 }
 
-// Results older than RESULT_TTL_MINUTES are deleted, saved or not. Returns how many went.
 export async function removeExpiredEdits(): Promise<number> {
   const cutoff = Date.now() - config.resultTtlMinutes * 60_000;
   let removed = 0;

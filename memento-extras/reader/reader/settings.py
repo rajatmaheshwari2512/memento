@@ -18,7 +18,7 @@ class Settings:
     port: int = field(default_factory=lambda: int(_env("PORT", "8000")))
     threads: int = field(
         default_factory=lambda: int(_env("THREADS", "2"))
-    )  # worker threads for the model
-    max_chars: int = 300  # longest question read
+    )
+    max_chars: int = 300
     max_body_bytes: int = 4096
-    request_timeout_s: float = 10.0  # seconds before a client that stops sending is dropped
+    request_timeout_s: float = 10.0

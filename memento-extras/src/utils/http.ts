@@ -1,5 +1,3 @@
-// Small helpers shared by the routes: JSON responses, reading JSON bodies, logging.
-
 import { open } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
@@ -22,15 +20,12 @@ export function send(res: ServerResponse, status: number, body?: unknown): void 
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(json) }).end(json);
 }
 
-// A JSON request's declared type and size, checked before anything else.
 export function jsonRequest(req: IncomingMessage, maxBytes = MAX_JSON_BYTES): void {
   const type = (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
   if (type !== "application/json") throw new HttpError(415, "Send the request as JSON (Content-Type: application/json).");
   if (Number(req.headers["content-length"] ?? "0") > maxBytes) throw new HttpError(413, "Request too large.");
 }
 
-// The JSON body, read as it arrives and refused once it passes `maxBytes` (16 KB unless a
-// route allows more, e.g. an AI edit with its marked copy).
 export async function readJson(req: IncomingMessage, maxBytes = MAX_JSON_BYTES): Promise<Record<string, unknown>> {
   jsonRequest(req, maxBytes);
   const chunks: Buffer[] = [];
@@ -50,7 +45,6 @@ export async function readJson(req: IncomingMessage, maxBytes = MAX_JSON_BYTES):
   }
 }
 
-// Like readJson, but the top-level strings named in `streamed` (an image in base64, say) go to their sinks as they arrive instead of into memory. Streamed strings aren't in the object returned.
 export async function readJsonStreamed(
   req: IncomingMessage, maxBytes: number, streamed: ReadonlySet<string>, sink: (name: string) => StringSink,
 ): Promise<Record<string, unknown>> {
@@ -69,7 +63,6 @@ export async function readJsonStreamed(
   return body as Record<string, unknown>;
 }
 
-// An image upload's declared type, if it's one of `allowed`.
 export function imageType<T extends ImageMime>(req: IncomingMessage, allowed: readonly T[], maxBytes: number): T {
   const type = (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
   const mime = allowed.find((a) => a === type);
@@ -78,8 +71,6 @@ export function imageType<T extends ImageMime>(req: IncomingMessage, allowed: re
   return mime;
 }
 
-// Streams the upload to `path` (a new file, readable only by this service): at most
-// `maxBytes`, and really of type `mime` (checked by its first bytes, before more is written).
 export async function receiveImage(req: IncomingMessage, mime: ImageMime, maxBytes: number, path: string): Promise<void> {
   let size = 0;
   let head = Buffer.alloc(0);
@@ -99,7 +90,6 @@ export async function receiveImage(req: IncomingMessage, mime: ImageMime, maxByt
   await pipeline(req, checked, file.createWriteStream());
 }
 
-// Enough of a file to tell JPEG, PNG and WebP apart (utils/image-type.ts).
 const SNIFF_BYTES = 12;
 
 const notType = (mime: ImageMime) => new HttpError(415, `That isn't a ${mime === "image/png" ? "PNG" : "JPEG"} file.`);

@@ -1,6 +1,3 @@
-// Adjust's save: the adjusted photo is saved as a copy with the original's date and place, stacked on top.
-// Runs the real service against a fake Immich. Run: npm test
-
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";

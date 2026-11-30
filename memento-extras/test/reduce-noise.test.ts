@@ -1,6 +1,3 @@
-// Reduce noise for videos: the API, checks, the line, the saved copy. Runs the real service against a fake
-// Immich and a fake creations container. Run: npm test
-
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

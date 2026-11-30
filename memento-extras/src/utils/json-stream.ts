@@ -1,5 +1,3 @@
-// Reads JSON as it arrives, without ever holding all of it. For each value, by where it sits (its path of keys and indexes), the caller says what to do with it: keep it, skip it, or (a string) stream it to a sink a piece at a time.
-
 export type JsonPath = ReadonlyArray<string | number>;
 
 // What to do with a value:
@@ -10,21 +8,19 @@ export type JsonPath = ReadonlyArray<string | number>;
 //   stream  a string goes to the sink as it arrives (and is left out); anything else is kept.
 export type JsonRoute = "keep" | "open" | "skip" | "stream";
 
-// Receives a streamed string's text, escapes decoded, a piece at a time.
 export type StringSink = { write(text: string): Promise<void>; end(): Promise<void> };
 
 export type JsonStreamOptions = {
   route: (path: JsonPath) => JsonRoute;
   sink: (path: JsonPath) => StringSink;
-  maxBytes: number; // the whole JSON
-  maxKeptBytes: number; // everything kept, together (strings, numbers, keys, and the brackets and commas around them)
-  maxStringBytes?: number; // one kept string: the rest of a longer one is dropped (default: no limit)
-  maxDepth?: number; // objects and arrays inside each other, kept or not (default 64)
+  maxBytes: number;
+  maxKeptBytes: number;
+  maxStringBytes?: number;
+  maxDepth?: number;
   tooLarge: () => Error;
-  invalid: () => Error; // not JSON
+  invalid: () => Error;
 };
 
-// The kept part of the JSON, or undefined when there was nothing at all (an empty body).
 export async function readJsonStream(source: AsyncIterable<Uint8Array>, options: JsonStreamOptions): Promise<unknown> {
   const reader = new JsonStreamReader(options);
   for await (const chunk of source) await reader.push(chunk);

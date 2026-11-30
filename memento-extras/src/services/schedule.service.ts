@@ -1,5 +1,3 @@
-// When themed memories and creations may run: the day's run starts at config.memoriesRunAt; nothing heavy starts in RENDER_QUIET_HOURS; one themed-memories run at a time for everyone, and no render while one runs.
-
 import { config } from "../config.ts";
 import { dayIn, minutesIn } from "../utils/local-date.ts";
 
@@ -18,7 +16,6 @@ export function inQuietHours(now = new Date()): boolean {
   return quiet.from <= quiet.to ? m >= quiet.from && m < quiet.to : m >= quiet.from || m < quiet.to;
 }
 
-// Whether something allowed `ms` would finish before the quiet hours start.
 export function fitsBeforeQuiet(ms: number, now = new Date()): boolean {
   const quiet = config.renderQuietHours;
   if (!quiet) return true;
@@ -34,12 +31,10 @@ export function memoriesRunning(): boolean {
   return running;
 }
 
-// The day's run is over (or had nothing to do): renders may start.
 export function markRunDone(day: string): void {
   runDoneOn = day;
 }
 
-// Whether a render may start now (fitsBeforeQuiet says whether it may start yet *and* finish).
 export function rendersMayStart(now = new Date()): boolean {
   if (running || inQuietHours(now)) return false;
   const quiet = config.renderQuietHours;
@@ -48,7 +43,6 @@ export function rendersMayStart(now = new Date()): boolean {
   return config.memoriesCheckSeconds === 0 || !runTimeReached(now) || runDoneOn === today();
 }
 
-// Runs `work` unless a themed-memories run is already going (then null).
 export async function withRunLock<T>(work: () => Promise<T>): Promise<T | null> {
   if (running) return null;
   running = true;

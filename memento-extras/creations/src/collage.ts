@@ -1,6 +1,3 @@
-// A collage with the vips tools: each photo cropped to its cell around its faces, placed on a canvas,
-// saved as a JPEG with its date and place.
-
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { withExif } from "./exif.ts";

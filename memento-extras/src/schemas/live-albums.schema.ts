@@ -1,5 +1,3 @@
-// What live albums' requests accept (controllers/live-albums.controller.ts).
-
 import { MAX_PEOPLE } from "../constants/live-albums.constants.ts";
 import type { NewLiveAlbum, Rules } from "../types/live-albums.types.ts";
 import { HttpError, isUuid } from "../utils/http-error.ts";
@@ -13,7 +11,6 @@ function peopleList(value: unknown, field: string, min: number): string[] {
   return ids;
 }
 
-// A live album's rules from a request, checked for shape.
 export function parseRules(body: Record<string, unknown>): Rules {
   const include = peopleList(body.include, "include", 1);
   const exclude = peopleList(body.exclude, "exclude", 0);
@@ -27,7 +24,6 @@ export function parseRules(body: Record<string, unknown>): Rules {
   return { include, exclude, match, since };
 }
 
-// { albumId } (an album of the user's) or { albumName } (a new one), plus the rules.
 export function parseNewLiveAlbum(body: Record<string, unknown>): NewLiveAlbum {
   const rules = parseRules(body);
   if (body.albumId !== undefined) {

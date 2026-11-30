@@ -1,5 +1,3 @@
-// What Memento admin's routes accept (controllers/admin.controller.ts).
-
 import { validSetting } from "./flags.schema.ts";
 import { HttpError, isUuid } from "../utils/http-error.ts";
 
@@ -8,7 +6,6 @@ export function parseUserId(id: string): string {
   return id;
 }
 
-// { dailyEdits: n } in the daily limit flag's range, or null for everyone's default.
 export function parseDailyLimit(body: Record<string, unknown>): number | null {
   const value = body.dailyEdits;
   if (value !== null && !validSetting("gemini.dailyLimitPerUser", value)) {

@@ -1,5 +1,3 @@
-// Reading JSON as it arrives, base64 to and from files, and Gemini's reply that way. Run: npm test
-
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

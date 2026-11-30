@@ -1,5 +1,3 @@
-// Cinematic photos' own maths (parallax.ts, cinematic.ts): the subject, the fill behind it, and the 3D move.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { modelSize } from "../creations/src/cinematic.ts";

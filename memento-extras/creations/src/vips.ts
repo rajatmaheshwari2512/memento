@@ -1,5 +1,3 @@
-// Small vips helpers shared by every kind of creation.
-
 import type { Size } from "./layout.ts";
 import { type Deadline, run } from "./run.ts";
 
@@ -10,7 +8,6 @@ export async function sizeOf(file: string, deadline: Deadline): Promise<Size> {
   return { w: width, h: height };
 }
 
-// The header of a binary PNM: its kind (P5 grey, P6 colour), size, largest value, and where the pixels start.
 export function pnmHeader(bytes: Uint8Array): { magic: string; w: number; h: number; max: number; offset: number } {
   const space = (b: number | undefined) => b === 0x20 || b === 0x0a || b === 0x0d || b === 0x09;
   let pos = 0;

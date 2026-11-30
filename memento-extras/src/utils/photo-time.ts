@@ -1,4 +1,3 @@
-// A photo's date as Immich's own date editor sends it: the local clock time with the photo's offset, e.g. 2023-11-05T02:00:00.000+05:30.
 export function localDateWithOffset(dateTimeOriginal: string, localDateTime: string | null): string {
   const utc = Date.parse(dateTimeOriginal);
   const local = localDateTime === null ? Number.NaN : Date.parse(localDateTime);

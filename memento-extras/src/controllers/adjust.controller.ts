@@ -1,5 +1,3 @@
-// Adjust's save (services/adjust.service.ts).
-
 import { COPY_TYPES, MAX_COPY_BYTES } from "../constants/copies.constants.ts";
 import { requireUser } from "../middleware/auth.middleware.ts";
 import { adjustableOriginal, requireAdjust, saveAdjusted } from "../services/adjust.service.ts";

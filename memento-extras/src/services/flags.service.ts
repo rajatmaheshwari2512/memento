@@ -1,5 +1,3 @@
-// Feature flags: on/off switches (and a few numbers) for Memento's own features, set by an Immich admin in Administration → Settings → Memento Features. Stored as overrides on top of the defaults below. Off pauses a feature: the service refuses it and the apps hide its buttons.
-
 import { config } from "../config.ts";
 import { immediately } from "../db/database.ts";
 import { RULES, valid } from "../schemas/flags.schema.ts";
@@ -36,7 +34,6 @@ function write(flags: Flags, key: string, value: unknown): void {
   (flags as unknown as Record<string, Record<string, unknown>>)[group]![name] = value;
 }
 
-// The flags in force: defaults, plus any stored overrides that are still valid.
 export function getFlags(): Flags {
   const flags = defaultFlags();
   for (const row of storedFlags()) {
@@ -53,12 +50,10 @@ export function getFlags(): Flags {
   return flags;
 }
 
-// What GET /flags answers: the flags in force, and their defaults.
 export function flagsAndDefaults(): FlagsAndDefaults {
   return { flags: getFlags(), defaults: defaultFlags() };
 }
 
-// Applies an admin's checked changes (schemas/flags.schema.ts), all or none.
 export function setFlags(updates: FlagUpdate[], adminUserId: string): FlagChange[] {
   const before = getFlags();
   const defaults = defaultFlags();

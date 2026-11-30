@@ -1,14 +1,9 @@
-// Calls to the creations container (memento-extras/creations/): its health, rendering a job, and measuring photos' quality.
-
 import { config } from "../config.ts";
 import type { Quality } from "../types/creations.types.ts";
 import type { RenderJob } from "../../creations/src/job.ts";
 
-// The container is busy with another job: try later.
 export class CreationsBusy extends Error {}
-// The container didn't answer: try later.
 export class CreationsUnreachable extends Error {}
-// The container can't make this job from what it was given: trying again won't help. `reason` is the container's own.
 export class RenderUnsuitable extends Error {
   readonly reason: string;
   constructor(reason: string) {
@@ -83,7 +78,6 @@ export async function renderState(id: string): Promise<"running" | "done" | "fai
   return state === "running" || state === "done" || state === "failed" ? state : "unknown";
 }
 
-// Renders a job and waits for it, for at most `limitMs`.
 export async function render(job: RenderJob, limitMs: number): Promise<void> {
   const started = await request("POST", "/render", job, 30_000);
   if (started.status !== 202) throw failed(started);

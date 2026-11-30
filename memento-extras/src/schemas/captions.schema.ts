@@ -1,10 +1,7 @@
-// What the caption model must answer, and the checks every caption passes before it's kept.
-
 import { MAX_CAPTION_CHARS, MAX_TAGS, TAGS } from "../constants/captions.constants.ts";
 import type { Caption, CaptionRecord, Tag } from "../types/captions.types.ts";
 import { isUuid } from "../utils/http-error.ts";
 
-// Makes the model's reply valid JSON of this shape (llama-server turns it into a grammar).
 export const SCHEMA = {
   type: "object",
   properties: {
@@ -17,7 +14,6 @@ export const SCHEMA = {
 
 const TAG_BY_LOWER = new Map(TAGS.map((t) => [t.toLowerCase(), t] as const));
 
-// The model's reply text → a caption we accept, or null. Tags not on the list are dropped. Never throws.
 export function parseCaption(text: unknown): Caption | null {
   if (typeof text !== "string") return null;
   const body = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -44,7 +40,6 @@ export function parseCaption(text: unknown): Caption | null {
   return { caption: clean, tags: chosen };
 }
 
-// A results-file line → a record, re-checked with the same rules. Null if anything's off.
 export function parseRecord(line: string): CaptionRecord | null {
   let data: Record<string, unknown>;
   try {

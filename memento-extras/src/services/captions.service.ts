@@ -1,12 +1,9 @@
-// Captions: a one-line description and a few tags for each photo, written by a small open vision model. This file asks the model for one photo's caption; the backlog and night scripts share it.
-
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { PROMPT } from "../constants/captions.constants.ts";
 import { parseCaption, SCHEMA } from "../schemas/captions.schema.ts";
 import type { CaptionResult, PhotoToCaption, Reply } from "../types/captions.types.ts";
 
-// The body for llama-server's OpenAI-style POST /v1/chat/completions.
 export function captionRequest(jpeg: Buffer, model?: string): Record<string, unknown> {
   return {
     ...(model ? { model } : {}),
@@ -35,7 +32,6 @@ export function readPhotoList(file: string): PhotoToCaption[] {
   return photos;
 }
 
-// The model's name as llama-server reports it, recorded with each caption.
 export async function modelName(url: string): Promise<string> {
   const res = await fetch(`${url}/v1/models`, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`${url}/v1/models answered ${res.status}`);
@@ -44,7 +40,6 @@ export async function modelName(url: string): Promise<string> {
   return typeof id === "string" && id !== "" ? id.split("/").pop()! : "unknown";
 }
 
-// One photo's preview → llama-server → a checked caption. Throws when it can't be had; the message is only the kind of failure.
 export async function captionPhoto(url: string, model: string, photo: PhotoToCaption, timeoutMs: number): Promise<CaptionResult> {
   const jpeg = await readFile(photo.path);
   const started = performance.now();

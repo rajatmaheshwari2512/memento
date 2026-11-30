@@ -1,9 +1,5 @@
-// The database's whole shape, as numbered steps: the one place to read the schema.
-// Never change a step that has shipped; add a new one at the end (it gets the next number).
-
 import type { Migration } from "../types/db.types.ts";
 
-// The version a finished baseline leaves the database at; each step after it adds one.
 export const BASELINE_VERSION = 12;
 
 export const MIGRATIONS: readonly Migration[] = [

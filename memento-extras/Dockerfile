@@ -1,5 +1,3 @@
-# Memento's extras service (AI edits, feature flags, ...). Built on the VM by Ansible
-# (host/roles/memento_extras).
 FROM node:24.22.2-alpine
 
 ENV NODE_ENV=production
@@ -8,7 +6,6 @@ COPY package.json ./
 COPY src ./src
 COPY creations/src/job.ts ./creations/src/job.ts
 
-# Runs as ID 10001; /data on the VM is owned by it.
 USER 10001:10001
 EXPOSE 3005
 

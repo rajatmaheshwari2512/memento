@@ -1,4 +1,3 @@
-# The question reader's Python settings: style and lint checks (ruff), types (mypy).
 [project]
 name = "memento-reader"
 version = "1.0.0"

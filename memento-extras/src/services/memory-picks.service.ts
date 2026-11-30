@@ -1,26 +1,20 @@
-// Choosing a themed memory's photos. Pure: no requests, no database. Leaves out what doesn't belong (screenshots, documents, hidden people, tiny images, creations, stacked photos, blurred shots), scores the rest, keeps one per moment and spreads them across the event. For an animation: the best burst; for a cinematic photo: the best photo with a clear subject.
-
 import { ANIMATION } from "../constants/creations.constants.ts";
 import { CREATION_FILE, NON_CAMERA_TYPES, PICK, QUALITY, SAVED_COPY, SCREENSHOT_NAME, THEN_AND_NOW } from "../constants/memories.constants.ts";
 import type { Quality } from "../types/creations.types.ts";
 import type { Candidate, PickOptions } from "../types/memories.types.ts";
 
-// A screenshot, screen recording, document, sticker or forwarded image, from its details only.
 export function isScreenshotOrDocument(c: Candidate): boolean {
   if (SCREENSHOT_NAME.test(c.fileName)) return true;
   if (c.hasCamera) return false;
   if (c.mime && NON_CAMERA_TYPES.has(c.mime)) return true;
-  // No camera details: kept only if it's a favourite or someone you named is in it.
   return !(c.isFavorite || c.people.some((p) => p.named));
 }
 
-// Clearly blurred, too dark or blown out (only when it was measured and could be read).
 export function poorQuality(q: Quality | undefined): boolean {
   if (!q || q.sharpness === null) return false;
   return q.sharpness < QUALITY.blurBelow || q.p98 < QUALITY.darkBelow || q.p2 > QUALITY.blownAbove;
 }
 
-// Whether a photo or video can be in a memory at all.
 export function usable(c: Candidate, q?: Quality): boolean {
   if (c.hiddenPerson || c.rating === -1 || CREATION_FILE.test(c.fileName) || isScreenshotOrDocument(c) || poorQuality(q)) return false;
   if (c.isImage) return c.megapixels === null || c.megapixels >= PICK.minMegapixels;
@@ -30,10 +24,10 @@ export function usable(c: Candidate, q?: Quality): boolean {
 export function score(c: Candidate, focusPersonId?: string, q?: Quality): number {
   let s = c.isImage ? 1 : 0.8;
   if (c.isFavorite) s += 3;
-  if (c.rating !== null && c.rating >= 3) s += c.rating - 2; // 3★ +1 … 5★ +3
+  if (c.rating !== null && c.rating >= 3) s += c.rating - 2;
   const named = c.people.filter((p) => p.named).length;
   s += Math.min(named, 3);
-  s += Math.min(c.people.length - named, 2) * 0.25; // faces Immich hasn't been told the name of
+  s += Math.min(c.people.length - named, 2) * 0.25;
   if (c.hasCamera) s += 0.5;
   if (c.megapixels !== null && c.megapixels >= 3) s += 0.5;
   if (focusPersonId && c.people.some((p) => p.id === focusPersonId)) {
@@ -41,7 +35,6 @@ export function score(c: Candidate, focusPersonId?: string, q?: Quality): number
     else if (c.people.length > 6) s -= 0.5;
   }
   if (q && q.sharpness !== null) {
-    // Up to +1.5, on a log scale from just sharp enough to clearly sharp.
     s += 1.5 * Math.min(1, Math.max(0, Math.log(q.sharpness / QUALITY.blurBelow) / Math.log(QUALITY.sharpGood / QUALITY.blurBelow)));
   }
   return s;
@@ -49,11 +42,8 @@ export function score(c: Candidate, focusPersonId?: string, q?: Quality): number
 
 type Scored = Candidate & { score: number };
 
-// Moments: shots that are really one photo. Two are the same moment if Immich put them in one
-// duplicate group, or if one was taken within burstSeconds of the other (a burst, however long).
 export function moments(items: Scored[]): Scored[][] {
   const sorted = [...items].sort((a, b) => a.takenAt - b.takenAt || a.id.localeCompare(b.id));
-  // Union-find over positions in `sorted`: each moment ends up with one root.
   const parent = sorted.map((_, i) => i);
   const root = (i: number): number => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
@@ -95,7 +85,6 @@ function spread(items: Scored[], { count, start, end }: Pick<PickOptions, "count
     if (!c.isImage) videos++;
   };
 
-  // One part of the event's time per photo wanted; each part gives its best.
   const span = Math.max(end - start, 1);
   const parts: Scored[][] = Array.from({ length: count }, () => []);
   for (const c of items) {
@@ -117,8 +106,6 @@ function unscored({ score: _score, ...c }: Scored): Candidate {
   return c;
 }
 
-// The best shot of each moment that can be used, scored; moments used lately only when the
-// rest aren't enough.
 function bestOfMoments(candidates: Candidate[], options: Omit<PickOptions, "count" | "start" | "end">): Scored[] {
   const pool = candidates
     .filter((c) => !options.never.has(c.id) && usable(c, options.quality?.get(c.id)))
@@ -128,23 +115,19 @@ function bestOfMoments(candidates: Candidate[], options: Omit<PickOptions, "coun
   return (fresh.length >= PICK.minCount ? fresh : all).map((m) => m.sort(better)[0]!);
 }
 
-// The `n` candidates most worth measuring for quality: the best of each moment by their details.
 export function shortlist(candidates: Candidate[], options: Omit<PickOptions, "count" | "start" | "end">, n: number): string[] {
   return bestOfMoments(candidates, { ...options, quality: undefined }).sort(better).slice(0, n).map((c) => c.id);
 }
 
-// The memory's photos, oldest first, or [] if there aren't enough good ones.
 export function pickPhotos(candidates: Candidate[], options: PickOptions): Candidate[] {
   const chosen = spread(bestOfMoments(candidates, options), options);
   return chosen.length < PICK.minCount ? [] : chosen.map(unscored);
 }
 
-// How many different years these photos were taken in.
 export function yearsOf(photos: Array<{ day: string }>): number {
   return new Set(photos.map((c) => c.day.slice(0, 4))).size;
 }
 
-// The memory's photos, up to `perYear` from each year the candidates were taken in, each year's spread across its time; oldest first, or [] if there aren't PICK.minCount good ones in all.
 export function pickPerYear(candidates: Candidate[], perYear: number, options: Omit<PickOptions, "count" | "start" | "end">): Candidate[] {
   const years = new Map<string, Scored[]>();
   for (const c of bestOfMoments(candidates, options)) years.set(c.day.slice(0, 4), [...(years.get(c.day.slice(0, 4)) ?? []), c]);
@@ -153,12 +136,10 @@ export function pickPerYear(candidates: Candidate[], perYear: number, options: O
   return chosen.length < PICK.minCount ? [] : chosen.sort((a, b) => a.takenAt - b.takenAt).map(unscored);
 }
 
-// Then and now: the photos of `personId` among at most THEN_AND_NOW.maxNamed named people.
 export function thenAndNowPhotos(candidates: Candidate[], personId: string): Candidate[] {
   return candidates.filter((c) => c.people.some((p) => p.id === personId) && c.people.filter((p) => p.named).length <= THEN_AND_NOW.maxNamed);
 }
 
-// Then and now's photos: THEN_AND_NOW.perYear from the earliest and the latest year with at least THEN_AND_NOW.minPerYear good moments; none if those years are under THEN_AND_NOW.minYearsApart apart.
 export function pickThenAndNow(candidates: Candidate[], options: Omit<PickOptions, "count" | "start" | "end">): Candidate[] {
   const years = new Map<string, Scored[]>();
   for (const c of bestOfMoments(candidates, options)) years.set(c.day.slice(0, 4), [...(years.get(c.day.slice(0, 4)) ?? []), c]);
@@ -171,8 +152,6 @@ export function pickThenAndNow(candidates: Candidate[], options: Omit<PickOption
   return chosen.length < PICK.minCount ? [] : chosen.sort((a, b) => a.takenAt - b.takenAt).map(unscored);
 }
 
-// Revisit the moment: the one photo or clip to show, or [] if none can be used. Favourites and 5-star ones first (both before either), the sharpest measured of those;
-// else the best by score (people, sharpness).
 export function chooseMoment(candidates: Candidate[], options: Pick<PickOptions, "never" | "quality">): Candidate[] {
   const standout = (c: Candidate) => Number(c.isFavorite) + Number(c.rating === 5);
   const sharpness = (c: Candidate) => options.quality?.get(c.id)?.sharpness ?? 0;
@@ -184,13 +163,11 @@ export function chooseMoment(candidates: Candidate[], options: Pick<PickOptions,
   return best ? [best] : [];
 }
 
-// `n` of `items`, evenly spread (they're in time order); all of them if there aren't more.
 export function evenly<T>(items: T[], n: number): T[] {
   if (items.length <= n) return items;
   return Array.from({ length: n }, (_, i) => items[Math.round((i * (items.length - 1)) / (n - 1))]!);
 }
 
-// The frames of an animation: the best burst among `library` taken at or after `after`, or [] if there's none. A burst is a run of photos of one shape, each at most ANIMATION.maxGapSeconds after the one before. Never an edited copy (SAVED_COPY) or the original it was saved from.
 export function animationFrames(library: Candidate[], after: number, never: Set<string>, quality?: Map<string, Quality>): Candidate[] {
   const copies = library.filter((c) => SAVED_COPY.test(c.fileName));
   const editedAt = new Set(copies.map((c) => c.takenAt));
@@ -219,7 +196,6 @@ export function animationFrames(library: Candidate[], after: number, never: Set<
   return best?.frames ?? [];
 }
 
-// The photo for a cinematic photo: of a memory's photos, the best one with one or two people in it, else the best one. [] if it has no photos.
 export function cinematicPhoto(chosen: Candidate[], quality?: Map<string, Quality>): Candidate[] {
   const ranked = chosen
     .filter((c) => c.isImage)
@@ -228,8 +204,6 @@ export function cinematicPhoto(chosen: Candidate[], quality?: Map<string, Qualit
   return ranked.length > 0 ? [ranked[0]!.c] : [];
 }
 
-// Up to `n` of a memory's photos (or videos) for a collage or recap: the best, spread across
-// its time, oldest first.
 export function bestSpread(chosen: Candidate[], n: number, images: boolean, quality?: Map<string, Quality>): Candidate[] {
   const pool = chosen.filter((c) => c.isImage === images).map((c) => ({ ...c, score: score(c, undefined, quality?.get(c.id)) }));
   if (n < 1 || pool.length === 0) return [];

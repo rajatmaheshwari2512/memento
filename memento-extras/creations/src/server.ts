@@ -1,16 +1,3 @@
-// Memento's creations container: renders collages, recap videos, animations and cinematic photos, and cleans up
-// videos' sound, from files the extras service put in the job's folder, WORK_DIR/<job id>/. One job at a time;
-// another is answered 429 (busy).
-//
-//   GET  /health        { ok, busy }
-//   POST /render        a job (job.ts): starts it and answers 202 at once
-//   GET  /renders/:id   { state: running | done | failed | unsuitable, file?, bytes?, ms?, error? };
-//                       unsuitable: can't be made from what it was given, so don't retry.
-//                       404 for a job this container doesn't know
-//   POST /quality       { id, files } (thumbnails in the job's folder) → { results, ms }: each
-//                       photo's sharpness and exposure (quality.ts), or null if unreadable
-//   400 a bad job, 429 busy (one job at a time, whatever its kind), 500 it failed ({ error })
-
 import { mkdir, rm, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
@@ -26,7 +13,6 @@ import { measureFiles, type Quality } from "./quality.ts";
 import { Deadline } from "./run.ts";
 
 const WORK_DIR = process.env.WORK_DIR ?? "/work";
-// Music for recap videos, if any (read-only); none: videos are silent.
 const MUSIC_DIR = process.env.MUSIC_DIR || undefined;
 const PORT = Number(process.env.PORT ?? 8000);
 
@@ -65,7 +51,6 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   }
 }
 
-// Runs `work` in the job's folder with a scratch folder that's removed afterwards.
 async function inJobFolder<T>(id: string, work: (dir: string, tmp: string) => Promise<T>): Promise<T> {
   const dir = join(WORK_DIR, id);
   const tmp = join(dir, "tmp");
@@ -88,8 +73,6 @@ function inputsOf(job: RenderJob): number {
   }
 }
 
-// Renders the job into OUTPUT_FILE[kind]; an animation, a cinematic photo or a cleaned video also
-// says how it went.
 async function renderKind(job: RenderJob, dir: string, tmp: string, deadline: Deadline): Promise<RenderNotes | void> {
   const { bytes } = LIMITS[job.kind];
   switch (job.kind) {
@@ -132,7 +115,6 @@ async function exclusive<T extends { ms: number }>(what: Record<string, unknown>
   }
 }
 
-// Starts a render in the background; its outcome is kept for GET /renders/:id.
 function startRender(job: RenderJob): void {
   remember(job.id, { state: "running" });
   exclusive({ job: job.id, kind: job.kind, items: inputsOf(job) }, () => render(job)).then(

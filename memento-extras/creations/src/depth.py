@@ -1,9 +1,4 @@
-# Depth of a photo for cinematic photos (cinematic.ts), by Depth Anything V2 Small.
-#
 #   python3 depth.py <model.onnx> <in.ppm> <out.pgm>
-#
-# Reads a small upright 8-bit PPM (each side a multiple of 14) and writes its depth as a 16-bit PGM
-# of the same size: 65535 nearest, 0 farthest.
 
 import re
 import sys

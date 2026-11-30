@@ -1,6 +1,3 @@
-# Memento's creations container: renders collages, recap videos, animations and cinematic photos, and
-# cleans up videos' sound, from files the extras service hands it. Built by Ansible (host/roles/memento_extras).
-
 FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS glibc
 ARG TARGETARCH
 RUN mkdir /glibc && case "${TARGETARCH:-$(uname -m)}" in \
@@ -32,10 +29,8 @@ COPY --from=glibc /glibc/ /opt/glibc/
 COPY --from=deepfilter /deep-filter /app/deep-filter
 
 ENV NODE_ENV=production \
-    # vips: only its own file readers.
     VIPS_BLOCK_UNTRUSTED=1 \
     VIPS_CONCURRENCY=2 \
-    # The depth step: no bytecode written, numpy on one thread.
     PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 \
     MUSIC_DIR=/music

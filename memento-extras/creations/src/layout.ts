@@ -1,11 +1,7 @@
-// Collage layouts: grid templates for 2, 3, 4 or 6 photos, which photo goes in which cell, and
-// a crop of each photo that keeps its faces. Pure geometry, no images: the tests feed it sizes.
-
 export type Size = { w: number; h: number };
 export type Rect = { x: number; y: number; w: number; h: number };
-export type Box = [number, number, number, number]; // a face: x1, y1, x2, y2 as fractions of the photo
+export type Box = [number, number, number, number];
 
-// Cells as fractions of the canvas, before gutters.
 const TEMPLATES: Record<number, Rect[][]> = {
   2: [
     [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }],
@@ -28,7 +24,6 @@ function grid(cols: number, rows: number): Rect[] {
 export const CANVASES: Size[] = [{ w: 2400, h: 1800 }, { w: 1800, h: 2400 }];
 export const GUTTER = 16;
 
-// A template's cells in pixels: equal gutters between cells and round the edge.
 function place(cells: Rect[], canvas: Size): Rect[] {
   return cells.map((c) => {
     const x = Math.round(GUTTER + c.x * (canvas.w - GUTTER));
@@ -39,7 +34,6 @@ function place(cells: Rect[], canvas: Size): Rect[] {
   });
 }
 
-// How much of a photo a cell's shape cuts away (0: none).
 function loss(photo: Size, cell: Rect): number {
   const a = photo.w / photo.h;
   const b = cell.w / cell.h;
@@ -48,8 +42,6 @@ function loss(photo: Size, cell: Rect): number {
 
 export type Layout = { canvas: Size; cells: Rect[]; order: number[] };
 
-// The template, canvas and placing that crop the photos least: the widest photo in the widest
-// cell, and so on.
 export function chooseLayout(photos: Size[]): Layout {
   const options = TEMPLATES[photos.length];
   if (!options) throw new Error(`a collage takes 2, 3, 4 or 6 photos, not ${photos.length}`);
@@ -68,7 +60,6 @@ export function chooseLayout(photos: Size[]): Layout {
   return { canvas: best!.canvas, cells: best!.cells, order: best!.order };
 }
 
-// The largest part of the photo with the cell's shape, kept around the faces (else the middle).
 export function cropFor(photo: Size, faces: Box[], cell: Rect): Rect {
   const aspect = cell.w / cell.h;
   const w = Math.min(photo.w, photo.h * aspect);

@@ -1,5 +1,3 @@
-// Memento's extras service: starts everything up and shuts it down. Routes are in routes/.
-
 import { createServer } from "node:http";
 import { config } from "./config.ts";
 import { REQUEST_TIMEOUT_MS } from "./constants/http.constants.ts";

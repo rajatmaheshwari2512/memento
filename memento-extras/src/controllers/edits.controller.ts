@@ -1,5 +1,3 @@
-// AI edits and their limits (services/edits.service.ts, limits.service.ts).
-
 import { COPY_TYPES, MAX_COPY_BYTES } from "../constants/copies.constants.ts";
 import { FOUR_K_OVER_PIXELS, MAX_AREA_REQUEST_BYTES } from "../constants/edits.constants.ts";
 import { requireUser } from "../middleware/auth.middleware.ts";
@@ -19,7 +17,6 @@ const made = (res: ServerResponse, edit: EditMade | null) => {
   if (edit) send(res, 201, { editId: edit.editId, imageUrl: `edits/${edit.editId}/image`, size: edit.size, usage: edit.usage });
 };
 
-// Whether the person is still waiting for this edit (its connection is open).
 function stillWanted(req: IncomingMessage, user: User): () => boolean {
   return () => {
     if (req.socket && !req.socket.destroyed) return true;
@@ -29,13 +26,11 @@ function stillWanted(req: IncomingMessage, user: User): () => boolean {
 }
 
 export const editsController = {
-  // Your edits today, and everyone's this month; and above how many pixels a photo is edited at 4K.
   async limits(req, res) {
     const { user } = await requireUser(req);
     send(res, 200, { ...usage(user.id), fourKOverPixels: FOUR_K_OVER_PIXELS });
   },
 
-  // A whole-photo edit, typed or with tools (refused with the AI tools switched off).
   async create(req, res) {
     jsonRequest(req, MAX_AREA_REQUEST_BYTES);
     const { user, cred } = await requireUser(req);
@@ -47,7 +42,6 @@ export const editsController = {
     made(res, await inEditLine(async (folder) => (wanted() ? makeEdit(user, cred, flags, request, folder, wanted) : null)));
   },
 
-  // An edit of a highlighted area (the mark and the upright photo).
   async createArea(req, res) {
     jsonRequest(req, MAX_AREA_REQUEST_BYTES);
     const { user, cred } = await requireUser(req);
@@ -71,14 +65,12 @@ export const editsController = {
     await pipeline(file.createReadStream(), res);
   },
 
-  // `{ whole: true }`: a highlighted edit's whole result, as the person chose.
   async save(req, res, { id }) {
     const body = await readJson(req);
     const { user, cred } = await requireUser(req);
     send(res, 200, { assetId: await saveEdit(user, cred, id!, body.whole === true) });
   },
 
-  // An edit of a highlighted area pasted onto the original by the app: the body is that photo (image/jpeg or image/png).
   async saveArea(req, res, { id }) {
     const mime = imageType(req, COPY_TYPES, MAX_COPY_BYTES);
     const { user, cred } = await requireUser(req);
@@ -87,7 +79,6 @@ export const editsController = {
     send(res, 200, { assetId });
   },
 
-  // How the app lined a highlighted edit's result up with the photo (numbers only), for the log.
   async alignment(req, res, { id }) {
     const body = await readJson(req);
     const { user } = await requireUser(req);

@@ -1,6 +1,3 @@
-// AI edits without holding images in memory: streamed replies, size cap, file cleanup, disk-full refusal.
-// Runs the real service against a fake Immich and a fake Gemini. Run: npm test
-
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";

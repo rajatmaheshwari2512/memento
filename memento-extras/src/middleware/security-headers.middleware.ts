@@ -1,7 +1,5 @@
 import type { ServerResponse } from "node:http";
 
-// Safe defaults for every response: never sniffed as another type, never cached, never
-// framed, never readable by other sites.
 export function setSecurityHeaders(res: ServerResponse): void {
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("cache-control", "no-store");

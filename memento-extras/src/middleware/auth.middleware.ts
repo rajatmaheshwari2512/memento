@@ -1,9 +1,3 @@
-// Who is calling? The service has no logins of its own: it takes the user's Immich login from the request and asks Immich whose it is.
-// web app: the immich_access_token cookie
-// Android app: the x-immich-user-token header
-// testing: an Immich API key in x-api-key, or Authorization: Bearer
-// Share-link keys are not accepted.
-
 import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { whoAmI } from "../clients/immich.client.ts";
@@ -49,14 +43,12 @@ export async function requireUser(req: IncomingMessage): Promise<Auth> {
   return { user, cred };
 }
 
-// From a logged-in browser or app, not an API key.
 export async function requireSessionUser(req: IncomingMessage): Promise<Auth> {
   const auth = await requireUser(req);
   if (auth.cred.name === "x-api-key") throw new HttpError(403, "Use the app or the web for this, not an API key.");
   return auth;
 }
 
-// An Immich admin, logged in: Memento's switches and Memento admin.
 export async function requireAdmin(req: IncomingMessage): Promise<Auth> {
   const auth = await requireSessionUser(req);
   if (!auth.user.isAdmin) throw new HttpError(403, "Only an Immich admin can do this.");

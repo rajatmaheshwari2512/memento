@@ -1,5 +1,3 @@
-// Themed memories' pure parts: choosing photos, what's due, labels and dates, calendar helpers. Run: npm test
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FESTIVALS } from "../src/constants/memories.constants.ts";
@@ -237,7 +235,6 @@ test("big days: a recent one, and an older one away from its anniversary", () =>
 });
 
 test("events: a big day and the active days next to it, through one quiet day; older big days are whole events away from those shown", () => {
-  // A day out, four quiet days, then three busy days and a lighter one, as in a real library.
   const counts = new Map([
     ["2024-06-28", 350], ["2024-06-29", 4], ["2024-07-01", 1], ["2024-07-02", 2], ["2024-07-03", 55], ["2024-07-04", 530],
     ["2024-07-05", 648], ["2024-07-06", 13], ["2024-07-09", 4], ["2024-07-13", 21],
@@ -369,8 +366,6 @@ test("a topic's titles take turns", () => {
   assert.equal(labelFor({ ...food, turn: 1 }, [], "2026-11-29"), "Let's eat");
   assert.equal(labelFor({ ...food, turn: 2 }, [], "2026-11-29"), "What's on the menu?");
 });
-
-// --- People and calendar memories ---
 
 function named(id: string, months: Array<[string, number]>, over: Partial<NamedPerson> = {}): NamedPerson {
   return {

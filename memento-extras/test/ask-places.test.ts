@@ -1,5 +1,3 @@
-// Places in Ask Photos: the reader's place looked up in the asker's own places. Run: npm test
-
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, test } from "node:test";

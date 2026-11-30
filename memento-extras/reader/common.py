@@ -14,8 +14,6 @@ FIRST_PERSON = frozenset({
     "main", "mai", "mein", "mujhe", "muje", "mujhko", "maine", "mene", "khud", "meri", "mera", "mere", "apun",
 })
 
-# ---------------------------------------------------------------- splitting into words
-
 _ZWJ = 0x200D
 
 

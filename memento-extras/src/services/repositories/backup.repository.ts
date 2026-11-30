@@ -1,6 +1,3 @@
-// Each person's backup quality, in data.db (the backup_settings table: db/migrations.ts, step 13).
-// What it does: services/backup.service.ts.
-
 import { database } from "../../db/database.ts";
 import type { BackupQuality } from "../../types/backup.types.ts";
 

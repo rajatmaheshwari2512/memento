@@ -1,13 +1,6 @@
-// Where captions are kept, in the service's database (data.db); the tables are defined in migrations.ts:
-//   captions      one row per photo: its owner, the caption, which model wrote it
-//   caption_tags  the photo's tags, one row each
-//   captions_fts  SQLite's full-text index (FTS5) over each caption's words and tags, for
-//                 Ask Photos. It's an index, not a copy: saveCaption keeps it in step.
-
 import { atomically, database } from "../../db/database.ts";
 import type { CaptionMatch, CaptionRecord, Tag } from "../../types/captions.types.ts";
 
-// Adds a caption, or replaces the photo's earlier one, with its tags and index entry.
 export function saveCaption(record: CaptionRecord): void {
   atomically(() => {
     const { id } = database().prepare(`
@@ -25,19 +18,16 @@ export function saveCaption(record: CaptionRecord): void {
   });
 }
 
-// Every photo that has a caption (the night run skips them).
 export function captionedAssetIds(): Set<string> {
   const rows = database().prepare("SELECT asset_id FROM captions").all() as { asset_id: string }[];
   return new Set(rows.map((r) => r.asset_id));
 }
 
-// Photos the night run couldn't caption, and on how many nights.
 export function captionFailures(): Map<string, number> {
   const rows = database().prepare("SELECT asset_id, nights FROM caption_failures").all() as Array<{ asset_id: string; nights: number }>;
   return new Map(rows.map((r) => [r.asset_id, r.nights]));
 }
 
-// One more night this photo couldn't be captioned. `error` is only the kind of failure.
 export function recordCaptionFailure(assetId: string, error: string): void {
   database().prepare(`
     INSERT INTO caption_failures (asset_id, nights, last_error, last_at) VALUES (?, 1, ?, ?)
@@ -45,7 +35,6 @@ export function recordCaptionFailure(assetId: string, error: string): void {
   `).run(assetId, error, new Date().toISOString());
 }
 
-// Deletes these photos' captions and failure records.
 export function deleteCaptions(assetIds: string[]): void {
   atomically(() => {
     const caption = database().prepare("DELETE FROM captions WHERE asset_id = ?");
@@ -61,13 +50,11 @@ export function captionCount(): number {
   return (database().prepare("SELECT count(*) AS n FROM captions").get() as { n: number }).n;
 }
 
-// The full-text query for `query`: every word must match; null when there are no words.
 function matchQuery(query: string): string | null {
   const words = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   return words.length === 0 ? null : words.slice(0, 20).map((w) => `"${w}"`).join(" ");
 }
 
-// The owner's photos whose caption or tags contain every word of `query`, best first.
 export function searchCaptions(ownerId: string, query: string, limit = 200): CaptionMatch[] {
   const match = matchQuery(query);
   if (match === null) return [];
@@ -81,7 +68,6 @@ export function searchCaptions(ownerId: string, query: string, limit = 200): Cap
   return rows.map((r) => ({ assetId: r.asset_id, caption: r.caption, tags: JSON.parse(r.tags) as Tag[] }));
 }
 
-// Up to `limit` of the owner's photos tagged with any of `tags` (with `words`, only those whose caption or tags have one of them), in random order; never one also tagged with any of `exclude`.
 export function taggedAssetIds(
   ownerId: string, tags: readonly string[], words: readonly string[] | undefined, exclude: readonly string[], limit: number,
 ): string[] {
@@ -99,7 +85,6 @@ export function taggedAssetIds(
   return rows.map((r) => r.asset_id);
 }
 
-// Up to `limit` of the owner's photos whose caption or tags have any of `words`.
 export function mentioningAssetIds(ownerId: string, words: readonly string[], limit: number): string[] {
   const match = words.map((w) => `"${w.replaceAll('"', "")}"`).join(" OR ");
   const rows = database().prepare(`
@@ -111,7 +96,6 @@ export function mentioningAssetIds(ownerId: string, words: readonly string[], li
   return rows.map((r) => r.asset_id);
 }
 
-// The same, only the photo IDs (Ask Photos asks Immich for the rest).
 export function searchCaptionIds(ownerId: string, query: string, limit = 200): string[] {
   const match = matchQuery(query);
   if (match === null) return [];

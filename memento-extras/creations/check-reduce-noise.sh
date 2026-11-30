@@ -1,9 +1,4 @@
 #!/bin/sh
-# Reduce noise, end to end on the Mac: builds the creations image, makes test videos in each kind of file,
-# runs the container as the server does, has it clean each one through its API and checks the picture, the
-# sound, a video with no sound, a gap in the sound, a header that lies about the length, and a 10-minute video.
-# Prints one line per check and exits 1 if any failed.
-#
 #   cd memento-extras && sh creations/check-reduce-noise.sh      # about 3 minutes
 set -eu
 cd "$(dirname "$0")"
@@ -24,7 +19,6 @@ mkdir -p "$WORK/media" "$WORK/work"
 echo "== building $IMAGE"
 docker build -q -t "$IMAGE" . >/dev/null
 
-# Runs the shell script on stdin in a throwaway container of the image, with $WORK as /m.
 tools() {
   cat > "$WORK/script.sh"
   docker run --rm --network none -v "$WORK:/m" -w /m --entrypoint sh "$IMAGE" /m/script.sh "$@"
@@ -86,8 +80,6 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 
-# Cleans media/$1 (a .$2 file) through the container's API, as the job $JOB (new for each);
-# prints its final state (JSON) and leaves the copy at work/$JOB/reduce-noise.video.
 clean() {
   mkdir "$WORK/work/$JOB"
   cp "$WORK/media/$1" "$WORK/work/$JOB/video.$2"
@@ -108,11 +100,9 @@ for (;;) {
 
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; FAILED=1; }
-# Compares two numbers: `within a b tolerance` succeeds when |a - b| <= tolerance.
 within() { awk -v a="$1" -v b="$2" -v t="$3" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d <= t) }'; }
 below() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
 
-# The checks every copy gets; prints key=value lines for the caller's own checks.
 facts() {
   tools "$1" "$2" <<'EOF'
 set -e
@@ -156,7 +146,7 @@ EOF
 
 get() { printf '%s\n' "$FACTS" | sed -n "s/^$1=//p"; }
 
-common_checks() { # $1: what it is, $2: expected family, $3: expected codec
+common_checks() {
   [ "$(get picture)" = same ] && pass "$1: the picture's $(get packets) packets and timestamps unchanged" || fail "$1: the picture changed"
   set -- "$1" "$2" "$3" $(get tag)
   [ "$4" = "$5" ] && pass "$1: the picture's codec tag kept ($5)" || fail "$1: the picture's codec tag changed ($4 → $5)"
@@ -170,7 +160,7 @@ common_checks() { # $1: what it is, $2: expected family, $3: expected codec
   within "$8" "$9" 0.1 && pass "$1: as long as the original ($8 s)" || fail "$1: length changed ($8 → $9 s)"
 }
 
-noise_checks() { # $1: what it is, then the spans to check: noise-only spans, then speech spans
+noise_checks() {
   name=$1; shift
   for span in "$@"; do
     case $span in

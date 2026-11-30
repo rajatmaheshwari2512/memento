@@ -1,5 +1,3 @@
-// Night captions (caption-night.ts) run as the timer runs it, against a fake caption model. Run: npm test
-
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";

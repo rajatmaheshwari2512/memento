@@ -1,5 +1,3 @@
-// Themed memories end to end: the real service against a fake Immich. Run: npm test
-
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -88,8 +86,6 @@ for (let i = 0; i < 45; i++) momIds.push(asset(`${new Date(Date.UTC(2024, 0, 3 +
 for (let i = 0; i < 5; i++) asset(`2025-02-${pad(i + 1)}T10:00`, { people: [DAD] });
 for (const day of ["2024-03-09", "2026-11-05"]) for (let i = 0; i < 35; i++) asset(`${day}T${pad(8 + Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
 asset("2026-10-15T10:00", { ownerId: B.id });
-
-// --- the fake Immich ---
 
 type FakeKey = { id: string; secret: string; userId: string; permissions: string[]; revoked: boolean };
 const keys = new Map<string, FakeKey>();
@@ -314,8 +310,6 @@ async function fakeImmich(req: IncomingMessage, res: ServerResponse): Promise<vo
   }
   json(res, 404, { message: `fake Immich has no ${req.method} ${path}` });
 }
-
-// --- the fake creations container ---
 
 const renders: any[] = [];
 const measured: string[] = [];

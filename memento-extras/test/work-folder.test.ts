@@ -1,5 +1,3 @@
-// What the extras service takes from the folder it shares with the creations container. Run: npm test
-
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";

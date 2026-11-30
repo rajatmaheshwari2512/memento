@@ -1,6 +1,3 @@
-// Live albums: the key they use in Immich, batch sizes, and the switched-off message
-// (services/live-albums.service.ts).
-
 export const KEY_NAME = "Memento live albums";
 
 export const KEY_PERMISSIONS = ["asset.read", "album.read", "albumAsset.create"];

@@ -1,10 +1,5 @@
-// Peak memory (RSS) of the service while N AI edits are asked for at once, against a fake Immich and a fake Gemini.
 // Run: npm run bench:edits            (or: node test/edits-memory.bench.ts [N ...])
-// For the numbers in constants/edits.constants.ts, run it on Linux in the service's own image:
 //   docker run --rm -v "$PWD":/app:ro -w /app node:24.22.2-alpine node test/edits-memory.bench.ts
-// Settings: ORIGINAL_MB, RESULT_MB, PHOTO_MB, MARK_MB (sizes); GEMINI_MS (how long the fake
-// Gemini takes, so the edits overlap); PROD_HEAP=0 for Node's own heap sizes on this machine;
-// SERVICE_NODE_OPTIONS for more of Node's options for the service.
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";

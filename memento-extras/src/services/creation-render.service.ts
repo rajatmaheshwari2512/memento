@@ -1,5 +1,3 @@
-// Making one creation (a queued job, creations.service.ts): each photo checked again, the inputs downloaded into the job's folder, rendered by the creations container, then uploaded into the person's library, tagged Memento/Creations and added to their album. The job's folder is kept until the upload works.
-
 import { openAsBlob } from "node:fs";
 import { rm } from "node:fs/promises";
 import { CreationsBusy, render, renderState } from "../clients/creations.client.ts";
@@ -15,10 +13,8 @@ import { enoughSpace, freshJobFolder, inFolder, takeOutput } from "../utils/work
 import { LIMITS, type RecapItem, type RenderJob } from "../../creations/src/job.ts";
 import type { Box } from "../../creations/src/layout.ts";
 
-// The job can't be made any more (too few of its photos are left): dropped, not retried.
 export class JobGone extends Error {}
 
-// The person's "Collages", "Recaps", "Animations" or "Cinematic" album: found by id, or a new one if it was deleted.
 async function albumFor(cred: Credential, userId: string, kind: CreationKind): Promise<string> {
   const known = albumId(userId, kind);
   if (known) {
@@ -40,7 +36,6 @@ async function stillThere(cred: Credential, userId: string, item: JobItem): Prom
   }
 }
 
-// The job's items that are still there, or JobGone if too few are left to make it.
 async function itemsLeft(cred: Credential, job: Job, inputs: JobInputs): Promise<JobItem[]> {
   const left: JobItem[] = [];
   for (const item of inputs.items) if (await stillThere(cred, job.user_id, item)) left.push(item);
@@ -64,14 +59,12 @@ async function itemsLeft(cred: Credential, job: Job, inputs: JobInputs): Promise
   }
 }
 
-// A photo's biggest faces, as many as the container takes, rounded.
 export function mainFaces(faces: Box[]): Box[] {
   const area = ([x1, y1, x2, y2]: Box) => (x2 - x1) * (y2 - y1);
   const round = (v: number) => Math.round(v * 10_000) / 10_000;
   return [...faces].sort((a, b) => area(b) - area(a)).slice(0, LIMITS.faces).map((f) => f.map(round) as Box).filter(([x1, y1, x2, y2]) => x1 < x2 && y1 < y2);
 }
 
-// The items, downloaded into `dir`, as the container's job (with each photo's faces, if `faces`).
 async function download(cred: Credential, items: JobItem[], dir: string, faces: boolean): Promise<RecapItem[]> {
   const out: RecapItem[] = [];
   for (const [i, item] of items.entries()) {
@@ -91,7 +84,6 @@ async function download(cred: Credential, items: JobItem[], dir: string, faces: 
   return out;
 }
 
-// The container's job for these downloaded inputs.
 function renderJob(job: Job, media: RecapItem[], { stamp: { local, offset, gps }, moods = [] }: JobInputs): RenderJob {
   const id = job.work_id!;
   const stamp = { local, offset, gps };
@@ -104,7 +96,6 @@ function renderJob(job: Job, media: RecapItem[], { stamp: { local, offset, gps }
   }
 }
 
-// Downloads the inputs into a fresh job folder and has the container render them there.
 async function renderInFolder(job: Job, inputs: JobInputs, cred: Credential): Promise<void> {
   markRendered(job.id, false);
   const items = await itemsLeft(cred, job, inputs);
@@ -122,7 +113,6 @@ async function upload(job: Job, inputs: JobInputs, cred: Credential, file: strin
   return (await uploadBlob(cred, await openAsBlob(file, { type: MIME[job.kind] }), name, inputs.stamp.utc, `save the ${job.kind}`, 300_000)).id;
 }
 
-// Makes the job's creation (unless it was uploaded on an earlier try) and files it. Returns its asset id; throws if anything fails.
 export async function makeCreation(job: Job, cred: Credential): Promise<string> {
   const inputs = JSON.parse(job.inputs) as JobInputs;
   let assetId = job.asset_id;

@@ -1,5 +1,3 @@
-// The folder shared with the creations container (config.creationsWorkDir). Each creations job has its own folder, named by a UUID, removed when the job ends. Anything else found there at start is a leftover.
-
 import { randomUUID } from "node:crypto";
 import { constants, createWriteStream } from "node:fs";
 import { type FileHandle, lstat, mkdir, open, readdir, rm, statfs } from "node:fs/promises";
@@ -13,7 +11,6 @@ export async function enoughSpace(): Promise<void> {
   if (space.bavail * space.bsize < MIN_FREE_BYTES) throw new Error("not enough free disk space for creations");
 }
 
-// Runs `work` in a folder of its own, removed afterwards whatever happens.
 export async function inWorkFolder<T>(work: (id: string, dir: string) => Promise<T>): Promise<T> {
   await enoughSpace();
   const id = randomUUID();
@@ -30,7 +27,6 @@ export function jobFolder(workId: string): string {
   return join(config.creationsWorkDir, workId);
 }
 
-// The job's folder, emptied, for a fresh start.
 export async function freshJobFolder(workId: string): Promise<string> {
   const dir = jobFolder(workId);
   await rm(dir, { recursive: true, force: true });
@@ -38,7 +34,6 @@ export async function freshJobFolder(workId: string): Promise<string> {
   return dir;
 }
 
-// Where to download `name` into the work folder `dir`, once `dir` is checked to be a real folder.
 export async function inFolder(dir: string, name: string): Promise<string> {
   if (!(await lstat(dir)).isDirectory()) throw new Error("a work folder isn't a plain folder");
   return join(dir, name);
@@ -50,7 +45,6 @@ export async function removeJobFolder(workId: string | null): Promise<void> {
 
 const outgoing = () => join(config.dataDir, "outgoing");
 
-// Removes every entry of `dir` not in `keep`, one at a time. Returns how many went.
 async function clearOut(dir: string, keep: Set<string>, onError: (name: string, error: unknown) => void): Promise<number> {
   const entries = await readdir(dir).catch(() => [] as string[]);
   let removed = 0;
@@ -65,7 +59,6 @@ async function clearOut(dir: string, keep: Set<string>, onError: (name: string, 
   return removed;
 }
 
-// At start: everything but the folders of jobs still to finish, and any copy left half-uploaded.
 export async function clearWorkFolder(keep: Set<string>, onError: (name: string, error: unknown) => void): Promise<number> {
   const removed = await clearOut(config.creationsWorkDir, keep, onError);
   return removed + await clearOut(outgoing(), new Set(), onError);

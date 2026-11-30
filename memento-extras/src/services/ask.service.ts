@@ -1,5 +1,3 @@
-// Ask Photos: a question in plain English → matching photos. The trained reader picks out people, dates, places, videos and favourites; Immich's search and the captions are searched for the rest, and the two lists are merged. Nothing is sent outside our servers, and the question isn't logged.
-
 import { listPeople, searchMetadata, searchSmart } from "../clients/immich.client.ts";
 import { ASK_OFF, CAPTION_RESULTS, DATED_CAPTIONS, DATE_SORTED_SMART, IDS_PER_SEARCH, PAGE, PEOPLE_CACHE_MS, RRF_K, SMART_RESULTS } from "../constants/ask.constants.ts";
 import { rangeInstants, todayIn } from "./ask-parser.service.ts";
@@ -13,7 +11,6 @@ import type { AssetJson, Credential, User } from "../types/immich.types.ts";
 import { HttpError } from "../utils/http-error.ts";
 import { log } from "../utils/http.ts";
 
-// The user's people, cached for a minute.
 const peopleCache = new Map<string, { people: Person[]; expires: number }>();
 
 async function peopleOf(cred: Credential, userId: string): Promise<Person[]> {
@@ -25,7 +22,6 @@ async function peopleOf(cred: Credential, userId: string): Promise<Person[]> {
   return people;
 }
 
-// The plan's people, kinds and favourites as Immich's v3 `filter`.
 function filterOf(plan: Plan): Filter {
   const filter: Filter = { visibility: { eq: "timeline" }, trashedAt: { eq: null } };
   if (plan.people.length > 0) filter.personIds = { all: plan.people.map((p) => p.id) };
@@ -40,7 +36,6 @@ function withDates(filter: Filter, ranges: Instants[]): Filter {
   return filter;
 }
 
-// Sorting by date taken, here (compare) and in Immich's search (orderBy).
 function dateOrder(order: "newest" | "oldest") {
   const sign = order === "newest" ? -1 : 1;
   return {
@@ -49,7 +44,6 @@ function dateOrder(order: "newest" | "oldest") {
   };
 }
 
-// Caption matches, through Immich with the plan's other filters. Best word match first, or with `order`, by date.
 async function captionMatches(
   cred: Credential, userId: string, words: string[], filter: Filter, ranges: Instants[], order: Plan["order"],
 ): Promise<AssetJson[]> {
@@ -73,7 +67,6 @@ async function captionMatches(
   return pages.flatMap((p) => p.items).filter(inRange).sort(compare).slice(0, SMART_RESULTS);
 }
 
-// Asked for the latest or earliest ("the last time I was at the beach"): the confident matches come first, sorted by date, then the rest, best match first.
 function byDate(order: "newest" | "oldest", merged: AssetJson[], smart: AssetJson[], captions: AssetJson[]): AssetJson[] {
   const confident = new Set((captions.length > 0 ? captions : smart.slice(0, DATE_SORTED_SMART)).map((a) => a.id));
   const sorted = merged.filter((a) => confident.has(a.id)).sort(dateOrder(order).compare);
@@ -96,11 +89,9 @@ export function requireAskPhotos(): void {
   if (!getFlags().askPhotos.enabled) throw new HttpError(403, ASK_OFF);
 }
 
-// One search: `text` for the search model, `words` for the captions, `filter` with the dates and `base` without them.
 type Search = { text: string; words: string[]; filter: Filter; base: Filter; ranges: Instants[]; order: Plan["order"]; language: string };
 type Ranked = { assets: AssetJson[]; counts: { smart?: number; captions?: number } };
 
-// Ranked by the search model and the captions. One page.
 async function ranked(cred: Credential, userId: string, s: Search): Promise<Ranked> {
   const [smart, captions] = await Promise.all([
     searchSmart(cred, { query: s.text, language: s.language, filter: s.filter, size: SMART_RESULTS }),
@@ -110,13 +101,11 @@ async function ranked(cred: Credential, userId: string, s: Search): Promise<Rank
   return { assets: s.order ? byDate(s.order, merged, smart, captions) : merged, counts: { smart: smart.length, captions: captions.length } };
 }
 
-// Without the trained reader: the question as it is, for Immich's search model alone.
 const asItIs = (question: string, readerOn: boolean): Plan => ({
   text: question.trim(), words: [], people: [], dates: null, type: null, favorite: false, order: null, places: [],
   hints: readerOn ? ["Searched as typed: reading the question (people, dates, places) isn't available right now."] : [],
 });
 
-// One page of matching photos by date: newest first, or oldest first when asked.
 async function byDateOnly(cred: Credential, plan: Plan, filter: Filter): Promise<AssetJson[]> {
   const orderBy = dateOrder(plan.order ?? "newest").orderBy;
   return (await searchMetadata(cred, { filter, size: PAGE, withExif: true, orderBy })).items;
@@ -127,7 +116,6 @@ export async function ask(user: User, cred: Credential, { question, timeZone, la
   const places = getFlags().askPhotos.places ? placesOf(cred, user.id) : null;
 
   const ctx = { people: await peopleOf(cred, user.id), accountName: user.name, today: todayIn(timeZone) };
-  // The trained reader when it's switched on and answers in time.
   const readerOn = getFlags().askPhotos.trainedReader;
   const fromModel = readerOn ? await readWithModel(question, ctx) : null;
   if (!fromModel && cursor) throw new HttpError(409, "These results have changed. Search again.");
@@ -136,7 +124,6 @@ export async function ask(user: User, cred: Credential, { question, timeZone, la
   const base = filterOf(plan);
   const filter = withDates(base, ranges);
 
-  // A place in the asker's own photos ("in goa").
   const index = places ? ((await places) ?? cachedPlaces(user.id)) : null;
   const match = index && plan.places.length > 0 ? await findPlace(cred, plan, index) : null;
   const words = match ? withoutOnce(plan.words, match.words) : plan.words;
@@ -145,7 +132,6 @@ export async function ask(user: User, cred: Credential, { question, timeZone, la
   let nextCursor: string | null = null;
   let counts: Record<string, number | undefined>;
   if (match) {
-    // Taken there first: searched for what else was asked, or with nothing else, by date.
     const at = { [match.place.kind]: { eq: match.place.name } };
     const rest = withoutOnce(wordsOf(plan.text), match.words).join(" ");
     const thereFilter = { ...filter, ...at };
@@ -161,8 +147,6 @@ export async function ask(user: User, cred: Credential, { question, timeZone, la
   } else if (plan.text) {
     ({ assets, counts } = await ranked(cred, user.id, search));
   } else {
-    // Only people, dates or kinds: every matching photo, newest first (oldest first when
-    // asked), page by page.
     const orderBy = plan.order ? { orderBy: dateOrder(plan.order).orderBy } : {};
     const page = await searchMetadata(cred, { filter, size: PAGE, withExif: true, ...orderBy, ...(cursor ? { cursor } : {}) });
     assets = page.items;

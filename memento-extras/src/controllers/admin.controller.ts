@@ -1,6 +1,3 @@
-// Memento admin (the Android app's Settings → Memento admin): the switches with their labels,
-// everyone's AI edits, and one person's own daily limit. Admins only, logged in.
-
 import { requireAdmin } from "../middleware/auth.middleware.ts";
 import { parseDailyLimit, parseUserId } from "../schemas/admin.schema.ts";
 import { settingsList } from "../schemas/flags.schema.ts";

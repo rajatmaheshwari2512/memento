@@ -1,5 +1,3 @@
-// Reduce noise for videos (services/reduce-noise.service.ts).
-
 import { requireUser } from "../middleware/auth.middleware.ts";
 import { noiseStatus, requestReduceNoise } from "../services/reduce-noise.service.ts";
 import type { Handler } from "../types/http.types.ts";

@@ -1,5 +1,3 @@
-// Limits on AI edits: a slot is reserved before Google is called, in one write-locked transaction; failed attempts don't count. The limits are feature flags (flags.service.ts); DAILY_LIMIT_PER_USER and MONTHLY_LIMIT_TOTAL are their defaults.
-
 import { config } from "../config.ts";
 import { immediately } from "../db/database.ts";
 import { getFlags } from "./flags.service.ts";
@@ -10,7 +8,6 @@ import {
 import type { EveryonesUsage, Usage } from "../types/limits.types.ts";
 import { dayIn } from "../utils/local-date.ts";
 
-// Today, and this month's first and last day, in the limits' time zone.
 function today(): { day: string; monthFrom: string; monthTo: string } {
   const day = dayIn(new Date(), config.timeZone);
   return { day, monthFrom: `${day.slice(0, 7)}-01`, monthTo: `${day.slice(0, 7)}-31` };
@@ -28,8 +25,6 @@ export function usage(userId: string): Usage {
   };
 }
 
-// Everyone's AI edits, for Memento admin: each person who edited this month or has their own
-// limit, and the month's total against the server's limit.
 export function everyonesUsage(): EveryonesUsage {
   const { day, monthFrom, monthTo } = today();
   const rows = editsByPerson(day, monthFrom, monthTo);
@@ -47,8 +42,6 @@ export function everyonesUsage(): EveryonesUsage {
   return { users, month: { used: total.used, limit: monthlyLimitTotal, costUsd: usd(total.cost) }, defaultDailyLimit: dailyLimitPerUser };
 }
 
-// Sets one person's daily limit (checked by the caller against the daily limit flag's
-// range), or back to everyone's default with null.
 export function setOwnDailyLimit(userId: string, dailyEdits: number | null, adminUserId: string): void {
   if (dailyEdits === null) removeOwnDailyLimit(userId);
   else saveOwnDailyLimit(userId, dailyEdits, adminUserId);
@@ -67,7 +60,6 @@ export function reserve(id: string, userId: string, assetId: string, promptChars
   });
 }
 
-// costUsd: the estimated price of this edit (by size), or 0 if it failed.
 export function finish(id: string, ok: boolean, durationMs: number, costUsd: number): void {
   finishEdit(id, ok ? "done" : "failed", ok ? costUsd : 0, durationMs);
 }

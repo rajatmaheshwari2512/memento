@@ -1,6 +1,3 @@
-// Reduce noise: a video's sound cleaned up by DeepFilterNet 3 (`deep-filter`), the picture copied as it is
-// into a copy of the same kind of file. Unsuitable if no sound or picture, too long or too big.
-
 import { existsSync } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -39,7 +36,6 @@ const number = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-// What ffprobe said about the video: its length and its first sound, or Unsuitable.
 export function soundOf(probe: unknown, format: VideoFormat): { seconds: number; sound: Sound } {
   const p = (typeof probe === "object" && probe !== null ? probe : {}) as ProbeOutput;
   const families = String(p.format?.format_name ?? "").split(",");
@@ -104,7 +100,6 @@ export function soundCapBytes(channels: 1 | 2): number {
   return (SOUND_SECONDS + 5) * RATE * channels * 2 + 64 * 1024;
 }
 
-// How many samples a WAV holds.
 async function samplesIn(wav: string, deadline: Deadline): Promise<number> {
   const out = await run("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration_ts", "-of", "csv=p=0", wav], deadline, 30_000);
   const samples = Number(out.trim());

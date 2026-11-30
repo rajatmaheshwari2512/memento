@@ -1,5 +1,3 @@
-// The database's versions (migrations.ts, database.ts): a fresh database gets the baseline; older or newer ones are refused.
-
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

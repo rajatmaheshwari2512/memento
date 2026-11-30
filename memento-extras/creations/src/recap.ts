@@ -1,6 +1,3 @@
-// A recap video: each photo held a few seconds with a slow zoom towards its faces, a few seconds from each
-// video, crossfades between them, optional music, as a 1080p MP4 (video.ts).
-
 import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Mood, OUTPUT_FILE, type RecapJob } from "./job.ts";
@@ -29,7 +26,6 @@ function focusOf(faces: Box[], map: (x: number, y: number) => [number, number]):
   return [Math.min(1, Math.max(0, fx)), Math.min(1, Math.max(0, fy))];
 }
 
-// The photo as a 16:9 frame; returns the frame and where the zoom should head.
 async function frame(photo: string, faces: Box[], tmp: string, i: number, deadline: Deadline): Promise<{ still: string; focus: [number, number] }> {
   const out = join(tmp, `${i}-still.jpg`);
   const scratch = join(tmp, `photo-${i}`);
@@ -75,8 +71,6 @@ type Source =
   | { kind: "photo"; still: string; focus: [number, number]; frames: number }
   | { kind: "video"; file: string; start: number; frames: number };
 
-// ffmpeg's input for frames [from, from + count) of a source, and the filter that turns them into
-// 1080p video frames (`label` keeps two sources' filters apart in one graph).
 function framesOf(source: Source, from: number, count: number, label: string): { input: string[]; filter: string } {
   if (source.kind === "photo") {
     const [fx, fy] = source.focus;
@@ -95,13 +89,11 @@ function framesOf(source: Source, from: number, count: number, label: string): {
   };
 }
 
-// A few seconds from a little before a video's middle, in whole frames.
 function clipSource(file: string, durationMs: number): Source {
   const seconds = Math.max(1, Math.min(CLIP_SECONDS, durationMs / 1000 - 0.2));
   return { kind: "video", file, start: Math.max(0, (durationMs / 1000 - seconds) * 0.4), frames: Math.round(seconds * FPS) };
 }
 
-// The final video's parts, in order: each source's middle, and the crossfades between them.
 async function parts(sources: Source[], tmp: string, deadline: Deadline): Promise<string[]> {
   const fade = Math.round(FADE * FPS);
   const out: string[] = [];
@@ -129,7 +121,6 @@ async function parts(sources: Source[], tmp: string, deadline: Deadline): Promis
   return out;
 }
 
-// The job's track among the music folder's files: one of its moods', else any; none if no audio.
 export function pickTrack(names: string[], moods: readonly Mood[], id: string): string | null {
   const tracks = names.filter((f) => MUSIC.test(f)).sort();
   const matching = tracks.filter((f) => moods.some((m) => f.startsWith(`${m}-`)));
@@ -157,7 +148,6 @@ export async function renderRecap(job: RecapJob, dir: string, tmp: string, deadl
   await writeFile(listFile, list.map((p) => `file '${p}'`).join("\n"));
   const track = await musicTrack(musicDir, job);
   const out = join(dir, OUTPUT_FILE.recap);
-  // The parts joined as they are (no re-encoding), with the music faded in and out.
   await run("ffmpeg", [
     "-nostdin", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listFile,
     ...(track ? ["-stream_loop", "-1", "-i", track, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "128k",

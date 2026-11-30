@@ -1,13 +1,6 @@
-// Captions for new photos, at night on the main server. Started each night by a timer (host/roles/memento_extras: caption-night.sh).
-//
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --clean-up --existing /work/existing.txt [--max-removals N]
-//       removes captions of photos gone from Immich for good (not in the list of every photo
-//       Immich still has, one ID a line); refuses more than ~2% of the captions in one night
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --count
-//       how many photos wait for a caption, or "off" when switched off
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --llama http://127.0.0.1:8090 --until <time>
-//       caption them one at a time until <time> (e.g. 2026-11-21T07:00:00+05:30)
-// Order: newest uploads first; photos that failed on earlier nights go last, and after FAILED_NIGHTS are left alone. Each caption goes into the database straight away. Stops at --until, when an admin switches it off (Memento Features), or when the model stops answering.
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";

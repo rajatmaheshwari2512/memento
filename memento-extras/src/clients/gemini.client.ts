@@ -1,5 +1,3 @@
-// Sends a photo and an instruction to Gemini and returns the edited image. For an edit of a highlighted area, a second image marks the area.
-
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "../config.ts";
@@ -28,7 +26,6 @@ async function geminiEdit(input: EditInput): Promise<EditOutput> {
     JSON.stringify({ type: "text", text: (input.mark ? AREA_GUIDANCE : GUIDANCE) + input.prompt }),
     ",",
     ...imagePart(input.image),
-    // An edit of a highlighted area: the same photo with that area tinted red.
     ...(input.mark ? [",", ...imagePart(input.mark)] : []),
     `],"response_format":${JSON.stringify({ type: "image", image_size: input.size, mime_type: "image/jpeg" })}}`,
   ]);
@@ -99,7 +96,6 @@ async function requestBody(parts: Array<string | ImageFile>): Promise<{ length: 
   return { length, stream };
 }
 
-// Reads Gemini's reply as it arrives, decoding each image into a file in `folder`. Exported for the tests.
 export async function readReply(res: Response, folder: string): Promise<GeminiReply> {
   const images = new Map<string, Base64ToFile>();
   let files = 0;
@@ -132,7 +128,6 @@ export async function readReply(res: Response, folder: string): Promise<GeminiRe
   }
 }
 
-// The result: the last image of the interaction, and what the model said. Exported for the tests.
 export function resultOf(reply: GeminiReply): { image: Base64ToFile | null; said: string } {
   const image = reply.contents.filter((c) => c.type === "image" && c.image).at(-1)?.image;
   const said = reply.contents.filter((c) => c.type === "text" && c.text).map((c) => c.text).join(" ").trim();
@@ -158,7 +153,6 @@ function replyRoute(path: JsonPath): JsonRoute {
   }
 }
 
-// The error code in a failed request's answer ({ error: { status } }), if it's there.
 async function errorCode(res: Response): Promise<unknown> {
   try {
     const reply = await readJsonStream(bodyOf(res), {

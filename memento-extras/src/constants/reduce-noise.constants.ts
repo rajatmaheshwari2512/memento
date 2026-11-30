@@ -1,14 +1,10 @@
-// Reduce noise for videos (services/reduce-noise.service.ts): the line, the time limits, the kinds of file, and what the person is told.
-
 import { LIMITS, type VideoFormat } from "../../creations/src/job.ts";
 import { AROUND_MS } from "./creations.constants.ts";
 
 export const VIDEO_LIMITS = LIMITS["reduce-noise"];
 
-// One video is cleaned at a time, for everyone; up to `waiting` more wait their turn, each at most REDUCE_NOISE_WAIT_SECONDS, checking every `pollMs`.
 export const NOISE_LINE = { waiting: 3, pollMs: 5_000 };
 
-// Time limits for the parts of a job.
 export const NOISE_TIMEOUT_MS = {
   clean: VIDEO_LIMITS.ms + 60_000,
   download: 10 * 60_000,
@@ -16,10 +12,8 @@ export const NOISE_TIMEOUT_MS = {
   job: VIDEO_LIMITS.ms + 60_000 + AROUND_MS,
 };
 
-// Free space the work folder needs for a job: REDUCE_NOISE_MIN_FREE_BYTES plus twice the video.
 export const NOISE_SPACE_PER_VIDEO_BYTE = 2;
 
-// The kinds of file a copy can be, by the original's extension: what the container writes, and the type it's uploaded as.
 export const VIDEO_TYPES: Record<string, { format: VideoFormat; mime: string }> = {
   mp4: { format: "mp4", mime: "video/mp4" },
   m4v: { format: "mp4", mime: "video/mp4" },
@@ -30,7 +24,6 @@ export const VIDEO_TYPES: Record<string, { format: VideoFormat; mime: string }> 
   webm: { format: "webm", mime: "video/webm" },
 };
 
-// The copy's name: the original's with this ("trip-reduce-noise.mp4").
 export const COPY_SUFFIX = "reduce-noise";
 
 export const REDUCE_NOISE_OFF = "Reduce noise is switched off. An admin can turn it on in Administration → Settings → Memento Features.";
@@ -45,11 +38,9 @@ export const WAITED_TOO_LONG = "Memento was busy for too long to clean this vide
 export const LOW_DISK = "The server is low on disk space, so videos can't be cleaned right now. An admin needs to free some space.";
 export const RESTARTED = "Memento restarted while cleaning this video. Try again.";
 export const FAILED = "Couldn't reduce the noise in this video. Try again later.";
-// The night captions' hours, e.g. "00:30" and "07:00".
 export const quietMessage = (from: string, to: string) =>
   `Reduce noise doesn't run at night (${from}–${to}), while new photos are captioned. Try again after ${to}.`;
 
-// What the person is told when the container can't clean a video, by its reason.
 export const UNSUITABLE: Record<string, string> = {
   "it has no sound": "This video has no sound to clean up.",
   "it has no picture": "This file has no picture, so it can't be cleaned as a video.",

@@ -1,6 +1,3 @@
-// AI edits after they're made: the result, saving it, discarding it, and the routing of every request.
-// Runs the real service against a fake Immich and a fake Gemini. Run: npm test
-
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";

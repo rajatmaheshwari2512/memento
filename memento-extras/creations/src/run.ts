@@ -1,6 +1,3 @@
-// Runs vips, ffmpeg and the other tools at the lowest CPU priority (nice 19, on top of the
-// container's own low CPU weight), with a time limit. Fails with the end of what the tool printed.
-
 import { type ChildProcess, spawn } from "node:child_process";
 
 export class Deadline {

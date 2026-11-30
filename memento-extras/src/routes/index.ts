@@ -1,6 +1,3 @@
-// Every route the service answers, and finding the one for a request. Caddy forwards photos.<domain>/extras/* here with the /extras prefix removed.
-// POST, PUT and DELETE must have Content-Type: application/json, or image/jpeg or image/png for the saves of photos the apps send.
-
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { adjustRoutes } from "./adjust.routes.ts";
 import { adminRoutes } from "./admin.routes.ts";

@@ -1,6 +1,3 @@
-// Themed memories. Turning them on or off creates or deletes a key in the person's name, so
-// changes need a logged-in app or browser, not an API key.
-
 import { requireSessionUser, requireUser } from "../middleware/auth.middleware.ts";
 import { parseRunOptions, parseSettingsChange } from "../schemas/memories.schema.ts";
 import { changeSettings, listThemedMemories, runNow, settingsOf } from "../services/memories.service.ts";
@@ -13,7 +10,6 @@ export const memoriesController = {
     send(res, 200, settingsOf(user.id));
   },
 
-  // Turning off, and the creations choice, work while the feature is switched off.
   async changeSettings(req, res) {
     const body = await readJson(req);
     const { user, cred } = await requireSessionUser(req);

@@ -1,6 +1,3 @@
-// A cinematic photo: one still photo as a short silent video (MP4) with a slow 3D camera move.
-// Unsuitable if the photo has no clear subject.
-
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { type CinematicJob, OUTPUT_FILE, type RenderNotes, Unsuitable } from "./job.ts";

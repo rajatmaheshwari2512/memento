@@ -1,6 +1,3 @@
-// Live albums. Changes create and delete a key in the user's name, so they need a logged-in
-// app or browser, not an API key.
-
 import { requireSessionUser, requireUser } from "../middleware/auth.middleware.ts";
 import { parseNewLiveAlbum, parseRules } from "../schemas/live-albums.schema.ts";
 import {
@@ -29,7 +26,6 @@ export const liveAlbumsController = {
     send(res, 200, await updateLiveAlbum(user, cred, id!, parseRules(body)));
   },
 
-  // Works when live albums are switched off, so people can still stop theirs.
   async remove(req, res, { id }) {
     await readJson(req);
     const { user, cred } = await requireSessionUser(req);

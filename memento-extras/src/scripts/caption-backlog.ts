@@ -1,18 +1,5 @@
-// The one-off caption backlog: every existing photo's preview → llama-server → a results file, which import-captions.ts then loads into the database.
-//
 //   node src/scripts/caption-backlog.ts --assets assets.tsv --out captions.jsonl \
 //     --llama http://<model-host>:8080,http://<model-host>:8081 --concurrency 8 [--limit 200]
-//
-// --assets   one photo per line: asset ID, owner ID, type, preview path (tab-separated),
-//            exported from Immich's database (docs/setup-prod.md, step 12, has the query)
-// --out      results, one JSON object per line. Photos already in it are skipped, so it
-//            can be stopped (Ctrl-C) and started again at any time.
-// --errors   failures, one per line (default: <out>.errors.jsonl). They're not in --out,
-//            so the next run tries them again.
-// --llama    one or more llama-server addresses; requests are spread across them
-// --limit    caption only this many (the timing test)
-//
-// Prints progress every 15 s, including photos per hour, then a summary. Reads only previews and needs no keys.
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -70,8 +57,6 @@ function doneIds(file: string): Set<string> {
 function log(event: string, fields: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ event, at: new Date().toISOString(), ...fields }));
 }
-
-// --- Run ---
 
 const assets = readPhotoList(args.assets);
 const done = doneIds(outFile);

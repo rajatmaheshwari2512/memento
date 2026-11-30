@@ -1,6 +1,3 @@
-// Admins' overrides of Memento's switches, in data.db (the flags table: db/migrations.ts).
-// Only overrides are stored; the defaults and the rules are in services/flags.service.ts.
-
 import { database } from "../../db/database.ts";
 import type { StoredFlag } from "../../types/flags.types.ts";
 

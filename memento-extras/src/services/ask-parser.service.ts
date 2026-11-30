@@ -1,13 +1,8 @@
-// Ask Photos: what code can read exactly in a phrase the trained reader marked: a date turned into calendar dates, and names matched to the asker's People page.
-// Pure: no database, no Immich calls, no clock; today's date and the people are passed in. English, plus the Hindi time words of Hinglish dates.
-
 import { AFTER, BEFORE, CUT, DAY, EARLIEST_YEAR, FILLER, HINDI_NUMBER, HINDI_NUMBER_WORDS, HINDI_UNIT, HINDI_UNITS, JOINERS, MAX_QUESTION_CHARS, MONTH, MONTHS, MONTH_NAMES, NUMBER, NUMBER_WORDS, POSSESSIVE, YEAR } from "../constants/ask.constants.ts";
 import type { DateRange, Found, Instants, Person, PhraseReading, Plan, ReaderContext, Today } from "../types/ask.types.ts";
 import { wordsOf } from "../utils/words.ts";
 import { addDays, dayIn, startOfDay as dayStartMs } from "../utils/local-date.ts";
 
-
-// --- calendar dates (pure arithmetic on y/m/d, no time zones) ---
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
@@ -15,7 +10,6 @@ const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(
 const partsOf = (date: string) => date.split("-").map(Number) as [number, number, number];
 
 
-// Same day n months earlier/later, kept inside the month (31 Mar - 1 month = 28/29 Feb).
 function addMonths(date: string, n: number): string {
   const [y, m, d] = partsOf(date);
   const index = y * 12 + (m - 1) + n;
@@ -25,7 +19,6 @@ function addMonths(date: string, n: number): string {
 }
 
 const validDay = (y: number, m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= daysIn(y, m);
-// The same day in year y; 29 Feb falls on 28 Feb in other years.
 const sameDayIn = (y: number, m: number, d: number) => ymd(y, m, Math.min(d, daysIn(y, m)));
 const monthRange = (y: number, m: number): DateRange => ({ from: ymd(y, m, 1), to: ymd(y, m, daysIn(y, m)) });
 const yearRange = (y: number): DateRange => ({ from: ymd(y, 1, 1), to: ymd(y, 12, 31) });
@@ -33,10 +26,9 @@ const dayRange = (date: string): DateRange => ({ from: date, to: date });
 const todayOf = (t: Today) => ymd(t.y, t.m, t.d);
 const weekday = (date: string) => {
   const [y, m, d] = partsOf(date);
-  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Monday 0 … Sunday 6
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
 };
 
-// The latest month `m` that has started by today (this month counts).
 function latestMonth(m: number, today: Today): number {
   return m <= today.m ? today.y : today.y - 1;
 }
@@ -47,8 +39,6 @@ function dayLabel(date: string): string {
   return `${d} ${SHORT_MONTH(m)} ${y}`;
 }
 
-// A readable label for one range: "2022", "December 2025", "25 Dec 2023", "2019 – 2021",
-// or "1 Nov – 20 Nov 2026".
 export function rangeLabel(r: DateRange): string {
   const [fy, fm, fd] = partsOf(r.from);
   const [ty, tm, td] = partsOf(r.to);
@@ -60,7 +50,6 @@ export function rangeLabel(r: DateRange): string {
   return `${dayLabel(r.from)} – ${dayLabel(r.to)}`;
 }
 
-// The same day every year, from `first` up to today (Christmas, birthdays).
 function everyYear(first: number, today: Today, m: number, d: number, length = 1): DateRange[] {
   const ranges: DateRange[] = [];
   for (let y = Math.max(first, EARLIEST_YEAR); y <= today.y; y++) {
@@ -70,8 +59,6 @@ function everyYear(first: number, today: Today, m: number, d: number, length = 1
   }
   return ranges;
 }
-
-// --- the question, as a string with pieces cut out ---
 
 class Question {
   s: string;
@@ -100,7 +87,6 @@ class Question {
     }
   }
 
-  // What's left, with joiners next to cut pieces removed.
   leftover(): string {
     let tokens = this.s.split(/\s+/).filter(Boolean);
     for (let changed = true; changed; ) {
@@ -129,9 +115,6 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const firstWord = (s: string) => norm(s).split(" ")[0] ?? "";
 
-// --- who is "me" ---
-
-// Who is "me": a face group named "me", else one named like the account, else one named the account's first name, if only one is.
 export function findMe(people: Person[], accountName: string): Person | null {
   const named = (n: string) => people.filter((p) => norm(p.name) === norm(n));
   const me = named("me")[0] ?? (norm(accountName) ? named(accountName)[0] : undefined);
@@ -142,7 +125,6 @@ export function findMe(people: Person[], accountName: string): Person | null {
   return byFirst.length === 1 ? byFirst[0]! : null;
 }
 
-// Names a question can use: each face group's full name, and its first name when no other group has it. Longest first.
 function nameIndex(people: Person[]): Array<{ name: string; pattern: string; person: Person }> {
   const named = people.filter((p) => norm(p.name) && norm(p.name) !== "me");
   const byFull = new Map<string, Person>();
@@ -161,8 +143,6 @@ function nameIndex(people: Person[]): Array<{ name: string; pattern: string; per
 
 export const meHint = (accountName: string) =>
   `Ask doesn't know which face is you yet. On the People page, name your own face “me”${accountName.trim() ? ` or “${accountName.trim()}”` : ""}.`;
-
-// --- dates ---
 
 function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => boolean): Found[] {
   const today = ctx.today;
@@ -196,13 +176,11 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
   };
 
   for (let round = 0; round < 3; round++) {
-    // "between 2019 and 2021", "2019-2021"
     const any = q.take(`(?:between|from)\\s+${YEAR}\\s+(?:and|to|till|until|-|–)\\s+${YEAR}|${YEAR}\\s*(?:-|–|to)\\s*${YEAR}`, (m) => {
       const a = Number(m[1] ?? m[3]);
       const b = Number(m[2] ?? m[4]);
       return add([{ from: yearRange(Math.min(a, b)).from, to: yearRange(Math.max(a, b)).to }]);
     }) ||
-      // "since 2020", "after March 2021", "before 2015", "until 2018"
       q.take(`\\b(since|after|before|until|till|up\\s+to)\\s+(?:${MONTH}\\s+)?${YEAR}`, (m) => {
         const y = Number(m[3]);
         const period = m[2] ? monthRange(y, month(m[2])) : yearRange(y);
@@ -212,17 +190,12 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         if (word === "before") return add([{ from: ymd(1900, 1, 1), to: addDays(period.from, -1) }]);
         return add([{ from: ymd(1900, 1, 1), to: period.to }]);
       }) ||
-      // 2023-12-25
       q.take(`${YEAR}-(\\d{2})-(\\d{2})(?!\\d)`, (m) => addDay(Number(m[1]), Number(m[2]), Number(m[3]))) ||
-      // 25/12/2023 (day first, as in India)
       q.take(`(?<!\\d)(\\d{1,2})[/.](\\d{1,2})[/.]${YEAR}`, (m) => addDay(Number(m[3]), Number(m[2]), Number(m[1]))) ||
-      // 25 December 2023, 25th of Dec 2023, December 25, 2023
       q.take(`${DAY}\\s+(?:of\\s+)?${MONTH},?\\s+${YEAR}|\\b${MONTH}\\s+${DAY},?\\s+${YEAR}`, (m) =>
         addDay(Number(m[3] ?? m[6]), month(m[2] ?? m[4]!), Number(m[1] ?? m[5])),
       ) ||
-      // Christmas (2022), New Year's Eve (2022), New Year (2023)
       q.take(`\\b(?:(last|previous|this)\\s+)?(christmas|xmas)(?:\\s+(eve|day))?(?:\\s+(?:of\\s+)?${YEAR})?|\\b${YEAR}\\s+(christmas|xmas)`, (m) => {
-        // "last Christmas", "this Christmas": the latest one that has started
         const latest = m[1] ? (t >= ymd(today.y, 12, 24) ? today.y : today.y - 1) : null;
         const y = m[4] ?? m[5] ?? latest;
         if (y) return add([{ from: ymd(Number(y), 12, 24), to: ymd(Number(y), 12, 26) }], `Christmas ${y}`);
@@ -237,9 +210,7 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         }
         return add(everyYear(EARLIEST_YEAR - 1, today, 12, 31, 2), "New Year, every year");
       }) ||
-      // December 2023, Dec of 2023
       q.take(`(?:\\b(?:in|during)\\s+)?\\b${MONTH}(?:\\s+of)?,?\\s+${YEAR}`, (m) => add([monthRange(Number(m[2]), month(m[1]!))])) ||
-      // 25 December, December 25 (the latest one up to today)
       q.take(`${DAY}\\s+(?:of\\s+)?${MONTH}${AFTER}|\\b${MONTH}\\s+${DAY}(?!\\d)`, (m) => {
         const d = Number(m[1] ?? m[4]);
         const mo = month(m[2] ?? m[3]!);
@@ -248,19 +219,16 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         }
         return false;
       }) ||
-      // last December, this June, past March
       q.take(`\\b(last|this|past|previous)\\s+${MONTH}${AFTER}`, (m) => {
         const mo = month(m[2]!);
         const word = m[1]!.toLowerCase();
         const y = word === "this" ? today.y : mo < today.m ? today.y : today.y - 1;
         return add([monthRange(y, mo)]);
       }) ||
-      // today, yesterday, the day before yesterday
       q.take(`\\b(?:the\\s+)?day\\s+before\\s+yesterday\\b`, () => add([dayRange(addDays(t, -2))])) ||
       q.take(`\\b(today|tonight|this\\s+morning|this\\s+evening|yesterday)\\b`, (m) =>
         add([dayRange(m[1]!.toLowerCase() === "yesterday" ? addDays(t, -1) : t)]),
       ) ||
-      // last weekend: the Saturday and Sunday before this week. This weekend: this week's, once it has started, else the one just gone.
       q.take(`\\b(this|last|previous|past|is|iss|pichle|pichhle)\\s+weekend(?:['’]s)?${AFTER}`, (m) => {
         const monday = addDays(t, -weekday(t));
         const started = weekday(t) >= 5;
@@ -268,7 +236,6 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         const saturday = isThis && started ? addDays(monday, 5) : addDays(monday, -2);
         return add([{ from: saturday, to: addDays(saturday, 1) }]);
       }) ||
-      // this week, last month, last year, past year ("this year's monsoon" too)
       q.take(`\\b(this|last|previous|past)\\s+(week|month|year)(?:['’]s)?${AFTER}`, (m) => {
         const word = m[1]!.toLowerCase();
         const unit = m[2]!.toLowerCase();
@@ -276,17 +243,14 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         if (word !== "this") return add([ago(unit, 1)]);
         return add([{ from: unit === "week" ? addDays(t, -weekday(t)) : ymd(today.y, unit === "month" ? today.m : 1, 1), to: t }]);
       }) ||
-      // last 3 months, past 10 days
       q.take(`\\b(?:last|past|previous)\\s+${NUMBER}\\s+(days?|weeks?|months?|years?)\\b`, (m) => {
         const n = count(m[1]!);
         return counted(n) && add([pastN(m[2]!, n)]);
       }) ||
-      // 2 years ago, a month ago
       q.take(`\\b${NUMBER}\\s+(days?|weeks?|months?|years?)\\s+ago\\b`, (m) => {
         const n = count(m[1]!);
         return counted(n) && add([ago(m[2]!, n)]);
       }) ||
-      // Hinglish, the same dates as their English forms: aaj, kal, parso; pichle/is hafte, mahine, saal; pichle 3 din; 2 saal pehle. A People-page name wins ("Kal and Jo at the beach").
       q.take(`\\b(aaj|kal|parso)${AFTER}`, (m) => {
         if (isName(m[1]!)) return false;
         const word = m[1]!.toLowerCase();
@@ -296,7 +260,7 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         if (isName(m[2]!)) return false;
         const unit = HINDI_UNIT[m[2]!.toLowerCase()]!;
         if (/^pich/i.test(m[1]!)) return add([ago(unit, 1)]);
-        if (unit === "day") return add([dayRange(t)]); // "is din": today
+        if (unit === "day") return add([dayRange(t)]);
         return add([{ from: unit === "week" ? addDays(t, -weekday(t)) : ymd(today.y, unit === "month" ? today.m : 1, 1), to: t }]);
       }) ||
       q.take(`\\b(?:pichle|pichhle)\\s+${HINDI_NUMBER}\\s+(${HINDI_UNITS})${AFTER}`, (m) => {
@@ -307,22 +271,17 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
         const n = HINDI_NUMBER_WORDS[m[1]!.toLowerCase()] ?? Number(m[1]);
         return counted(n) && add([ago(HINDI_UNIT[m[2]!.toLowerCase()]!, n)]);
       }) ||
-      // the 2010s
       q.take(`\\b(?:the\\s+)?((?:19[5-9]|20[0-9])0)['’]?s\\b`, (m) => {
         const y = Number(m[1]);
         return add([{ from: yearRange(y).from, to: yearRange(y + 9).to }], `The ${y}s`);
       }) ||
-      // 2022, in 2022
       q.take(`(?:\\b(?:in|during|from|of)\\s+)?${YEAR}`, (m) => add([yearRange(Number(m[1]))])) ||
-      // in December, during June (the latest one that has started)
       q.take(`\\b(in|during|of)\\s+${MONTH}${AFTER}`, (m) => {
-        // "photos of June": the person June, if there is one; but "end of June" is the month
         const partOf = /(?<![\p{L}\p{N}])(?:end|start|beginning|middle|mid|week|first|second|third|fourth|fifth|last|\d+(?:st|nd|rd|th)?)\s*$/iu;
         if (m[1]!.toLowerCase() === "of" && isName(m[2]!) && !partOf.test(m.input.slice(0, m.index))) return false;
         const mo = month(m[2]!);
         return add([monthRange(latestMonth(mo, today), mo)]);
       }) ||
-      // a full month name on its own, unless it's someone's name ("June") or a common word
       q.take(`\\b(january|february|april|june|july|august|september|october|november|december)${AFTER}`, (m) => {
         if (isName(m[1]!)) return false;
         const mo = month(m[1]!);
@@ -333,9 +292,6 @@ function readDates(q: Question, ctx: ReaderContext, isName: (word: string) => bo
   return found;
 }
 
-// --- reading a phrase ---
-
-// A phrase → its dates, the People-page names in it, and the words left over. Birthdays first, then the other dates, then names.
 export function readPhrase(phrase: string, ctx: ReaderContext): PhraseReading {
   const q = new Question(phrase.slice(0, MAX_QUESTION_CHARS));
   const hints: string[] = [];
@@ -349,7 +305,6 @@ export function readPhrase(phrase: string, ctx: ReaderContext): PhraseReading {
   const isName = (word: string) => byName.has(norm(word));
   const anyName = names.map((n) => n.pattern).join("|");
 
-  // "my birthday", "Mom's birthday 2022": the person's birthday from the People page.
   const got: { birthdays: Found | null } = { birthdays: null };
   q.take(`${BEFORE}(my${anyName ? `|${anyName}` : ""})${POSSESSIVE}\\s+(?:birthday|bday|b['’]day)s?(?:\\s+(?:in\\s+|of\\s+)?${YEAR})?`, (m) => {
     const owner = m[1]!;
@@ -373,7 +328,6 @@ export function readPhrase(phrase: string, ctx: ReaderContext): PhraseReading {
   const dates = readDates(q, ctx, isName);
   if (got.birthdays) dates.unshift(got.birthdays);
 
-  // People by name (possessives too: "Mom's"), longest names first.
   if (anyName) {
     q.take(`${BEFORE}(${anyName})${POSSESSIVE}${AFTER}`, (m) => {
       const person = byName.get(norm(m[1]!));
@@ -392,20 +346,15 @@ export function readPhrase(phrase: string, ctx: ReaderContext): PhraseReading {
   };
 }
 
-// A phrase the model marked as a date. A lone month name is the month ("June" → in June).
 const MONTH_ONLY = new RegExp(`^(${MONTH_NAMES.join("|")})$`, "i");
 export function readDate(phrase: string, ctx: ReaderContext): PhraseReading {
   return readPhrase(MONTH_ONLY.test(phrase.trim()) ? `in ${phrase.trim()}` : phrase, ctx);
 }
 
-// --- time zones: the user's calendar days as instants, for Immich's filter ---
-
-// The instant a calendar day starts in `tz` (utils/local-date.ts), as Immich's filter takes it.
 export function startOfDay(date: string, tz: string): string {
   return new Date(dayStartMs(date, tz)).toISOString();
 }
 
-// [start of `from`, start of the day after `to`) as instants.
 export function rangeInstants(r: DateRange, tz: string): Instants {
   return { gte: startOfDay(r.from, tz), lt: startOfDay(addDays(r.to, 1), tz) };
 }

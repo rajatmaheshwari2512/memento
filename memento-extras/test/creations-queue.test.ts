@@ -1,6 +1,3 @@
-// The creations queue's rules against a database of its own: weekly pick, night hours, a creation's date.
-// Run: npm test
-
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";

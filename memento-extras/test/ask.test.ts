@@ -1,6 +1,3 @@
-// Ask Photos end to end: the real service against a fake Immich, with captions in its database.
-// Run: npm test
-
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -75,8 +72,6 @@ const captions = [
   },
 ];
 
-// --- the fake trained reader ---
-
 const LABELS: Record<string, string> = {
   "beach": "beach/B-WORD",
   "boarding pass": "boarding/B-WORD pass/I-WORD",
@@ -106,8 +101,6 @@ async function fakeReader(req: IncomingMessage, res: ServerResponse) {
   const pairs = labelled.split(" ").map((p) => p.split("/") as [string, string]);
   json(res, 200, { tokens: pairs.map(([w]) => w), tags: pairs.map(([, t]) => t), ms: 3 });
 }
-
-// --- the fake Immich ---
 
 const calls: string[] = [];
 const bodies: Array<{ path: string; body: any }> = [];

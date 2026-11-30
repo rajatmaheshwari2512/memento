@@ -1,5 +1,3 @@
-// Live albums, by running the real service against a fake Immich. Run: npm test
-
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";

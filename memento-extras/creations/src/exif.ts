@@ -1,8 +1,6 @@
-// The EXIF block (date, time zone, place) a collage carries in its own file.
-
 export type Stamp = {
-  local: string; // wall-clock time where it happened, "2026-10-20T08:59:59"
-  offset: string; // "+05:30"
+  local: string;
+  offset: string;
   gps: { lat: number; lon: number } | null;
 };
 
@@ -105,7 +103,6 @@ export function exifBlock({ local, offset, gps }: Stamp, size: { w: number; h: n
   return Buffer.concat([marker, body]);
 }
 
-// The JPEG (`size` pixels) with the block added after its start marker.
 export function withExif(jpeg: Buffer, stamp: Stamp, size: { w: number; h: number }): Buffer {
   if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new Error("not a JPEG");
   return Buffer.concat([jpeg.subarray(0, 2), exifBlock(stamp, size), jpeg.subarray(2)]);

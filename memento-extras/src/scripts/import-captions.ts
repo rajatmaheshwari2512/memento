@@ -1,10 +1,5 @@
-// Imports a caption results file into the service's database. Run inside the running
-// container, so it uses the same settings and data folder (docs/setup-prod.md, step 12):
-//
 //   sudo docker exec memento_extras node --disable-warning=ExperimentalWarning \
 //     src/scripts/import-captions.ts /data/import/captions.jsonl
-//
-// Safe to run again: a photo's caption is replaced, not duplicated.
 
 import { closeDatabase } from "../db/database.ts";
 import { importCaptions } from "../services/caption-records.service.ts";

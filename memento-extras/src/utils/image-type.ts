@@ -1,5 +1,3 @@
-// Image types the service accepts from Immich and serves back, checked by the file's first bytes.
-
 import { open } from "node:fs/promises";
 import type { ImageMime } from "../types/image.types.ts";
 
@@ -18,7 +16,6 @@ export function sniffImage(bytes: Uint8Array): ImageMime | null {
   return null;
 }
 
-// The pixel size of a JPEG or PNG file on disk, from its header. Null if it isn't found.
 export async function imageFileSize(path: string, mime: ImageMime): Promise<{ width: number; height: number } | null> {
   const file = await open(path, "r");
   try {
