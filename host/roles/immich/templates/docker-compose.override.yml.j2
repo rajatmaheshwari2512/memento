@@ -1,19 +1,14 @@
-# Managed by Ansible (host/roles/immich). Our changes on top of Immich's
-# docker-compose.yml. Compose merges this file into that one.
-# See the merged result on the server with: cd /opt/immich && docker compose config
+# Managed by Ansible (host/roles/immich). Changes made on the server are overwritten.
 
 services:
   immich-server:
 {% if immich_server_image | length > 0 %}
     image: {{ immich_server_image }}
 {% endif %}
-    # Only reachable from the VM itself (Caddy); `!override` replaces Immich's port list instead of adding to it.
     ports: !override
       - '127.0.0.1:2283:2283'
     volumes:
-      # Thumbnails on the VM's disk (only the thumbs/ folder is local).
       - ${THUMB_LOCATION}:/data/thumbs
 {% if immich_custom_web_dir | length > 0 %}
-      # Our build of Immich's web app, mounted over the one inside the official image. Remove by setting immich_custom_web_dir to "".
       - {{ immich_web_builds_dir }}/{{ immich_custom_web_build_id }}:/build/www:ro
 {% endif %}

@@ -1,9 +1,3 @@
-# A private network (VCN) with one public subnet and a route to the internet.
-#
-#   internet ── internet gateway ── route table ── subnet (10.0.0.0/24) ── VM
-#                                                    └─ security list = firewall
-#
-
 resource "oci_core_vcn" "this" {
   compartment_id = var.compartment_id
   display_name   = "${var.name}-vcn"
@@ -35,13 +29,11 @@ resource "oci_core_security_list" "public" {
   vcn_id         = oci_core_vcn.this.id
   display_name   = "${var.name}-public-sl"
 
-  # The VM may connect out to anything (apt, Docker images, Hetzner, AWS).
   egress_security_rules {
     protocol    = "all"
     destination = "0.0.0.0/0"
   }
 
-  # SSH, for Ansible and you.
   ingress_security_rules {
     protocol    = "6"
     source      = var.ssh_allowed_cidr
@@ -52,7 +44,6 @@ resource "oci_core_security_list" "public" {
     }
   }
 
-  # HTTP: Caddy needs it for the Let's Encrypt certificate.
   ingress_security_rules {
     protocol    = "6"
     source      = "0.0.0.0/0"
@@ -63,7 +54,6 @@ resource "oci_core_security_list" "public" {
     }
   }
 
-  # HTTPS: Immich through Caddy.
   ingress_security_rules {
     protocol    = "6"
     source      = "0.0.0.0/0"
@@ -74,7 +64,6 @@ resource "oci_core_security_list" "public" {
     }
   }
 
-  # ICMP "fragmentation needed" messages.
   ingress_security_rules {
     protocol    = "1"
     source      = "0.0.0.0/0"

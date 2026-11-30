@@ -1,4 +1,3 @@
-# Downloads a file and checks its sha256; a file that doesn't match isn't kept.
 #   python -I fetch.py <url> <sha256> <file>
 import hashlib
 import os

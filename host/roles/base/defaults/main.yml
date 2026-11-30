@@ -1,15 +1,10 @@
-# Overridden in group_vars/all/main.yml.
 base_timezone: Etc/UTC
 
-# A swap file for memory spikes. 0 = no swap file.
 base_swap_size_mb: 4096
 base_swap_file: /swapfile
 
-# When the nightly automatic updates run (server time, IST).
 base_upgrade_time: "22:30"
 
-# Downloaded update files are deleted every this many days (apt's CleanInterval).
 base_apt_clean_days: 7
 
-# The most disk the system logs (journald) may use.
 base_journal_max: 200M

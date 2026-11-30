@@ -1,5 +1,3 @@
-# Which Terraform and providers this code needs; `terraform init` records the exact versions in .terraform.lock.hcl.
-
 terraform {
   required_version = "~> 1.17"
 
@@ -18,5 +16,4 @@ terraform {
     }
   }
 
-  # No `backend` block, so state is the local file terraform.tfstate (gitignored): back it up with .env.
 }

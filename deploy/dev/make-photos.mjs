@@ -1,4 +1,3 @@
-// Makes dev's test photos in /out. Run by ./memento dev up, in Immich's server image.
 import { createRequire } from 'node:module';
 
 const require = createRequire('/usr/src/app/server/package.json');

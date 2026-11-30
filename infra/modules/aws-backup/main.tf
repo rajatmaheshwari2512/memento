@@ -1,7 +1,3 @@
-# The off-site backup: an S3 bucket that rclone uploads into as Deep Archive
-# (rclone sets the storage class on each upload), plus an IAM user for the VM
-# that can add files but can't delete or overwrite history.
-
 resource "aws_s3_bucket" "this" {
   bucket = var.bucket_name
 
@@ -18,7 +14,6 @@ resource "aws_s3_bucket_public_access_block" "this" {
   restrict_public_buckets = true
 }
 
-# Versioning keeps a replaced copy as a noncurrent version.
 resource "aws_s3_bucket_versioning" "this" {
   bucket = aws_s3_bucket.this.id
   versioning_configuration {
@@ -29,7 +24,6 @@ resource "aws_s3_bucket_versioning" "this" {
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
-  # Parts of a failed multi-part upload are cleaned up after 7 days.
   rule {
     id     = "abort-incomplete-uploads"
     status = "Enabled"
@@ -39,7 +33,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
     }
   }
 
-  # Replaced copies are kept 180 days, then removed.
   rule {
     id     = "expire-replaced-versions"
     status = "Enabled"
@@ -51,8 +44,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
 
   depends_on = [aws_s3_bucket_versioning.this]
 }
-
-# --- The VM's backup user ---
 
 resource "aws_iam_user" "backup" {
   name = var.iam_user_name
@@ -70,7 +61,6 @@ data "aws_iam_policy_document" "backup" {
     actions = [
       "s3:PutObject",
       "s3:GetObject",
-      # Lets rclone cancel its own failed multi-part upload. Doesn't touch stored files.
       "s3:AbortMultipartUpload",
       "s3:ListMultipartUploadParts",
     ]
@@ -101,7 +91,6 @@ resource "aws_iam_user_policy" "backup" {
   policy = data.aws_iam_policy_document.backup.json
 }
 
-# The key pair rclone uses. Rotate it with: terraform apply -replace=module.backup.aws_iam_access_key.backup
 resource "aws_iam_access_key" "backup" {
   user = aws_iam_user.backup.name
 }

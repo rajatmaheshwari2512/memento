@@ -1,10 +1,7 @@
-# The free ARM VM that runs Caddy and Immich. Everything inside it is set up by Ansible (../../../host).
-
 data "oci_identity_availability_domains" "this" {
   compartment_id = var.tenancy_ocid
 }
 
-# The newest Ubuntu 24.04 image that runs on the A1 (ARM) shape.
 data "oci_core_images" "ubuntu" {
   compartment_id           = var.compartment_id
   operating_system         = "Canonical Ubuntu"
@@ -37,19 +34,15 @@ resource "oci_core_instance" "this" {
     hostname_label   = var.name
   }
 
-  # Read once, at first boot, to let the `ubuntu` user log in with your key.
   metadata = {
     ssh_authorized_keys = var.ssh_public_key
   }
 
   lifecycle {
-    # A destroy, or any change that needs a new VM, stops with an error instead of deleting it.
     prevent_destroy = true
 
     ignore_changes = [
-      # Changes to the image ID are ignored.
       source_details[0].source_id,
-      # The SSH key only matters at first boot.
       metadata,
       availability_domain,
     ]

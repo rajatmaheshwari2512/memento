@@ -3,7 +3,7 @@ name: memento-extras
 
 services:
   memento-extras:
-    image: {{ memento_extras_image_ref }} # {{ memento_extras_image_note }}
+    image: {{ memento_extras_image_ref }}
     container_name: memento_extras
     restart: always
     user: "{{ memento_extras_uid }}:{{ memento_extras_uid }}"
@@ -12,7 +12,6 @@ services:
       NODE_OPTIONS: "--max-old-space-size={{ memento_extras_node_heap_mb }}"
     mem_limit: {{ memento_extras_memory }}
     ports:
-      # Only on 127.0.0.1: Caddy forwards photos.<domain>/extras/* here.
       - "127.0.0.1:{{ memento_extras_port }}:3005"
     volumes:
       - {{ memento_extras_dir }}/data:/data
@@ -23,7 +22,7 @@ services:
       - creations
 
   memento-reader:
-    image: {{ memento_extras_reader_image_ref }} # {{ memento_extras_image_note }}
+    image: {{ memento_extras_reader_image_ref }}
     container_name: memento_reader
     restart: always
     environment:
@@ -36,7 +35,7 @@ services:
       - reader
 
   memento-creations:
-    image: {{ memento_extras_creations_image_ref }} # {{ memento_extras_image_note }}
+    image: {{ memento_extras_creations_image_ref }}
     container_name: memento_creations
     restart: always
     user: "{{ memento_extras_uid }}:{{ memento_extras_uid }}"

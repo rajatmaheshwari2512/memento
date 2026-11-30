@@ -1,5 +1,3 @@
-# An email if Oracle ever starts charging.
-
 resource "oci_budget_budget" "this" {
   compartment_id = var.tenancy_ocid
   display_name   = "selfphotos-monthly"
@@ -10,7 +8,6 @@ resource "oci_budget_budget" "this" {
   targets        = [var.tenancy_ocid]
 }
 
-# Email when actual spend this month reaches the budget.
 resource "oci_budget_alert_rule" "actual" {
   budget_id      = oci_budget_budget.this.id
   display_name   = "actual-spend"
@@ -21,7 +18,6 @@ resource "oci_budget_alert_rule" "actual" {
   message        = "SelfPhotos: Oracle spend has reached the monthly budget. Check Billing → Cost Analysis."
 }
 
-# Email when Oracle predicts the month will end over budget.
 resource "oci_budget_alert_rule" "forecast" {
   budget_id      = oci_budget_budget.this.id
   display_name   = "forecast-spend"

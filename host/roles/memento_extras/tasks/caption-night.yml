@@ -1,5 +1,3 @@
-# Night captions for new photos: a systemd timer starts caption-night.sh at memento_extras_captions_start, which runs the caption model until memento_extras_captions_stop.
-
 - name: Create the folder for the model
   ansible.builtin.file:
     path: "{{ memento_extras_dir }}/models"

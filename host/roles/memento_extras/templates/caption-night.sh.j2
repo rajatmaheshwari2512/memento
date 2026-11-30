@@ -1,14 +1,5 @@
 #!/bin/sh
 # Managed by Ansible (host/roles/memento_extras). Changes made on the server are overwritten.
-# Night captions for new photos, started by caption-night.timer at {{ memento_extras_captions_start }}.
-# Run by hand:  sudo systemctl start caption-night     Watch it:  journalctl -u caption-night -f
-# By day (a test), with its own stop time:  sudo CAPTION_UNTIL="+20 min" {{ memento_extras_dir }}/caption-night.sh
-#
-# 1. List every photo and its preview from Immich's database, and every photo Immich still has.
-# 2. Remove the captions of photos gone for good.
-# 3. Stop here if the switch is off, every photo has a caption, or it's past the stop time.
-# 4. Start the caption model: lowest CPU priority, {{ memento_extras_captions_memory }} memory cap.
-# 5. Caption until {{ memento_extras_captions_stop }} (src/scripts/caption-night.ts), then remove the model again.
 set -eu
 
 work={{ memento_extras_dir }}/night

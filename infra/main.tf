@@ -1,13 +1,3 @@
-# The whole setup, wired together: each block calls one module in ./modules.
-#
-# Three optional parts, each on or off (./memento sets them from .env; variables.tf):
-#   oracle_server   the Oracle server, its network and the budget alert
-#   cloudflare_dns  the DNS record for the server
-#   aws_backup      the backup bucket and its user
-
-# --- Oracle ---
-
-# A compartment holds our Oracle resources; a destroy only forgets it (enable_delete is false).
 resource "oci_identity_compartment" "selfphotos" {
   count = var.oracle_server ? 1 : 0
 
@@ -43,8 +33,6 @@ module "oci_budget" {
   alert_email  = var.budget_alert_email
 }
 
-# --- AWS ---
-
 module "backup" {
   source = "./modules/aws-backup"
   count  = var.aws_backup ? 1 : 0
@@ -52,14 +40,11 @@ module "backup" {
   bucket_name = var.backup_bucket_name
 }
 
-# --- Cloudflare ---
-
 module "dns" {
   source = "./modules/cloudflare-dns"
   count  = var.cloudflare_dns ? 1 : 0
 
   zone_name  = var.domain
   subdomains = var.subdomains
-  # The Oracle server's, else your own server's (server_ipv4).
-  ipv4 = var.oracle_server ? one(module.oci_vm[*].public_ip) : var.server_ipv4
+  ipv4       = var.oracle_server ? one(module.oci_vm[*].public_ip) : var.server_ipv4
 }

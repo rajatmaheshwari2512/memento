@@ -1,4 +1,3 @@
-# Reload = read the new Caddyfile without dropping open connections (uploads keep going).
 - name: Reload Caddy
   ansible.builtin.systemd_service:
     name: caddy

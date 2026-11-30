@@ -1,7 +1,3 @@
-# Values printed after `terraform apply`. Read one with `terraform output <name>`.
-# Sensitive ones show as (sensitive). Read them with `terraform output -raw <name>`.
-# ./memento prod setup copies the backup user's keys into .env. A part that's off: null.
-
 output "vm_public_ip" {
   value = one(module.oci_vm[*].public_ip)
 }

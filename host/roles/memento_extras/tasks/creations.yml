@@ -1,5 +1,3 @@
-# The creations container (memento-extras/creations/): renders collages, recap videos, animations and cinematic photos, and cleans up videos' sound, from files in the shared work folder. Built on the VM (or pulled, for a release).
-
 - name: Create the creations work folder
   ansible.builtin.file:
     path: "{{ memento_extras_creations_work }}"
@@ -8,7 +6,6 @@
     group: "{{ memento_extras_uid }}"
     mode: "0700"
 
-# Recap music (deploy/music/tracks.md), mounted read-only into the container.
 - name: Create the music folder for recap videos
   ansible.builtin.file:
     path: "{{ memento_extras_creations_music }}"

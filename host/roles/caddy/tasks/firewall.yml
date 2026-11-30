@@ -1,6 +1,3 @@
-# Opens caddy_firewall_ports: in Oracle's iptables rules, else in ufw when it's on, else nothing
-# (a note: the provider's firewall must allow them).
-
 - name: Check the firewall file looks like Oracle's
   ansible.builtin.command: grep -q '^-A INPUT -j REJECT' /etc/iptables/rules.v4
   register: caddy_oracle_firewall

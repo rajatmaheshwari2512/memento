@@ -1,5 +1,3 @@
-# Reads .env text (KEY=value lines) into a dict. Only the file: the shell's environment isn't read.
-#   "{{ lookup('ansible.builtin.file', path) | dotenv }}"
 import re
 
 LINE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$")

@@ -1,9 +1,3 @@
-# Memento's extras service, in its own Docker Compose project in /opt/memento-extras:
-# build/  the source (memento-extras/ from this repo)
-# data/  edit results waiting to be saved, and the database
-# memento-extras.env  settings + Gemini key (root-only)
-# docker-compose.yml  one container, joined to Immich's network
-
 - name: Create the service's folders
   ansible.builtin.file:
     path: "{{ item }}"
@@ -37,7 +31,7 @@
         - Dockerfile
         - package.json
         - src/
-        - creations/src/job.ts # the creations container's jobs and limits, which the service shares
+        - creations/src/job.ts
       register: memento_extras_copied
 
     - name: List the source files in the repo
@@ -138,8 +132,6 @@
 - name: Night captions for new photos
   ansible.builtin.import_tasks: caption-night.yml
 
-# A release keeps its images and the previous release's (for going back), listed in releases;
-# other tags of the four images are removed.
 - name: Remove older releases' images
   when: memento_extras_release | length > 0
   block:

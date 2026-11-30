@@ -1,12 +1,5 @@
-# Caddy: HTTPS in front of the apps. It gets and renews Let's Encrypt certificates
-# by itself, as soon as it loads a site and DNS points here.
-
-# --- Firewall ---
-
 - name: Open ports 80 and 443 in the server's firewall
   ansible.builtin.import_tasks: firewall.yml
-
-# --- Install (same steps as caddyserver.com/docs/install, as Ansible tasks) ---
 
 - name: Add Caddy's apt repository
   ansible.builtin.deb822_repository:
@@ -25,7 +18,6 @@
     state: present
     update_cache: "{{ caddy_repo is changed }}"
 
-# Caddy's repository is in the automatic updates, within Caddy 2.
 - name: Include Caddy's repository in the automatic updates
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/51caddy-unattended
@@ -51,9 +43,6 @@
       Pin-Priority: -1
     mode: "0644"
 
-# --- Config ---
-
-# `validate` runs Caddy's own check on the new file first; if it fails the old Caddyfile stays.
 - name: Write the Caddyfile
   ansible.builtin.template:
     src: Caddyfile.j2

@@ -1,13 +1,10 @@
-# Docker Engine and the compose plugin, from Docker's own apt repository.
-
 - name: Add Docker's apt repository
   ansible.builtin.deb822_repository:
     name: docker
     types: [deb]
     uris: https://download.docker.com/linux/ubuntu
-    suites: ["{{ ansible_facts['distribution_release'] }}"] # "noble" for 24.04
+    suites: ["{{ ansible_facts['distribution_release'] }}"]
     components: [stable]
-    # Ansible calls ARM aarch64, Debian/Ubuntu call it arm64.
     architectures: ["{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"]
     signed_by: https://download.docker.com/linux/ubuntu/gpg
     state: present
@@ -24,7 +21,6 @@
     state: present
     update_cache: "{{ docker_repo is changed }}"
 
-# Docker's packages stay within docker_major_versions.
 - name: Include Docker's repository in the automatic updates
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/51docker-unattended
@@ -36,7 +32,6 @@
       };
     mode: "0644"
 
-# The pinned major versions are allowed (500), any other version from Docker's repository never installs (-1).
 - name: Keep Docker within its major versions
   ansible.builtin.copy:
     dest: /etc/apt/preferences.d/docker-major
@@ -53,7 +48,6 @@
       Pin-Priority: -1
     mode: "0644"
 
-# A reload applies these without restarting anything; a setting that needs a full restart needs `sudo systemctl restart docker`.
 - name: Write Docker's settings (log size, live restore)
   ansible.builtin.copy:
     dest: /etc/docker/daemon.json

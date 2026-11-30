@@ -22,7 +22,6 @@ variable "name" {
   default     = "selfphotos"
 }
 
-# Defaults = the whole Always Free ARM allowance.
 variable "ocpus" {
   type    = number
   default = 2

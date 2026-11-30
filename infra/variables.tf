@@ -1,8 +1,3 @@
-# Inputs. ./memento sets them from .env (see .env.example) as TF_VAR_<name> environment
-# variables: ./memento prod setup, ./memento prod dry-run.
-
-# --- Which parts to make ---
-
 variable "oracle_server" {
   description = "true: the Oracle server, its network and the budget alert (OCI_TENANCY_OCID set, SERVER_HOST empty)."
   type        = bool
@@ -17,8 +12,6 @@ variable "aws_backup" {
   description = "true: the backup bucket and its user (BACKUP_BUCKET_NAME, and AWS_PROFILE or the AWS keys, set)."
   type        = bool
 }
-
-# --- Oracle ---
 
 variable "oci_region" {
   description = "Oracle home region. It can't be changed after sign-up. null: the profile's region in ~/.oci/config."
@@ -62,8 +55,6 @@ variable "budget_alert_email" {
   default     = ""
 }
 
-# --- AWS ---
-
 variable "aws_region" {
   description = "Region for the Deep Archive bucket."
   type        = string
@@ -81,8 +72,6 @@ variable "backup_bucket_name" {
   type        = string
   default     = ""
 }
-
-# --- Cloudflare ---
 
 variable "domain" {
   description = "The Cloudflare zone (your domain), e.g. example.com."

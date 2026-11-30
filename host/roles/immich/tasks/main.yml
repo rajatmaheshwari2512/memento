@@ -1,8 +1,3 @@
-# Immich in Docker Compose, in /opt/immich:
-#   docker-compose.yml           Immich's own file for this release, never edited
-#   docker-compose.override.yml  our changes on top (Compose merges the two)
-#   .env                         settings + DB password (root-only)
-
 - name: Create Immich's folders
   ansible.builtin.file:
     path: "{{ item }}"
@@ -47,7 +42,6 @@
         quiet: true
       when: immich_server_image_info.images | length > 0
 
-# Our build of Immich's web app (apps/web/build.sh): each build is unpacked into /opt/immich/web/<version>-<commit>-<time>, and the override mounts it over the image's web app.
 - name: Put our web app build on the VM
   when: immich_custom_web_dir | length > 0
   block:
@@ -96,7 +90,6 @@
     mode: "0600"
   diff: false
 
-# Reports "changed" only when a container was created or recreated; `pull: missing` downloads the new images first.
 - name: Start Immich (docker compose up)
   community.docker.docker_compose_v2:
     project_src: "{{ immich_dir }}"

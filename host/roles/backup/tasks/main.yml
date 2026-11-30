@@ -1,5 +1,3 @@
-# Nightly backups to AWS Glacier Deep Archive (backup.yml), when BACKUP_BUCKET_NAME is set in .env.
-
 - name: Warn that there are no backups
   ansible.builtin.debug:
     msg: >-

@@ -1,5 +1,3 @@
-# Adds two "on this day" memories of the test photos, shown now, and gives one a Memento title in
-# memento-extras' database. Prints the two memory ids. Run by ./memento dev sample-memories:
 #   python -I sample-memories.py <seed folder> <memento-extras data folder>
 import datetime
 import json

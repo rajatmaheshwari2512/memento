@@ -1,6 +1,4 @@
-# Sets up dev's Immich: the test admin (credentials.env), a login session (session.env, kept while
-# it works), machine learning on or off (DEV_ML), and the test photos. Run by ./memento dev up:
-#   python -I seed.py <folder>    (IMMICH_API: Immich's API address)
+#   python -I seed.py <folder>
 import json
 import os
 import secrets

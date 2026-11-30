@@ -1,5 +1,3 @@
-# Nightly copy of the apps' files to AWS Glacier Deep Archive, as a systemd timer. One run copies each folder in backup_jobs in turn, with rclone, encrypted (see backup.sh.j2). Output: journalctl -u deep-archive-backup.
-
 - name: Install rclone {{ backup_rclone_version }}
   ansible.builtin.apt:
     deb: https://downloads.rclone.org/v{{ v }}/rclone-v{{ v }}-linux-{{ arch }}.deb
@@ -19,7 +17,6 @@
     state: directory
     mode: "0700"
 
-# Defines the "glacier" remote (and the encrypting remotes over it) from environment variables, so no rclone.conf is needed.
 - name: Write the Deep Archive login and encryption settings (env file)
   ansible.builtin.template:
     src: glacier.env.j2

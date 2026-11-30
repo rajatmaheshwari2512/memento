@@ -1,77 +1,53 @@
-# Settings for every host in the inventory (there's only one).
-# Ansible loads every file in group_vars/all/ automatically.
-#
-# Your own values and secrets come from the repo's .env (see .env.example): dotenv.<NAME>.
-# MEMENTO_ENV_FILE=/path/to/file reads another file instead.
 dotenv: "{{ (lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'MEMENTO_ENV_FILE') or (playbook_dir ~ '/../.env'), errors='ignore') or '') | dotenv }}"
 
 photos_hostname: "{{ dotenv.MEMENTO_DOMAIN | default('') }}"
 
-# --- A Memento release: MEMENTO_VERSION and MEMENTO_IMAGES (.env.example) ---
 memento_version: "{{ dotenv.MEMENTO_VERSION | default('') }}"
 memento_images: "{{ dotenv.MEMENTO_IMAGES | default('') | lower | regex_replace('/+$', '') }}"
 
-# --- base ---
-# TZ in .env, like Europe/London. Empty: Etc/UTC.
 base_timezone: "{{ dotenv.TZ | default('Etc/UTC', true) }}"
 
-# --- caddy ---
-# One entry per website.
 caddy_sites:
   - hostname: "{{ photos_hostname }}"
     upstream: localhost:2283
     routes:
       - prefix: /extras
-        upstream: localhost:3005 # Memento's extras service (AI edits, flags, ...)
+        upstream: localhost:3005
 
-# --- immich ---
-# Photos and videos: a folder on the server's disk.
 immich_upload_location: /opt/immich/library
 immich_timezone: "{{ base_timezone }}"
 immich_db_password: "{{ dotenv.IMMICH_DB_PASSWORD | default('') }}"
-# Our build of the web app (AI Edit, Memento Features; apps/web/build.sh). "" = official.
-# A release has it inside its server image instead.
 immich_custom_web_dir: "{{ '' if memento_version else playbook_dir ~ '/../apps/web/dist/' ~ immich_version }}"
 immich_server_image: "{{ memento_images ~ '/memento-server:' ~ memento_version if memento_version else '' }}"
 
-# --- memento_extras (AI edits, feature flags, ...) ---
 memento_extras_gemini_api_key: "{{ dotenv.GEMINI_API_KEY | default('') }}"
 memento_extras_secret: "{{ dotenv.MEMENTO_SECRET | default('') }}"
 memento_extras_timezone: "{{ base_timezone }}"
 memento_extras_release: "{{ memento_version }}"
 memento_extras_images: "{{ memento_images }}"
-# Ask's reader model from a folder on this computer (relative to the repo, or absolute). "": downloaded on the server.
 memento_extras_reader_model: >-
   {{ '' if not dotenv.READER_MODEL_DIR | default('')
      else dotenv.READER_MODEL_DIR if dotenv.READER_MODEL_DIR is abs
      else playbook_dir ~ '/../' ~ dotenv.READER_MODEL_DIR }}
-# Recap music, a folder on this computer: MUSIC_DIR (relative to the repo, or absolute). Empty: .local/recap-music/tracks.
 memento_extras_creations_music_source: >-
   {{ playbook_dir ~ '/../.local/recap-music/tracks' if not dotenv.MUSIC_DIR | default('')
      else dotenv.MUSIC_DIR if dotenv.MUSIC_DIR is abs
      else playbook_dir ~ '/../' ~ dotenv.MUSIC_DIR }}
 
-# --- backup ---
 backup_bucket: "{{ dotenv.BACKUP_BUCKET_NAME | default('') }}"
 backup_access_key_id: "{{ dotenv.BACKUP_ACCESS_KEY_ID | default('') }}"
 backup_secret_access_key: "{{ dotenv.BACKUP_SECRET_ACCESS_KEY | default('') }}"
 backup_aws_region: "{{ dotenv.AWS_REGION | default('us-east-1', true) }}"
-# The two encryption passwords for everything copied (rclone obscure).
 backup_crypt_password_obscured: "{{ dotenv.BACKUP_CRYPT_PASSWORD_OBSCURED | default('') }}"
 backup_crypt_password2_obscured: "{{ dotenv.BACKUP_CRYPT_PASSWORD2_OBSCURED | default('') }}"
-# Copied one after the other each night. What each field means: roles/backup/defaults/main.yml.
 backup_jobs:
-  # Memento's photos, encrypted on the way (names too, in base32).
   - name: immich
     source: "{{ immich_upload_location }}"
     dest_path: immich
     encrypt_names: base32
-    # Immich's nightly database backups: the server keeps the last 14. Deep Archive gets Sunday's only, as backups/latest.sql.gz.
     weekly_only: backups
     weekly_as: latest.sql.gz
-    # Memento's playback copies of videos and the clips it pulls out of motion photos; not archived.
     skip_folders: [encoded-video]
-  # Memento's extras service: a copy of its database, rewritten every hour (memento-extras/src/db/database.ts). The folder is /opt/memento-extras (memento_extras_dir) + /data/backup.
   - name: memento_extras
     source: /opt/memento-extras/data/backup
     dest_path: memento-extras

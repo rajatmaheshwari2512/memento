@@ -1,9 +1,3 @@
-# Memento's containers, for dev and prod. Dev adds deploy/dev/memento.yml (./memento dev up).
-#
-#   MEMENTO_ENV_FILE  memento-extras' settings file (default: memento-extras.env)
-#   MEMENTO_DATA      its data folder (default: /opt/memento-extras/data)
-#   MEMENTO_WORK      the creations work folder (default: /opt/memento-extras/creations-work)
-#   MEMENTO_MUSIC     music for recap videos (default: /opt/memento-extras/music)
 name: memento-extras
 
 services:

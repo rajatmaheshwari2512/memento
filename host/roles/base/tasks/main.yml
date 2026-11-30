@@ -1,5 +1,3 @@
-# Basic machine setup that every other role relies on.
-
 - name: Refresh the apt package list (at most once an hour)
   ansible.builtin.apt:
     update_cache: true
@@ -8,12 +6,11 @@
 - name: Install basic packages
   ansible.builtin.apt:
     name:
-      - unattended-upgrades # installs security updates every day on its own
-      - python3-debian # for Ansible's deb822_repository module (docker, caddy roles)
+      - unattended-upgrades
+      - python3-debian
       - ca-certificates
     state: present
 
-# CleanInterval: every {{ base_apt_clean_days }} days the downloaded update files are deleted (apt-get clean).
 - name: Turn on daily automatic security updates
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/20auto-upgrades
@@ -23,7 +20,6 @@
       APT::Periodic::CleanInterval "{{ base_apt_clean_days }}";
     mode: "0644"
 
-# The system logs (journald) are capped at {{ base_journal_max }}.
 - name: Make the folder for the log settings
   ansible.builtin.file:
     path: /etc/systemd/journald.conf.d
@@ -46,7 +42,6 @@
     state: restarted
   when: base_journal_cap is changed
 
-# The updates run at {{ base_upgrade_time }}, outside the night captions, the backup and the memories. Docker and Caddy updates are included.
 - name: Make the folder for the update timer's settings
   ansible.builtin.file:
     path: /etc/systemd/system/apt-daily-upgrade.timer.d
@@ -76,7 +71,6 @@
   community.general.timezone:
     name: "{{ base_timezone }}"
 
-# A swap file: the kernel moves unused memory to it when memory runs out. Nothing is changed once the file exists.
 - name: Add a swap file
   when: base_swap_size_mb | int > 0
   block:

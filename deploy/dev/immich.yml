@@ -1,5 +1,3 @@
-# Dev's changes to Immich's own docker-compose.yml (./memento dev up).
-# Machine learning is the "ml" profile; DEV_ML=0 leaves it off.
 services:
   immich-server:
     ports: !override

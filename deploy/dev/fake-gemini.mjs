@@ -1,5 +1,3 @@
-// A fake Gemini for dev, on port 9911 (deploy/dev/memento.yml). It answers AI edits with the photo
-// redrawn and "FAKE AI EDIT" across it. An instruction containing "WRONG SHAPE" gets a square back.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 

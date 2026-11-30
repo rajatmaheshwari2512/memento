@@ -1,8 +1,3 @@
-# Dev's proxy at http://localhost:8091 (deploy/dev/memento.yml).
-#   /api, /api/*, /.well-known/immich   Immich
-#   /extras, /extras/*                  memento-extras
-#   /__local_login                      logs in as the test admin, then opens /photos
-#   everything else                     the website (WEB_UPSTREAM)
 {
 	admin off
 	auto_https off

@@ -1,23 +1,13 @@
 #!/bin/sh
 # Managed by Ansible (host/roles/backup). Changes made on the server are overwritten.
-# Copies each app's files to Glacier Deep Archive, one folder after the other. Run by
-# deep-archive-backup.service, which also defines the rclone remotes (glacier.env).
-# Everything arrives in the bucket encrypted, names included: each job's files go through an encrypting remote (archive_<name>).
-# copy (not sync): never deletes anything in the bucket.
-# --size-only: compare sizes, not checksums; jobs with compare: modtime use size and time.
-# --fast-list: list the bucket 1,000 files per request.
-# A failed copy doesn't stop the next one, but the script ends with an error (systemctl status deep-archive-backup).
 
 failed=""
 {% for job in backup_jobs %}
 
 {% set left_out = ([job.weekly_only] if job.weekly_only is defined else []) + (job.skip_folders | default([])) %}
-# {{ job.name }}: the plain files in {{ job.source }}, encrypted on the way.
 {% if job.weekly_only is defined %}
-# Its {{ job.weekly_only }}/ folder is left out here and copied once a week, below.
 {% endif %}
 {% for folder in job.skip_folders | default([]) %}
-# {{ folder }}/ is left out.
 {% endfor %}
 echo "{{ job.name }}: copying {{ job.source }} to glacier:{{ backup_bucket }}/{{ job.dest_path }}, encrypted"
 if ! /usr/bin/rclone copy {{ job.source }} archive_{{ job.name }}: \
@@ -35,7 +25,6 @@ if ! /usr/bin/rclone copy {{ job.source }} archive_{{ job.name }}: \
 fi
 {% if job.weekly_only is defined %}
 
-# {{ job.name }}, once a week (day {{ backup_weekly_day }}, 7 = Sunday): the newest file in {{ job.weekly_only }}/ is copied as {{ job.weekly_only }}/{{ job.weekly_as }}, replacing last week's.
 if [ "$(date +%u)" = "{{ backup_weekly_day }}" ]; then
   newest=$(find {{ job.source }}/{{ job.weekly_only }} -maxdepth 1 -type f ! -name '.*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)
   if [ -n "$newest" ]; then

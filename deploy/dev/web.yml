@@ -1,5 +1,3 @@
-# DEV_WEB=container: the website dev server from Immich's source (immich/), in Immich's web dev
-# image (./memento dev up).
 services:
   immich-web:
     image: memento-web-dev:local

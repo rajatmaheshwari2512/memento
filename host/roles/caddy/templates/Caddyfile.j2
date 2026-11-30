@@ -1,9 +1,4 @@
 # Managed by Ansible (host/roles/caddy). Changes made on the server are overwritten.
-# Each block: Caddy gets a certificate for the name and forwards requests to the app.
-# Optional routes (prefix, upstream) handle one path prefix first: forwarded to another app,
-# with the prefix removed. /extras, /extras/ and /extras/edits go to the memento-extras
-# service as /, / and /edits.
-# (Not /extrasfoo: only the exact prefix or the prefix followed by a slash matches.)
 {% for site in caddy_sites %}
 
 {{ site.hostname }} {
@@ -11,7 +6,6 @@
 	@route{{ loop.index }} path {{ route.prefix }} {{ route.prefix }}/*
 	handle @route{{ loop.index }} {
 		uri strip_prefix {{ route.prefix }}
-		# Compresses JSON (Ask's photo lists); images and other binary replies pass as they are.
 		encode zstd gzip
 		reverse_proxy {{ route.upstream }}
 	}

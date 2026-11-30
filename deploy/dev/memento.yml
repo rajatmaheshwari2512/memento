@@ -1,6 +1,3 @@
-# Dev's changes to deploy/memento/compose.yml, plus the fake Gemini and the proxy at
-# http://localhost:8091 (./memento dev up). Paths start at the repo's root. The reader is the
-# "reader" profile.
 services:
   memento-extras:
     build: ./memento-extras
