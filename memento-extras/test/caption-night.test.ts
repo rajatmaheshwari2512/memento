@@ -105,6 +105,23 @@ test("morning: nothing starts after --until", async () => {
   assert.deepEqual(seen, []);
 });
 
+test("--yield: a render running stops the day's run before the next photo; without it the run goes on", async () => {
+  const noise = await import("../src/services/repositories/reduce-noise.repository.ts");
+  const { closeDatabase } = await import("../src/db/database.ts");
+  const job = randomUUID();
+  noise.addNoiseJob({ id: job, userId: OWNER, assetId: randomUUID(), videoMs: 1000, videoBytes: 1000 });
+  noise.startNoiseJob(job);
+  closeDatabase();
+  assert.equal((await night("--count", "--yield")).stdout.trim(), "busy");
+  assert.equal(await count(), "3", "without --yield, the count as usual");
+  seen.length = 0;
+  const day = await night("--llama", llamaUrl, "--until", later(), "--yield");
+  assert.equal(JSON.parse(day.stdout.trim().split("\n").at(-1)!).stopped, "a render started");
+  assert.deepEqual(seen, []);
+  noise.failNoiseJob(job, "test");
+  closeDatabase();
+});
+
 test("a model that stops answering ends the night, and no photo is blamed for it", async () => {
   healthy = false;
   const down = await tonight();

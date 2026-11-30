@@ -1,6 +1,6 @@
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --clean-up --existing /work/existing.txt [--max-removals N]
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --count
-//   node src/scripts/caption-night.ts --photos /work/photos.tsv --llama http://127.0.0.1:8090 --until <time>
+//   node src/scripts/caption-night.ts --photos /work/photos.tsv --llama http://127.0.0.1:8090 --until <time> [--yield]
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -9,7 +9,8 @@ import { closeDatabase } from "../db/database.ts";
 import { removeGoneCaptions } from "../services/caption-records.service.ts";
 import { captionPhoto, modelName, readPhotoList } from "../services/captions.service.ts";
 import { getFlags } from "../services/flags.service.ts";
-import { creationAssetIds } from "../services/repositories/creations.repository.ts";
+import { creationAssetIds, creationRunning } from "../services/repositories/creations.repository.ts";
+import { noiseJobRunning } from "../services/repositories/reduce-noise.repository.ts";
 import {
   captionedAssetIds, captionFailures, recordCaptionFailure, saveCaption,
 } from "../services/repositories/captions.repository.ts";
@@ -26,6 +27,7 @@ const { values: args } = parseArgs({
     "clean-up": { type: "boolean", default: false },
     existing: { type: "string" },
     "max-removals": { type: "string" },
+    yield: { type: "boolean", default: false },
   },
 });
 
@@ -66,7 +68,7 @@ if (args["clean-up"]) {
 }
 
 if (args.count) {
-  console.log(switchedOn() ? waiting().length : "off");
+  console.log(!switchedOn() ? "off" : args.yield && (creationRunning() || noiseJobRunning()) ? "busy" : waiting().length);
   closeDatabase();
   process.exit(0);
 }
@@ -100,8 +102,9 @@ async function modelAnswers(): Promise<boolean> {
 if (!on) finish("switched off");
 const model = await modelName(url).catch(() => finish("the model didn't answer", 1));
 for (const photo of queue) {
-  if (Date.now() >= until) finish("morning");
+  if (Date.now() >= until) finish(args.yield ? "time's up" : "morning");
   if (!switchedOn()) finish("switched off");
+  if (args.yield && (creationRunning() || noiseJobRunning())) finish("a render started");
   try {
     saveCaption(await captionPhoto(url, model, photo, NIGHT_PHOTO_TIMEOUT_MS));
     captioned++;

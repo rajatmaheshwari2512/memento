@@ -7,6 +7,10 @@ export function queuedCount(userId?: string): number {
   return (database().prepare(sql).get(...(userId ? [userId] : [])) as { n: number }).n;
 }
 
+export function creationRunning(): boolean {
+  return database().prepare("SELECT 1 FROM creation_jobs WHERE state = 'running' LIMIT 1").get() !== undefined;
+}
+
 export function propose(userId: string, themedMemoryId: number, kind: CreationKind, inputs: JobInputs, rank: number): number | null {
   const now = new Date().toISOString();
   const result = database().prepare(

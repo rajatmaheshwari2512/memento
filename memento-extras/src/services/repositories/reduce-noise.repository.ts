@@ -9,6 +9,10 @@ export function addNoiseJob(job: { id: string; userId: string; assetId: string; 
   ).run(job.id, job.userId, job.assetId, job.videoMs, job.videoBytes, now());
 }
 
+export function noiseJobRunning(): boolean {
+  return database().prepare("SELECT 1 FROM noise_jobs WHERE state = 'running' LIMIT 1").get() !== undefined;
+}
+
 export function noiseJobRow(id: string): NoiseJobRow | undefined {
   return database().prepare("SELECT * FROM noise_jobs WHERE id = ?").get(id) as NoiseJobRow | undefined;
 }
