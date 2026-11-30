@@ -1,5 +1,3 @@
-// SelfPhotos AI tools: highlighting an area, and pasting just that area back.
-
 import { AdjustExportError, copyType, readSource, toBlob } from '#lib/ai-edit/adjust/adjust-export.ts';
 import { tiles, type Rect, type Size } from '#lib/ai-edit/adjust/adjust-geometry.ts';
 import { IDENTITY, boxBlur, estimateAlignment, type Alignment, type Grey } from '#lib/ai-edit/ai/ai-align.ts';
@@ -19,7 +17,6 @@ const fit = (size: Size, longSide: number): Size => {
   };
 };
 
-// The strokes, filled in one colour, on a canvas of `size`.
 export function drawStrokes(context: Context2D, strokes: Stroke[], size: Size, colour: string) {
   const longer = Math.max(size.width, size.height);
   context.save();
@@ -50,7 +47,6 @@ export function drawStrokes(context: Context2D, strokes: Stroke[], size: Size, c
   context.restore();
 }
 
-// The copy the AI gets with the photo.
 export async function markedCopy(image: ImageBitmap, strokes: Stroke[]): Promise<Blob> {
   const size = fit(image, AREA.markLongSide);
   const canvas = new OffscreenCanvas(size.width, size.height);
@@ -77,7 +73,6 @@ export type AreaMask = {
   bounds: Rect | null;
 };
 
-// The highlighted area of a photo of shape `shape`.
 export function areaMask(strokes: Stroke[], shape: Size): AreaMask {
   const size = fit(shape, AREA.maskLongSide);
   const canvas = new OffscreenCanvas(size.width, size.height);
@@ -112,11 +107,9 @@ export function areaMask(strokes: Stroke[], shape: Size): AreaMask {
   return { canvas, bounds };
 }
 
-// Whether the AI kept the photo's shape.
 export const sameShape = (result: Size, original: Size) =>
   Math.abs(result.width / result.height / (original.width / original.height) - 1) <= AREA.shapeTolerance;
 
-// The AI's result can't be pasted.
 export class ShapeChangedError extends Error {
   constructor(readonly alignment: Alignment | null = null) {
     super('The AI’s result doesn’t line up with the photo');
@@ -126,10 +119,8 @@ export class ShapeChangedError extends Error {
 export const refusalOf = (error: unknown): 'shape' | 'failed' =>
   error instanceof ShapeChangedError ? 'shape' : 'failed';
 
-// The photo can't be read here at full size (isFullSize).
 export class NeedsOriginalError extends Error {}
 
-// For a first highlighted edit.
 export async function uprightPhoto(asset: AssetResponseDto): Promise<{ blob: Blob; image: ImageBitmap }> {
   const source = await readSource(asset);
   try {
@@ -232,8 +223,6 @@ function pasteTile(
   context.drawImage(layer, tile.x, tile.y);
 }
 
-// The highlighted area of `result` pasted onto `base`, at base's size, lined up by `alignment`
-// (alignFor), encoded.
 export async function pasteOnto(
   base: ImageBitmap,
   result: ImageBitmap,
@@ -283,7 +272,6 @@ export async function pasteOnto(
   }
 }
 
-// The copy saved for an edit of a highlighted area.
 export async function pasteBack(
   asset: AssetResponseDto,
   result: ImageBitmap,

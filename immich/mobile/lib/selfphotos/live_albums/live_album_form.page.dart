@@ -1,4 +1,3 @@
-// SelfPhotos live albums: create or edit one.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

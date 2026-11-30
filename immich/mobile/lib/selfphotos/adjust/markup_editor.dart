@@ -1,4 +1,3 @@
-// SelfPhotos Adjust's Markup for Android.
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/selfphotos/adjust/markup.dart';
 
@@ -18,7 +17,6 @@ class MarkupEditor extends ChangeNotifier {
   bool _holding = false;
   bool _unheard = false;
 
-  /// adjust-markup.json, once loaded.
   MarkupConfig? get config => _config;
   List<MarkupItem> get items => _history.items;
   bool get canUndo => _history.past.isNotEmpty;
@@ -32,10 +30,8 @@ class MarkupEditor extends ChangeNotifier {
 
   int? get selected => _selected;
 
-  /// Goes up each time another text (or none) is picked to edit.
   int get selection => _selection;
 
-  /// Goes up each time a new text is placed.
   int get newText => _newText;
 
   MarkupText? get selectedText {
@@ -72,7 +68,6 @@ class MarkupEditor extends ChangeNotifier {
     }
   }
 
-  /// The finger lifted: listeners hear of what changed while it moved.
   void release() {
     if (_unheard) {
       _unheard = false;
@@ -80,16 +75,13 @@ class MarkupEditor extends ChangeNotifier {
     }
   }
 
-  /// A change that can be undone.
   void commit(List<MarkupItem> next) {
     _typing = false;
     _set(_history.commit(next));
   }
 
-  /// More of the last change: a line growing, a drag going on.
   void amend(List<MarkupItem> next) => _set(_history.amend(next));
 
-  /// Changes item [index].
   void update(int index, MarkupItem item, {required bool newChange}) {
     final next = [...items]..[index] = item;
     newChange ? commit(next) : amend(next);
@@ -115,7 +107,6 @@ class MarkupEditor extends ChangeNotifier {
     }
   }
 
-  /// Everything gone, the history too (Reset, or saved).
   void reset() {
     _pick(null);
     _set(const MarkupHistory());
@@ -132,7 +123,6 @@ class MarkupEditor extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Picks the text to edit, or none.
   void select(int? index) {
     if (index == _selected) {
       return;
@@ -156,7 +146,6 @@ class MarkupEditor extends ChangeNotifier {
     _selection++;
   }
 
-  /// A new, empty text at [at], being edited.
   void addText(Offset at) {
     final config = _config;
     if (config == null) {
@@ -170,7 +159,6 @@ class MarkupEditor extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Typing in the selected text: one change, from the first letter to leaving it.
   void setText(String value) {
     final item = selectedText;
     final index = _selected;
@@ -182,11 +170,9 @@ class MarkupEditor extends ChangeNotifier {
     }
   }
 
-  /// A text moved to [at].
   void moveText(int index, MarkupText item, Offset at, {required bool newChange}) =>
       _changeText(index, item.copyWith(at: at), newChange: newChange);
 
-  /// A text's size, within the limits.
   void resizeText(int index, MarkupText item, double fontSize, {required bool newChange}) {
     final config = _config;
     if (config != null) {
@@ -202,7 +188,6 @@ class MarkupEditor extends ChangeNotifier {
     }
   }
 
-  /// A colour or size picked: for what's drawn next, and the text being edited.
   set colour(Color colour) {
     _colour = colour;
     final item = selectedText;

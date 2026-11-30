@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 
-// SelfPhotos: the Memento mark, black in light mode and white in dark mode.
+// SelfPhotos
 const mementoLogoLight = 'assets/immich-logo.png';
 const mementoLogoDark = 'assets/memento-logo-dark.png';
 

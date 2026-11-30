@@ -22,7 +22,7 @@ import native_video_player
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     AppDelegate.registerPlugins(with: engineBridge.pluginRegistry, messenger: messenger)
-    AdjustImagePlugin.register(with: engineBridge.pluginRegistry.registrar(forPlugin: AdjustImagePlugin.name)!) // SelfPhotos Adjust: full-size copies
+    AdjustImagePlugin.register(with: engineBridge.pluginRegistry.registrar(forPlugin: AdjustImagePlugin.name)!) // SelfPhotos
     PasskeyHostApiSetup.setUp(binaryMessenger: messenger, api: PasskeyHostApiImpl())
   }
 
@@ -34,7 +34,7 @@ import native_video_player
     BackgroundWorkerFgHostApiSetup.setUp(binaryMessenger: messenger, api: BackgroundWorkerApiImpl())
     ConnectivityApiSetup.setUp(binaryMessenger: messenger, api: ConnectivityApiImpl())
     NetworkApiSetup.setUp(binaryMessenger: messenger, api: NetworkApiImpl())
-    StorageSaverPlugin.register(with: registry.registrar(forPlugin: StorageSaverPlugin.name)!) // SelfPhotos Storage saver
+    StorageSaverPlugin.register(with: registry.registrar(forPlugin: StorageSaverPlugin.name)!) // SelfPhotos
   }
 
   public static func cancelPlugins(with engine: FlutterEngine) {

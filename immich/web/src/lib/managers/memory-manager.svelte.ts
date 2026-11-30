@@ -338,7 +338,7 @@ class MemoryManager {
   }
 
   private async load(page: number) {
-    void loadMemoryLabels(); // SelfPhotos themed memories: their titles, alongside
+    void loadMemoryLabels(); // SelfPhotos
     const items = await searchMemories({ ...this.#filters, page });
 
     if (this.#queued) {

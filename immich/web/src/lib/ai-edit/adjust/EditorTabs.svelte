@@ -1,5 +1,3 @@
-<!-- SelfPhotos editor: the editor's tabs, shown at the top of both Immich's editor (Crop) and -->
-<!-- Adjust's pages (Adjustments, Filters, Straighten, Markup). -->
 <script lang="ts" module>
   import type { AdjustTab } from '#lib/ai-edit/adjust/adjust-action.ts';
 
@@ -12,7 +10,6 @@
 
   interface Props {
     active: EditorTab;
-    // Immich's editor, when it opens for this photo (not for motion photos).
     showCrop: boolean;
     showAdjust: boolean;
     disabled?: boolean;

@@ -29,7 +29,7 @@ class AppBarProfileInfoBox extends HookConsumerWidget {
       if (user == null) {
         return CircleAvatar(
           radius: 20,
-          backgroundImage: AssetImage(mementoLogoFor(context)), // SelfPhotos: by theme
+          backgroundImage: AssetImage(mementoLogoFor(context)), // SelfPhotos
           backgroundColor: Colors.transparent,
         );
       }

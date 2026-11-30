@@ -31,8 +31,7 @@
 
   const listboxId = $props.id();
 
-  // SelfPhotos Ask Photos: a remembered "Ask" search type falls back to Context when an admin
-  // has switched Ask Photos off.
+  // SelfPhotos
   void loadMementoFlags();
   $effect(() => {
     if (searchManager.filter.queryType === 'ask' && isAskPhotosOff()) {

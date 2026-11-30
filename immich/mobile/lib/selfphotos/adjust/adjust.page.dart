@@ -1,4 +1,3 @@
-// SelfPhotos Adjust for Android.
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -28,7 +27,6 @@ class AdjustPage extends ConsumerStatefulWidget {
   final RemoteAsset asset;
   final AdjustTab tab;
 
-  /// Opened from Immich's crop screen.
   final bool fromCropScreen;
 
   const AdjustPage({super.key, required this.asset, this.tab = AdjustTab.adjust, this.fromCropScreen = false});
@@ -442,8 +440,6 @@ class _AdjustPageState extends ConsumerState<AdjustPage> {
   }
 }
 
-/// A Flutter Slider, styled by the app's theme, with its name and value above it (or, with
-/// [hideLabel], only the slider, its name read out but not shown: the AI page's brush size).
 class LabelledSlider extends StatelessWidget {
   final String label;
   final bool hideLabel;

@@ -25,7 +25,6 @@ import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
-// SelfPhotos Adjust: the parts of saving a full-size copy that Flutter can't do well itself.
 class AdjustImagePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   private var channel: MethodChannel? = null
   private val worker = Executors.newSingleThreadExecutor()
@@ -174,7 +173,6 @@ private class AdjustSource(path: String) {
     }
   }
 
-  // The upright part `rect`.
   fun read(rect: Rect): Bitmap {
     whole?.let { photo ->
       val part = Bitmap.createBitmap(photo, rect.left, rect.top, rect.width(), rect.height())
@@ -218,7 +216,6 @@ private class AdjustSource(path: String) {
       }
     }
 
-    // Formats the region decoder can't read (e.g. AVIF).
     fun decodeWhole(path: String, exif: Int): Bitmap {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         return runCatching {

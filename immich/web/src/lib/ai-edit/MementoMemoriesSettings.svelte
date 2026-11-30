@@ -1,4 +1,3 @@
-<!-- SelfPhotos themed memories. -->
 <script lang="ts">
   import { errorMessage } from '#lib/ai-edit/ai-edit-api.ts';
   import {

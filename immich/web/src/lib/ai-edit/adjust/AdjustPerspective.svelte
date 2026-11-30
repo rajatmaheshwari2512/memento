@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: Perspective's four corners, on the photo shown whole and unwarped. -->
 <script lang="ts">
   import { isValidPerspective, photoCorners, type Point, type Quad } from '#lib/ai-edit/adjust/adjust-geometry.ts';
   import { clamp } from 'lodash-es';

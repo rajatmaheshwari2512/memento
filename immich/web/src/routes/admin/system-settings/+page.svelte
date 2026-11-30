@@ -132,7 +132,7 @@
       key: 'location',
       icon: mdiMapMarkerOutline,
     },
-    // SelfPhotos: Memento's own features (memento-extras service).
+    // SelfPhotos
     {
       component: MementoFeaturesSettings,
       title: 'Memento Features',

@@ -74,7 +74,7 @@ class LoginForm extends HookConsumerWidget {
     final isPasswordLoginEnable = useState<bool>(false);
     final isPasskeyEnable = useState<bool>(false);
     final oAuthButtonLabel = useState<String>('OAuth');
-    // SelfPhotos: the Memento logo pulses gently.
+    // SelfPhotos
     final logoAnimationController = useAnimationController(duration: const Duration(milliseconds: 2400));
     unawaited(logoAnimationController.repeat(reverse: true));
     final serverInfo = ref.watch(serverInfoProvider);

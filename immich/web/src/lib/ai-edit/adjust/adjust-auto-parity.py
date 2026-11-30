@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SelfPhotos Adjust's Auto: makes adjust-auto-parity.json.
 # python3 -I adjust-auto-parity.py adjust-auto.json > adjust-auto-parity.json
 #   npx prettier --write src/lib/ai-edit/adjust/adjust-auto-parity.json   (from web/)
 import json, math, sys

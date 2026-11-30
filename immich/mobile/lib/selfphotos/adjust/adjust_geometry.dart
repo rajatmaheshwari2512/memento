@@ -1,4 +1,3 @@
-// SelfPhotos Adjust: straighten's and perspective's crop, and the tiles of a full-size render.
 import 'dart:math';
 
 class AdjustSize {
@@ -31,27 +30,21 @@ class AdjustRect {
 
 typedef AdjustPoint = (double, double);
 
-/// Perspective: four points the person drags onto lines that should be straight (a building's
-/// edges), clockwise from the top left.
 typedef Quad = List<AdjustPoint>;
 
-/// A 3×3 matrix, row by row, for positions (x, y, 1).
 typedef Matrix3 = List<double>;
 
-/// Turning a w×h photo by [degrees] leaves empty corners.
 double cropScale(double degrees, AdjustSize source) {
   final radians = degrees.abs() * pi / 180;
   final ratio = max(source.width / source.height, source.height / source.width);
   return 1 / (cos(radians) + ratio * sin(radians));
 }
 
-/// (cos, sin) of the angle, for the shader's uRotation.
 (double, double) rotation(double degrees) {
   final radians = degrees * pi / 180;
   return (cos(radians), sin(radians));
 }
 
-/// The corners that change nothing: the photo's own.
 Quad photoCorners() => [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
 
 AdjustPoint project(Matrix3 m, AdjustPoint p) {
@@ -95,7 +88,6 @@ double _sign(double value) => value > 0 ? 1 : (value < 0 ? -1 : 0);
   return ((_distance(p0, p1) + _distance(p3, p2)) / 2, (_distance(p0, p3) + _distance(p1, p2)) / 2);
 }
 
-/// Perspective's warp, the other way round.
 Matrix3 perspectiveMatrix(Quad quad, AdjustSize source) {
   final [p0, p1, p2, p3] = [for (final (x, y) in quad) (x * source.width, y * source.height)];
   final (width, height) = _markedSize(quad, source);
@@ -125,7 +117,6 @@ const _minTurn = 0.01;
 
 const _minDepth = 0.1;
 
-/// Whether the corners make a warp the photo survives.
 bool isValidPerspective(Quad quad) {
   if (quad.length != 4 || quad.any((p) => !(p.$1 >= 0 && p.$1 <= 1 && p.$2 >= 0 && p.$2 <= 1))) {
     return false;
@@ -149,7 +140,6 @@ bool isPhotoCorners(Quad quad) {
 
 const Matrix3 identityMatrix = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-/// Where each output pixel comes from.
 class AdjustFraming {
   final (double, double) scale;
   final AdjustPoint centre;
@@ -159,7 +149,6 @@ class AdjustFraming {
   const AdjustFraming(this.scale, this.centre, this.rotation, this.toPhoto);
 }
 
-/// Without perspective, straighten's centred crop, the photo's own shape.
 AdjustFraming framing(double degrees, AdjustSize source, [Quad? perspective]) {
   final scale = cropScale(degrees, source);
   final plain = AdjustFraming((scale, scale), (source.width / 2, source.height / 2), rotation(degrees), null);
@@ -206,7 +195,6 @@ double _det4(List<List<double>> rows) {
   return ((width / source.width, height / source.height), (c * x + s * y, -s * x + c * y));
 }
 
-/// What a crop box must keep to, in the crop's frame.
 (List<_Condition>, _Box) _cropConditions(Matrix3 toPhoto, double degrees, AdjustSize source, (double, double) marked) {
   final fromPhoto = invert(toPhoto);
   final (c, s) = rotation(degrees);
@@ -254,7 +242,6 @@ double _det4(List<List<double>> rows) {
 bool Function(_Box) _keepsTo(List<_Condition> conditions, double tolerance) =>
     (box) => conditions.every((c) => c[0] * box[0] + c[1] * box[1] + c[2] * box[2] + c[3] * box[3] <= c[4] + tolerance);
 
-/// The corners of what's allowed: boxes where four conditions meet, keeping to every condition.
 List<_Box> _cropCorners(List<_Condition> conditions, double tolerance) {
   final keeps = _keepsTo(conditions, tolerance);
   final found = <_Box>[];
@@ -285,7 +272,6 @@ List<_Box> _cropCorners(List<_Condition> conditions, double tolerance) {
   return found;
 }
 
-/// The boxes of one shape (width ratio·height) that could be the tallest.
 List<_Box> _cropsOfShape(List<_Condition> conditions, double ratio, double tolerance) {
   final keeps = _keepsTo(conditions, tolerance);
   final found = <_Box>[];
@@ -340,8 +326,6 @@ _Box _bestCrop(List<_Condition> conditions, _Box fallback, AdjustSize source) {
   return [middle(0), middle(1), best[0][2], best[0][3]];
 }
 
-/// The saved photo's size: the crop at the source's own resolution, never more pixels than the
-/// source.
 AdjustSize outputSize(double degrees, AdjustSize source, [Quad? perspective]) {
   final (sx, sy) = framing(degrees, source, perspective).scale;
   final shrink = min(1.0, 1 / sqrt(sx * sy));
@@ -361,7 +345,6 @@ AdjustPoint _sourcePosition(double x, double y, AdjustSize output, AdjustSize so
 AdjustPoint toSource(double x, double y, AdjustSize output, AdjustSize source, double degrees, [Quad? perspective]) =>
     _sourcePosition(x, y, output, source, framing(degrees, source, perspective));
 
-/// The output cut into tiles of at most [size]×[size], row by row.
 List<AdjustRect> tiles(AdjustSize output, int size) => [
   for (var y = 0; y < output.height; y += size)
     for (var x = 0; x < output.width; x += size)
@@ -393,8 +376,6 @@ AdjustRect sourceRect(
   int pad = 2,
 }) => _partOf(tile, output, source, framing(degrees, source, perspective), pad);
 
-/// Perspective can make a tile's part of the source larger than the tile (where the warp shrinks
-/// the photo): the tile size halved until every tile's part is at most [limit] on a side.
 int tileSizeWithin(AdjustSize output, AdjustSize source, double degrees, Quad? perspective, int size, int limit) {
   final view = framing(degrees, source, perspective);
   bool tooBig(AdjustRect tile) {

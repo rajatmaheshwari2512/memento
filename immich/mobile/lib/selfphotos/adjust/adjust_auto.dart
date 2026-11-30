@@ -1,5 +1,3 @@
-// SelfPhotos Adjust's Auto: one tap sets the light and colour sliders from the photo itself, from
-// its histogram and average colour.
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -7,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:immich_mobile/selfphotos/adjust/adjust_params.dart';
 
-/// The sliders Auto sets (the rest keep their values).
 const autoSliders = [
   AdjustSlider.exposure,
   AdjustSlider.brightness,
@@ -18,7 +15,6 @@ const autoSliders = [
   AdjustSlider.warmth,
 ];
 
-/// adjust-auto.json.
 class AutoSettings {
   final Map<String, Object?> _json;
 
@@ -45,22 +41,17 @@ class AutoSettings {
 Future<AutoSettings> loadAutoSettings() async =>
     AutoSettings.parse(await rootBundle.loadString('assets/selfphotos/adjust-auto.json'));
 
-/// What Auto sees of a photo.
 class PhotoStats {
-  /// The tones the darkest 0.5%, half, and all but the brightest 0.5% of the photo are at or below.
   final double low;
   final double median;
   final double high;
 
-  /// The share crushed to black, and blown out to white.
   final double darkClipped;
   final double brightClipped;
 
-  /// The greyish midtones' average colour.
   final (double, double, double) balance;
   final double greyish;
 
-  /// The midtones' average saturation, 0 (grey) to 1.
   final double saturation;
 
   const PhotoStats({
@@ -153,7 +144,6 @@ PhotoStats measurePhoto(Uint8List pixels, int width, int height, AutoSettings se
 
 double _toStep(double value) => value.sign * (value.abs() * 100).round() / 100 + 0;
 
-/// The sliders for a photo with these stats.
 Map<AdjustSlider, double> autoValues(PhotoStats stats, AutoSettings settings) {
   final (lowest, highest) = settings.pair('brightness.middle');
   final toWhite = 0.5 * _log2(_toLinear(settings['exposure.white']) / _toLinear(max(stats.high, 1 / 255)));
@@ -225,7 +215,6 @@ Map<AdjustSlider, double> autoValues(PhotoStats stats, AutoSettings settings) {
 Map<AdjustSlider, double> autoAdjust(Uint8List pixels, int width, int height, AutoSettings settings) =>
     autoValues(measurePhoto(pixels, width, height, settings), settings);
 
-/// Auto for a picture Flutter holds.
 Future<Map<AdjustSlider, double>> autoAdjustImage(ui.Image image, AutoSettings settings) async {
   final pixels = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
   return autoAdjust(pixels.buffer.asUint8List(), image.width, image.height, settings);

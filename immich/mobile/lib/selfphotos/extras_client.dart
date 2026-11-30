@@ -1,5 +1,3 @@
-// SelfPhotos: the client for Memento's extras service (memento-extras) at <server>/extras, shared
-// by AI edit and live albums, plus the feature flags.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -38,7 +36,6 @@ class ExtrasClient {
     };
   }
 
-  /// Sends a JSON request and returns the decoded answer (null for 204).
   Future<Object?> send(String method, String path, {Object? body}) async {
     final client = NetworkRepository.client;
     final url = uri(path);
@@ -53,7 +50,6 @@ class ExtrasClient {
     return _decode(response);
   }
 
-  /// POSTs raw bytes, e.g. a photo, with their own type, and returns the decoded answer.
   Future<Object?> upload(String path, Uint8List bytes, String contentType) async {
     final response = await NetworkRepository.client.post(
       uri(path),
@@ -92,7 +88,6 @@ class ExtrasClient {
     return data;
   }
 
-  /// Raw bytes, e.g. an edited image.
   Future<Uint8List> bytes(String path) async {
     final response = await NetworkRepository.client.get(uri(path), headers: headers);
     if (response.statusCode != 200) {
@@ -102,7 +97,6 @@ class ExtrasClient {
   }
 }
 
-/// Memento's own features.
 class MementoFlags {
   final bool gemini;
   final bool geminiTools;
@@ -145,7 +139,6 @@ class MementoFlags {
 
   static Future<MementoFlags>? _asking;
 
-  /// Asks the service; throws if it can't be reached.
   static Future<MementoFlags> fetch() => _asking ??= () async {
     try {
       return MementoFlags.fromJson(await const ExtrasClient().send('GET', '/flags'));
@@ -171,8 +164,6 @@ class MementoFlags {
   }
 }
 
-/// Asked again whenever something starts watching it (autoDispose), e.g. each time a photo or the
-/// library is opened.
 final mementoFlagsProvider = FutureProvider.autoDispose<MementoFlags>((ref) async {
   try {
     return await MementoFlags.fetch();
@@ -181,7 +172,6 @@ final mementoFlagsProvider = FutureProvider.autoDispose<MementoFlags>((ref) asyn
   }
 });
 
-/// The flags as known so far, for hiding switched-off features (`unknown` until loaded).
 final mementoFeaturesProvider = Provider.autoDispose<MementoFlags>(
   (ref) => ref.watch(mementoFlagsProvider).valueOrNull ?? MementoFlags.unknown,
 );

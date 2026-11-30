@@ -1,30 +1,22 @@
-// SelfPhotos Adjust: straighten's and perspective's crop, and the tiles of a full-size render.
-
 export type Size = { width: number; height: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Point = [number, number];
 
-// Perspective: four points the person drags onto lines that should be straight (a building's
-// edges), clockwise from the top left.
 export type Quad = [Point, Point, Point, Point];
 
-// A 3×3 matrix, row by row, for positions [x, y, 1].
 export type Matrix = [number, number, number, number, number, number, number, number, number];
 
-// Turning a w×h photo by `degrees` leaves empty corners.
 export function cropScale(degrees: number, { width, height }: Size): number {
   const radians = (Math.abs(degrees) * Math.PI) / 180;
   const ratio = Math.max(width / height, height / width);
   return 1 / (Math.cos(radians) + ratio * Math.sin(radians));
 }
 
-// (cos, sin) of the angle, for the shader's uRotation.
 export function rotation(degrees: number): [number, number] {
   const radians = (degrees * Math.PI) / 180;
   return [Math.cos(radians), Math.sin(radians)];
 }
 
-// The corners that change nothing: the photo's own.
 export const photoCorners = (): Quad => [
   [0, 0],
   [1, 0],
@@ -69,7 +61,6 @@ function markedSize(quad: Quad, source: Size): Size {
   };
 }
 
-// Perspective's warp, the other way round.
 export function perspectiveMatrix(quad: Quad, source: Size): Matrix {
   const [p0, p1, p2, p3] = inPixels(quad, source);
   const { width, height } = markedSize(quad, source);
@@ -98,7 +89,6 @@ export function perspectiveMatrix(quad: Quad, source: Size): Matrix {
 const MIN_TURN = 0.01;
 const MIN_DEPTH = 0.1;
 
-// Whether the corners make a warp the photo survives.
 export function isValidPerspective(quad: Quad): boolean {
   if (quad.some(([x, y]) => !(x >= 0 && x <= 1 && y >= 0 && y <= 1))) {
     return false;
@@ -117,7 +107,6 @@ export function isValidPerspective(quad: Quad): boolean {
 
 export const isPhotoCorners = (quad: Quad) => photoCorners().every(([x, y], i) => quad[i][0] === x && quad[i][1] === y);
 
-// Where each output pixel comes from.
 export type Framing = {
   scale: [number, number];
   centre: Point;
@@ -127,7 +116,6 @@ export type Framing = {
 
 export const IDENTITY: Matrix = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-// Without perspective, straighten's centred crop, the photo's own shape.
 export function framing(degrees: number, source: Size, perspective?: Quad | null): Framing {
   const scale = cropScale(degrees, source);
   const plain: Framing = {
@@ -286,8 +274,6 @@ function bestCrop(conditions: Condition[], fallback: Box, source: Size): Box {
   return [middle(0), middle(1), best[0][2], best[0][3]];
 }
 
-// The saved photo's size: the crop at the source's own resolution, never more pixels than the
-// source.
 export function outputSize(degrees: number, source: Size, perspective?: Quad | null): Size {
   const [sx, sy] = framing(degrees, source, perspective).scale;
   const shrink = Math.min(1, 1 / Math.sqrt(sx * sy));
@@ -319,7 +305,6 @@ export const toSource = (
   perspective?: Quad | null,
 ): Point => sourcePosition(x, y, output, source, framing(degrees, source, perspective));
 
-// The output cut into tiles of at most `size`×`size`, row by row.
 export function tiles(output: Size, size: number): Rect[] {
   const result: Rect[] = [];
   for (let y = 0; y < output.height; y += size) {
@@ -355,11 +340,8 @@ export const sourceRect = (
   pad = 2,
 ): Rect => partOf(tile, output, source, framing(degrees, source, perspective), pad);
 
-// The biggest tile whose source part still fits in one GPU texture.
 export const tileSizeFor = (maxTextureSize: number) => Math.max(256, Math.min(2048, Math.floor(maxTextureSize / 1.5)));
 
-// Perspective can make a tile's part of the source larger still (where the warp shrinks the
-// photo).
 export function tileSizeWithin(
   output: Size,
   source: Size,

@@ -1,5 +1,3 @@
-// SelfPhotos Adjust's Markup.
-
 import {
   MARKUP_COLOURS,
   MARKUP_SIZES,

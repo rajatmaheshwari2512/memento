@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SelfPhotos Adjust: makes adjust-geometry-parity.json, the values both apps' tests check.
 # python3 -I adjust-geometry-parity.py > adjust-geometry-parity.json
 #   npx prettier --write src/lib/ai-edit/adjust/adjust-geometry-parity.json   (from web/)
 import itertools, json, math

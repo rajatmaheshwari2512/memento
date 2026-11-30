@@ -4,7 +4,6 @@ import ImageIO
 import UniformTypeIdentifiers
 import VideoToolbox
 
-// SelfPhotos Storage saver: shrinks a video or photo before it's uploaded.
 class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
   static let name = "StorageSaverPlugin"
 
@@ -92,7 +91,6 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
     state.withLock { $0.detached || $0.cancelledRuns.contains(run) }
   }
 
-  // Stops [run]'s running shrink and skips the ones it already asked for.
   private func cancel(_ run: Int64) {
     state.withLock { state in
       state.cancelledRuns.insert(run)
@@ -232,7 +230,6 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
     return nil
   }
 
-  // Whether [image] has any pixel that isn't fully opaque.
   private static func hasTransparency(_ image: CGImage) -> Bool {
     switch image.alphaInfo {
     case .none, .noneSkipFirst, .noneSkipLast: return false
@@ -252,7 +249,6 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
     return stride(from: 3, to: pixels.count, by: 4).contains { pixels[$0] != 255 }
   }
 
-  // The longest side that brings a [width] × [height] photo down to [maxPixels], or nil when it's already within it.
   private static func maxPixelSize(_ width: Int, _ height: Int) -> Int? {
     let pixels = width * height
     guard pixels > maxPixels else { return nil }
@@ -278,7 +274,6 @@ private struct StorageSaverError: Error, CustomStringConvertible {
   }
 }
 
-// The facts that decide whether a video is shrunk.
 private struct VideoFacts {
   let size: CGSize
   let frameRate: Float
@@ -304,7 +299,6 @@ private struct VideoFacts {
     bitrate = duration > 0 ? Int64(Double(fileSize) * 8 / duration) : Int64.max
   }
 
-  // The size with its short side made [shortSide], both sides even.
   func scaled(shortSide: Int) -> CGSize {
     let scale = Double(shortSide) / Double(min(size.width, size.height))
     return CGSize(width: Self.even(size.width * scale), height: Self.even(size.height * scale))
@@ -315,7 +309,6 @@ private struct VideoFacts {
   }
 }
 
-// The facts that keep a photo full size.
 private struct PhotoFacts {
   let source: CGImageSource
 
@@ -325,7 +318,6 @@ private struct PhotoFacts {
     return false
   }
 
-  // [heic]: whether the photo is HEIC.
   func skipReason(heic: Bool) -> String? {
     if hasGainMap && !heic { return "gainMap" }
     let xmp = xmpText()
@@ -351,7 +343,6 @@ private struct PhotoFacts {
   }
 }
 
-// One video, re-encoded as HEVC at [bitrate] and [size], with its audio, rotation, date and place kept.
 private final class VideoExport {
   private static let keyframeInterval: TimeInterval = 1
 
@@ -488,7 +479,6 @@ private final class VideoExport {
     return settings
   }
 
-  // The source's colour primaries, transfer function and matrix, when it names all three.
   private func colorProperties() -> [String: Any]? {
     guard let format = (track.formatDescriptions as! [CMFormatDescription]).first,
           let primaries = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_ColorPrimaries) as? String,
@@ -510,7 +500,6 @@ private final class VideoExport {
     return [(AVAssetReaderTrackOutput(track: audio, outputSettings: nil), input)]
   }
 
-  // The source's QuickTime metadata and user data, with its creation date added when only the movie header has it.
   private func metadata() -> [AVMetadataItem] {
     var items = asset.metadata(forFormat: .quickTimeMetadata) + asset.metadata(forFormat: .quickTimeUserData)
     if !items.contains(where: { $0.identifier == .quickTimeMetadataCreationDate }),

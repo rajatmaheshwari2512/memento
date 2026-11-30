@@ -1,4 +1,3 @@
-// SelfPhotos Adjust's Markup for Android.
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/selfphotos/adjust/markup.dart';
@@ -7,7 +6,6 @@ import 'package:immich_mobile/selfphotos/adjust/markup_editor.dart';
 class MarkupLayer extends StatefulWidget {
   final MarkupEditor editor;
 
-  /// The Markup tab is open: touches draw.
   final bool active;
 
   const MarkupLayer({super.key, required this.editor, required this.active});
@@ -354,7 +352,6 @@ class _MarkupLayerState extends State<MarkupLayer> {
 class _MarkupPainter extends CustomPainter {
   final List<MarkupItem> Function() items;
 
-  /// The text being edited, with room around it: a dashed box.
   final Rect? Function() selection;
   final MarkupConfig config;
   final bool active;

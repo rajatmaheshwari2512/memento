@@ -1,4 +1,3 @@
-// SelfPhotos themed memories.
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
@@ -18,7 +17,6 @@ void _open(BuildContext context) =>
 bool _offered(WidgetRef ref) =>
     ref.watch(mementoFeaturesProvider).themedMemories || (ref.watch(_settingsProvider).valueOrNull?.enabled ?? false);
 
-/// The Settings page's card (phones).
 class MementoMemoriesCard extends ConsumerWidget {
   const MementoMemoriesCard({super.key});
 
@@ -36,7 +34,6 @@ class MementoMemoriesCard extends ConsumerWidget {
   }
 }
 
-/// The Settings page's list entry (tablets).
 class MementoMemoriesTile extends ConsumerWidget {
   const MementoMemoriesTile({super.key});
 
@@ -52,7 +49,6 @@ class MementoMemoriesTile extends ConsumerWidget {
 class MemoriesSettingsPage extends ConsumerWidget {
   const MemoriesSettingsPage({super.key});
 
-  /// Saves a change; on failure says why.
   Future<bool> _change(BuildContext context, WidgetRef ref, {bool? enabled, bool? creations}) async {
     try {
       await const MemoriesService().change(enabled: enabled, creations: creations);

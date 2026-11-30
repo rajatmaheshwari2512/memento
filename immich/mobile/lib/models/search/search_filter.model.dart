@@ -51,7 +51,7 @@ abstract class SearchFilter with _$SearchFilter {
     String? filename,
     String? description,
     String? ocr,
-    String? ask, // SelfPhotos Ask Photos: a question for Memento's extras service (lib/selfphotos/ask)
+    String? ask, // SelfPhotos
     String? language,
     String? assetId,
     Set<Tag>? tags,

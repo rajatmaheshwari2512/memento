@@ -35,7 +35,7 @@ class MainActivity : FlutterFragmentActivity() {
     super.configureFlutterEngine(flutterEngine)
     registerPlugins(this, flutterEngine)
     flutterEngine.plugins.add(PasskeyPlugin())
-    flutterEngine.plugins.add(AdjustImagePlugin()) // SelfPhotos Adjust: full-size copies
+    flutterEngine.plugins.add(AdjustImagePlugin()) // SelfPhotos
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -71,7 +71,7 @@ class MainActivity : FlutterFragmentActivity() {
       flutterEngine.plugins.add(backgroundEngineLockImpl)
       flutterEngine.plugins.add(nativeSyncApiImpl)
       flutterEngine.plugins.add(permissionApiImpl)
-      flutterEngine.plugins.add(StorageSaverPlugin()) // SelfPhotos Storage saver: also for background uploads
+      flutterEngine.plugins.add(StorageSaverPlugin()) // SelfPhotos
     }
 
     fun cancelPlugins(flutterEngine: FlutterEngine) {

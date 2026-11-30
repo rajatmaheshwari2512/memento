@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust's Markup. -->
 <script lang="ts">
   import type { MarkupEditor } from '#lib/ai-edit/adjust/markup-editor.svelte.ts';
   import {
@@ -20,9 +19,7 @@
 
   interface Props {
     editor: MarkupEditor;
-    // The Markup tab is open: touches draw.
     active: boolean;
-    // "Compare" is held: the photo as it was.
     hidden: boolean;
   }
 

@@ -1,4 +1,3 @@
-// SelfPhotos Ask Photos on the search page (lib/presentation/pages/search/search.page.dart).
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
@@ -10,7 +9,6 @@ import 'package:immich_mobile/widgets/search/search_filter/search_filter_chip.da
 const askSearchIcon = Icons.auto_awesome_outlined;
 const askSearchHint = 'Ask anything, e.g. "Mom and me at the beach last December"';
 
-/// The "Ask" entry of the search-type menu, like the entries next to it.
 class AskSearchTypeItem extends ConsumerWidget {
   final bool selected;
   final VoidCallback onPressed;
@@ -40,7 +38,6 @@ class AskSearchTypeItem extends ConsumerWidget {
   }
 }
 
-/// In place of the filter chips' row.
 class AskOrFilterRow extends ConsumerWidget {
   final bool ask;
   final String? question;

@@ -1,4 +1,3 @@
-// SelfPhotos Adjust: the iOS side of saving a full-size copy (channel selfphotos/adjust_image).
 import Flutter
 import ImageIO
 import UniformTypeIdentifiers
@@ -107,7 +106,6 @@ class AdjustImagePlugin: ImmichPlugin, FlutterPlugin {
     output = nil
   }
 
-  // Throws tooLarge unless twice [bytes] is free.
   static func ensureMemory(bytes: Int) throws {
     let available = os_proc_available_memory()
     if available > 0 && bytes * 2 > available {
@@ -149,7 +147,6 @@ final class AdjustBitmap {
     free(data)
   }
 
-  // The photo at `path`, decoded whole with its EXIF orientation applied.
   static func decode(path: String) throws -> AdjustBitmap {
     let options: [NSString: Any] = [kCGImageSourceShouldCache: false]
     guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
@@ -175,7 +172,6 @@ final class AdjustBitmap {
     ) else {
       throw AdjustImageError.failed("Couldn't read the photo")
     }
-    // Image space and context space as top-left pixel coordinates, y down.
     let fromImage = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(image.height))
     let toContext = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(bitmap.height))
     context.interpolationQuality = .none
@@ -185,7 +181,6 @@ final class AdjustBitmap {
     return bitmap
   }
 
-  // EXIF orientation, as a transform from stored pixels to upright (top-left origin, y down).
   static func orientationMatrix(_ orientation: CGImagePropertyOrientation) -> CGAffineTransform {
     switch orientation {
     case .upMirrored: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
@@ -199,7 +194,6 @@ final class AdjustBitmap {
     }
   }
 
-  // A copy of the pixels under `rect`, which must lie inside the picture.
   func read(_ rect: CGRect) throws -> Data {
     let x = Int(rect.minX)
     let y = Int(rect.minY)
@@ -217,7 +211,6 @@ final class AdjustBitmap {
     return pixels
   }
 
-  // Replaces the pixels under `rect` with `pixels` (rect.width × rect.height × 4 bytes).
   func write(_ rect: CGRect, pixels: Data) throws {
     let x = Int(rect.minX)
     let y = Int(rect.minY)
@@ -242,7 +235,6 @@ final class AdjustBitmap {
     }
   }
 
-  // Writes a JPEG (alpha ignored) or PNG to `path`; returns its size in bytes.
   func encode(path: String, png: Bool, quality: Int) throws -> Int64 {
     let encodeFailed = AdjustImageError.failed("Couldn't encode the photo")
     guard let provider = CGDataProvider(dataInfo: nil, data: data, size: bytesPerRow * height, releaseData: { _, _, _ in }),

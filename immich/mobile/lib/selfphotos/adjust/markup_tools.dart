@@ -1,4 +1,3 @@
-// SelfPhotos Adjust's Markup tab for Android.
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';

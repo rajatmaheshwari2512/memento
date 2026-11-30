@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: the live preview. -->
 <script lang="ts">
   import { framing } from '#lib/ai-edit/adjust/adjust-geometry.ts';
   import { initialState, shaderValues, type AdjustState } from '#lib/ai-edit/adjust/adjust-params.ts';
@@ -8,13 +7,10 @@
   interface Props {
     image: ImageBitmap;
     settings: AdjustState;
-    // Show the photo as it was (while "compare" is held).
     original: boolean;
-    // A 3×3 grid on top, for straightening.
     grid: boolean;
     alt: string;
     onUnsupported: () => void;
-    // Drawn on top, in the photo's own box (Markup's layer).
     children?: Snippet;
   }
 

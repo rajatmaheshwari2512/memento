@@ -1,4 +1,3 @@
-// SelfPhotos: Memento admin's shared pieces.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -17,7 +16,6 @@ const _title = 'Memento admin';
 void _open(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminPage()));
 
-/// The Settings page's card (phones), for admins only.
 class MementoAdminCard extends ConsumerWidget {
   const MementoAdminCard({super.key});
 
@@ -35,7 +33,6 @@ class MementoAdminCard extends ConsumerWidget {
   }
 }
 
-/// The Settings page's list entry (tablets), for admins only.
 class MementoAdminTile extends ConsumerWidget {
   const MementoAdminTile({super.key});
 
@@ -52,7 +49,6 @@ class MementoAdminTile extends ConsumerWidget {
   }
 }
 
-/// What went wrong with an admin action.
 String adminError(BuildContext context, Object error) {
   if (error is ApiException) {
     return serverErrorMessage(error) ?? context.t.login_form_server_error;
@@ -60,7 +56,6 @@ String adminError(BuildContext context, Object error) {
   return error.toString();
 }
 
-/// Asks for a whole number from [min] to [max].
 class NumberDialog extends StatefulWidget {
   final String title;
   final int value;
@@ -124,13 +119,11 @@ class _NumberDialogState extends State<NumberDialog> {
   }
 }
 
-/// "1 to 100000" when [text] isn't a whole number in that range, else null.
 String? wholeNumberError(String? text, int min, int max) {
   final value = int.tryParse(text ?? '');
   return value == null || value < min || value > max ? '$min to $max' : null;
 }
 
-/// Shows a new password once, to pass on to the person.
 class PasswordOnceDialog extends StatelessWidget {
   final String name;
   final String password;
@@ -176,7 +169,6 @@ class PasswordOnceDialog extends StatelessWidget {
   }
 }
 
-/// A small line under a section when something couldn't be loaded.
 class SavedSwitchTile extends HookWidget {
   final bool value;
   final String title;

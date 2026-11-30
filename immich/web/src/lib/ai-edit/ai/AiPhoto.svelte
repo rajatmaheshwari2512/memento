@@ -1,5 +1,3 @@
-<!-- SelfPhotos AI tools: the photo in the editor, fitted to the space as Adjust's preview is, with -->
-<!-- the brush: while `brushing`, a finger or the mouse paints the area to change. -->
 <script lang="ts">
   import { drawStrokes, type Stroke } from '#lib/ai-edit/ai/ai-area.ts';
   import { AREA } from '#lib/ai-edit/ai/ai-tools.ts';
@@ -11,13 +9,10 @@
 
   interface Props {
     src: string;
-    // Shown while "compare" is held; none: no compare button.
     original?: string;
-    // The photo's shape.
     width: number;
     height: number;
     strokes: Stroke[];
-    // A share of the photo's longer side.
     brushRadius: number;
     brushing: boolean;
     working: boolean;

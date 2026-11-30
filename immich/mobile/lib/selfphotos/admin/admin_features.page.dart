@@ -1,4 +1,3 @@
-// SelfPhotos: Memento admin, Memento's switches and limits.
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/selfphotos/admin/admin.service.dart';
@@ -40,7 +39,6 @@ class AdminFeaturesPage extends ConsumerWidget {
   }
 }
 
-/// Saves a change; on failure says why.
 Future<bool> _save(BuildContext context, WidgetRef ref, String key, Object value) async {
   try {
     await ref.read(adminServiceProvider).changeSetting(key, value);

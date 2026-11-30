@@ -42,7 +42,7 @@
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
 
-  void loadMementoFlags(); // SelfPhotos: to show or hide Live albums
+  void loadMementoFlags(); // SelfPhotos
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
 </script>
@@ -92,7 +92,7 @@
     {/snippet}
   </NavbarItem>
 
-  <!-- SelfPhotos: live albums (memento-extras), hidden when an admin switches them off -->
+  <!-- SelfPhotos -->
   {#if isLiveAlbumsEnabled()}
     <NavbarItem
       title="Live albums"

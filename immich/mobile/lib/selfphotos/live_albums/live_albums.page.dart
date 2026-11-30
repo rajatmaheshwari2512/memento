@@ -1,4 +1,3 @@
-// SelfPhotos live albums: the list, opened from Library → Live albums.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

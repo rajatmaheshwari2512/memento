@@ -84,7 +84,7 @@
   const StackActions = $derived(getStackActions($t, stack, asset));
   const sharedLink = getSharedLink();
 
-  // SelfPhotos AI edit: your own photos only, not videos, trashed, locked or shared-link views.
+  // SelfPhotos
   const editTarget = $derived({
     id: asset.id,
     isImage: asset.type === AssetTypeEnum.Image,
@@ -92,10 +92,9 @@
     isOwner: isOwner && !isLocked && !sharedLink,
   });
   const AiEdit = $derived(getAiEditAction(editTarget));
-  // SelfPhotos Adjust: an Edit button for the photos Immich's own Edit doesn't open (motion
-  // photos); otherwise Adjust is a tab inside Immich's editor.
+  // SelfPhotos
   const Adjust = $derived(getAdjustAction(editTarget, () => !!Actions.Edit.$if?.(), $t('editor')));
-  // SelfPhotos Reduce noise: your own videos, as AI edit's own photos.
+  // SelfPhotos
   const ReduceNoise = $derived(
     getReduceNoiseAction($t, {
       id: asset.id,

@@ -23,7 +23,7 @@
     <Text class="mb-5">{$t('search_type_description')}</Text>
     <div class="flex flex-wrap gap-2">
       {#if isAskPhotosEnabled()}
-        <!-- SelfPhotos Ask Photos -->
+        <!-- SelfPhotos -->
         <SearchButton checked active={queryType === 'ask'} onclick={() => searchManager.setQueryType('ask')}>
           {getSearchTypeTitle('ask')}
         </SearchButton>

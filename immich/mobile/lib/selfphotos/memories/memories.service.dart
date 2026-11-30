@@ -1,7 +1,5 @@
-// SelfPhotos themed memories.
 import 'package:immich_mobile/selfphotos/extras_client.dart';
 
-/// The person's own choices.
 class MemorySettings {
   final bool enabled;
   final bool creations;
@@ -24,7 +22,6 @@ class MemoriesService {
 
   static const _client = ExtrasClient();
 
-  /// Memento's title for each memory it made, by Immich's memory id.
   Future<Map<String, String>> labels() async {
     final data = await _client.send('GET', '/memories/labels');
     final list = data is Map && data['memories'] is List ? data['memories'] as List : const [];

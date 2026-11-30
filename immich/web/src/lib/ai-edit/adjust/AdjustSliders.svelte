@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: the Adjustments tab. -->
 <script lang="ts">
   import AdjustAuto from '#lib/ai-edit/adjust/AdjustAuto.svelte';
   import AdjustSlider from '#lib/ai-edit/adjust/AdjustSlider.svelte';

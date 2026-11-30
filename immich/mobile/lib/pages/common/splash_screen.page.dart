@@ -411,7 +411,7 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
 
   @override
   Widget build(BuildContext context) {
-    // SelfPhotos: the Memento mark, black or white to match the theme.
+    // SelfPhotos
     return const Scaffold(body: Center(child: ImmichLogo(size: 80)));
   }
 }

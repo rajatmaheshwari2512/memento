@@ -1,4 +1,3 @@
-// SelfPhotos Adjust: the photo going in and the copy going out.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -12,7 +11,6 @@ import 'package:immich_mobile/utils/image_url_builder.dart';
 import 'package:openapi/api.dart' show AssetMediaSize;
 import 'package:path/path.dart' as p;
 
-// Originals worth downloading: formats Android reads.
 const _readable = {'.jpg', '.jpeg', '.jfif', '.png', '.webp', '.heic', '.heif', '.avif', '.bmp'};
 
 class AdjustService {
@@ -20,7 +18,6 @@ class AdjustService {
 
   static const _client = ExtrasClient();
 
-  /// The pictures to try for the full-size copy, best first.
   List<String> sourceUrls(RemoteAsset asset) => {
     if (asset.isEdited || _readable.contains(p.extension(asset.name).toLowerCase()))
       getOriginalUrlForRemoteId(asset.id, edited: asset.isEdited),
@@ -54,7 +51,6 @@ class AdjustService {
     return completer.future;
   }
 
-  /// Saves the adjusted photo next to the original.
   Future<String> save(String assetId, Uint8List bytes, String mime) async {
     final data = await _client.upload('/adjust/${Uri.encodeComponent(assetId)}/save', bytes, mime);
     if (data is! Map || data['assetId'] is! String) {

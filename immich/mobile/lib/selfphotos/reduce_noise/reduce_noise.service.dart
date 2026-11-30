@@ -1,4 +1,3 @@
-// SelfPhotos Reduce noise for videos.
 import 'dart:async';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -12,7 +11,6 @@ import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/selfphotos/extras_client.dart';
 import 'package:immich_ui/immich_ui.dart';
 
-/// What the service says about a job (memento-extras src/types/reduce-noise.types.ts).
 class ReduceNoiseJob {
   final String jobId;
   final String state;
@@ -54,7 +52,6 @@ class ReduceNoiseService {
       ReduceNoiseJob.fromJson(await _client.send('GET', '/videos/jobs/${Uri.encodeComponent(jobId)}'));
 }
 
-/// How a request ended.
 sealed class ReduceNoiseOutcome {
   const ReduceNoiseOutcome();
 }
@@ -66,32 +63,25 @@ class ReduceNoiseDone extends ReduceNoiseOutcome {
 }
 
 class ReduceNoiseFailed extends ReduceNoiseOutcome {
-  /// The service's own words, or null for the app's ("couldn't reduce the noise").
   final String? message;
 
-  /// Refused because other videos are being cleaned: the app says so in its own words.
   final bool busy;
 
   const ReduceNoiseFailed(this.message, {this.busy = false});
 }
 
-/// Already being cleaned, asked for from this app a moment ago.
 class ReduceNoiseUnderWay extends ReduceNoiseOutcome {
   const ReduceNoiseUnderWay();
 }
 
-/// Followed for longer than [ReduceNoiseFollower.giveUpAfter].
 class ReduceNoiseTooLong extends ReduceNoiseOutcome {
   const ReduceNoiseTooLong();
 }
 
-/// Starts a video's cleaning and asks about it every [interval] until it ends, for at most
-/// [giveUpAfter] in all.
 class ReduceNoiseFollower {
   final ReduceNoiseService _service;
   final Duration interval;
 
-  /// An hour.
   final Duration giveUpAfter;
   final _following = <String>{};
 
@@ -142,7 +132,6 @@ class ReduceNoiseFollower {
   }
 }
 
-/// The app's one follower, kept while the app runs (not tied to a page), with its messages.
 final reduceNoiseProvider = Provider<ReduceNoiseController>((ref) => ReduceNoiseController(ref));
 
 class ReduceNoiseController {
@@ -151,7 +140,6 @@ class ReduceNoiseController {
 
   ReduceNoiseController(this._ref) : _follower = ReduceNoiseFollower(const ReduceNoiseService());
 
-  /// Cleans the video's sound: a message when it starts, and one when it ends (with "Open").
   Future<void> start(String videoId) async {
     final t = StaticTranslations.instance;
     final outcome = await _follower.run(videoId, onStarted: () => snackbar.info(t.reduce_noise_started));

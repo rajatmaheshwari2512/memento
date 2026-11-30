@@ -43,7 +43,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-// SelfPhotos Storage saver: shrinks a video or photo before it's uploaded.
 class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   private var channel: MethodChannel? = null
   private var context: Context? = null
@@ -111,13 +110,11 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
   private fun isCancelled(run: Long) = detached || run in cancelledRuns
 
-  // Stops [run]'s running shrink and skips the ones it already asked for.
   private fun cancel(run: Long) {
     cancelledRuns.add(run)
     running?.let { (runningRun, export) -> if (runningRun == run) export.cancel() }
   }
 
-  // Maps each local id (a MediaStore id) to the size of its file on the phone, in bytes.
   private fun sizes(localIds: List<String>): Map<String, Long> {
     val resolver = context!!.contentResolver
     val uri = MediaStore.Files.getContentUri("external")
@@ -211,7 +208,6 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     return if (gainmap != null && !hasGainmap(output)) "gainMapLost" else null
   }
 
-  // Whether [bitmap] has any pixel that isn't fully opaque.
   private fun hasTransparency(bitmap: Bitmap): Boolean {
     if (!bitmap.hasAlpha()) return false
     val row = IntArray(bitmap.width)
@@ -222,7 +218,6 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     return false
   }
 
-  // Whether [file] decodes with an HDR gain map (Android 14 and later).
   private fun hasGainmap(file: File): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     val decoded = BitmapFactory.decodeFile(file.path) ?: return false
@@ -302,7 +297,6 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   }
 }
 
-// The facts that decide whether a video is shrunk.
 private class VideoFacts(
   val shortSide: Int,
   val longSide: Int,
@@ -346,8 +340,6 @@ private class VideoFacts(
   }
 }
 
-// One video, re-encoded as HEVC at [bitrate]; [resize] makes its short side [shortSide]. An HDR video stays HDR, or
-// isn't shrunk ("hdrUnsupported") on a phone that can't keep it HDR.
 private class VideoExport(
   private val context: Context,
   private val input: File,
@@ -446,9 +438,7 @@ private class VideoExport(
   }
 }
 
-// The JPEG's header segments that mark photos kept full size.
 private class JpegHeaders(val xmp: String, val multiPicture: Boolean) {
-  // Whether the photo carries an HDR gain map (Ultra HDR).
   val ultraHdr get() = xmp.contains("hdrgm")
 
   fun skipReason(): String? = when {
@@ -466,7 +456,7 @@ private class JpegHeaders(val xmp: String, val multiPicture: Boolean) {
     private val DEPTH_MARKERS = listOf("GDepth", "GImage")
     private val ULTRA_HDR_ITEMS = setOf("Primary", "GainMap")
     private val ITEM_SEMANTIC = Regex("""Item:Semantic="([^"]+)"""")
-    private const val XMP_PREFIX = "http://ns.adobe.com/"
+    private const val XMP_PREFIX = "http:
     private val MPF_PREFIX = byteArrayOf('M'.code.toByte(), 'P'.code.toByte(), 'F'.code.toByte(), 0)
 
     fun read(file: File): JpegHeaders {

@@ -1,5 +1,3 @@
-// SelfPhotos Adjust: where it opens from.
-
 import { isAdjustEnabled } from '#lib/ai-edit/flags.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { AssetTypeEnum, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
@@ -18,11 +16,9 @@ type Target = {
   isOwner: boolean;
 };
 
-// Whether Adjust can work on this photo (the server checks the same).
 export const canAdjust = (target: Target | undefined): target is Target =>
   isAdjustEnabled() && !!target && target.isOwner && target.isImage && !target.isTrashed;
 
-// The same, for a photo as Immich describes it.
 export const canAdjustAsset = (asset: AssetResponseDto) =>
   authManager.authenticated &&
   canAdjust({

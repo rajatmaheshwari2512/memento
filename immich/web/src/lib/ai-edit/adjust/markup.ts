@@ -1,12 +1,8 @@
-// SelfPhotos Adjust's Markup.
-
 import type { Size } from '#lib/ai-edit/adjust/adjust-geometry.ts';
 import data from '#lib/ai-edit/adjust/adjust-markup.json';
 
-// A place on the picture: 0–1 of its width and height (top left is 0, 0).
 export type MarkupPoint = [number, number];
 
-// `width` and `fontSize` are shares of the picture's longer side; `colour` is a colour's fill.
 export type MarkupLine = { kind: 'pen' | 'highlighter'; colour: string; width: number; points: MarkupPoint[] };
 export type MarkupShape = {
   kind: 'arrow' | 'box' | 'circle';
@@ -15,19 +11,16 @@ export type MarkupShape = {
   from: MarkupPoint;
   to: MarkupPoint;
 };
-// `at`: the middle of the text.
 export type MarkupText = { kind: 'text'; colour: string; fontSize: number; at: MarkupPoint; text: string };
 export type MarkupItem = MarkupLine | MarkupShape | MarkupText;
 
 export type MarkupColour = { fill: string; outline: string };
 
 export const MARKUP_COLOURS: MarkupColour[] = data.colours;
-// Small, medium and large: a line's width and a new text's size.
 export const MARKUP_SIZES: { width: number; text: number }[] = data.sizes;
 export const HIGHLIGHTER = data.highlighter;
 export const ARROW = data.arrow;
 export const TEXT = data.text;
-// A line's points are kept only this far apart (a share of the picture).
 export const MIN_STEP: number = data.minStep;
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -35,12 +28,10 @@ type Pixel = [number, number];
 
 const longerSide = ({ width, height }: Size) => Math.max(width, height);
 
-// A width or text size (a share of the longer side) in pixels, on a picture of `size`.
 export const toPixels = (share: number, size: Size) => share * longerSide(size);
 
 const pixel = ([x, y]: MarkupPoint, size: Size): Pixel => [x * size.width, y * size.height];
 
-// An arrow from `from` to `to` (pixels), its line `width` pixels wide.
 export function arrowGeometry(from: Pixel, to: Pixel, width: number) {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   const [ux, uy] = length > 0 ? [(to[0] - from[0]) / length, (to[1] - from[1]) / length] : [1, 0];
@@ -57,7 +48,6 @@ export function arrowGeometry(from: Pixel, to: Pixel, width: number) {
 
 export const textFont = (pixels: number) => `${TEXT.weight} ${pixels}px ${TEXT.font}`;
 
-// The box a text takes on a picture of `size` (pixels), centred on its place.
 export function textBox(context: Context2D, item: MarkupText, size: Size) {
   const pixels = toPixels(item.fontSize, size);
   context.save();
@@ -167,7 +157,6 @@ export function drawMarkup(context: Context2D, items: MarkupItem[], size: Size) 
   }
 }
 
-// The text font, loaded (canvases draw with a fallback font until it is).
 export const markupFontReady = () => document.fonts.load(textFont(16)).then(() => undefined);
 
 export class MarkupHistory {

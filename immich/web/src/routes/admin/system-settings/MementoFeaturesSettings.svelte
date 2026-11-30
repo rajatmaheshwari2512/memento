@@ -1,4 +1,3 @@
-<!-- SelfPhotos: Memento's own features, switched on or off for everyone. -->
 <script lang="ts">
   import { errorMessage, getMementoFlags, updateMementoFlags, type MementoFlags } from '#lib/ai-edit/ai-edit-api.ts';
   import { mementoFlags } from '#lib/ai-edit/flags.svelte.ts';

@@ -1,4 +1,3 @@
-// SelfPhotos AI edits for Android.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -24,23 +23,19 @@ import 'package:immich_mobile/selfphotos/extras_client.dart';
 import 'package:immich_mobile/widgets/common/immich_toast.dart';
 import 'package:logging/logging.dart';
 
-/// The AI Edit button's name, also the page's title.
 const aiEditLabel = 'AI Edit';
 
 final _log = Logger('AiEditPage');
 
-/// Reads the photo upright for a first highlighted edit (ai_area.dart uprightPhoto).
 final aiUprightPhotoProvider = Provider(
   (ref) =>
       (RemoteAsset asset, AiAreaSettings area) => uprightPhoto(asset, area),
 );
 
-/// Lines a highlighted edit's result up with the photo (ai_area.dart alignFor).
 final aiAlignProvider = Provider((ref) => alignFor);
 
 final aiPasteOntoProvider = Provider((ref) => pasteOnto);
 
-/// Pastes a highlighted edit's area onto the photo at full size, at Save (ai_area.dart pasteBack).
 final aiPasteBackProvider = Provider(
   (ref) =>
       (
@@ -53,11 +48,9 @@ final aiPasteBackProvider = Provider(
       }) => pasteBack(asset, result, strokes, area, alignment, onProgress: onProgress),
 );
 
-/// The photo is too large for AI edits.
 String aiTooLarge(BuildContext context, AiToolkit kit) =>
     context.t.editor_ai_too_large(megapixels: kit.maxMegapixels, pixels: kit.maxLongSide);
 
-/// A failure in AI Edit as a message to show (inside editor_ai_failed).
 String aiEditFailure(BuildContext context, Object error, AiToolkit kit) => switch (error) {
   AiEditException(code: aiEditPhotoTooLarge) => aiTooLarge(context, kit),
   AiEditException(fromService: true, :final message) => message,

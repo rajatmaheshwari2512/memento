@@ -57,7 +57,7 @@ class SearchManager {
       queryType = QueryType.OCR;
     }
 
-    // SelfPhotos Ask Photos: the question is the whole search.
+    // SelfPhotos
     const ask = (searchQuery as { ask?: string }).ask;
     if (ask) {
       query = ask;
@@ -106,7 +106,7 @@ class SearchManager {
   }
 
   #toQuery(): MetadataSearchDto | SmartSearchDto {
-    // SelfPhotos Ask Photos: just the question; people, dates and kinds come from it.
+    // SelfPhotos
     if (this.filter.queryType === QueryType.ASK) {
       const ask: { ask?: string } = { ask: this.filter.query.trim() || undefined };
       return ask as MetadataSearchDto;

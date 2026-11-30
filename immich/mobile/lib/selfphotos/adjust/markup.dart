@@ -1,4 +1,3 @@
-// SelfPhotos Adjust's Markup for Android.
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -10,13 +9,11 @@ import 'package:immich_mobile/selfphotos/adjust/adjust_geometry.dart';
 class MarkupColour {
   final Color fill;
 
-  /// Text in this colour gets a thin outline in this one.
   final Color outline;
 
   const MarkupColour(this.fill, this.outline);
 }
 
-/// A size: a line's width and a new text's size.
 class MarkupSize {
   final double width;
   final double text;
@@ -24,15 +21,12 @@ class MarkupSize {
   const MarkupSize(this.width, this.text);
 }
 
-/// adjust-markup.json, which the web reads too.
 class MarkupConfig {
   final List<MarkupColour> colours;
   final List<MarkupSize> sizes;
   final double highlighterOpacity;
   final double highlighterWidthScale;
 
-  /// Arrow heads: [arrowHeadLength] times the line's width long (at most [arrowMaxHeadShare] of the
-  /// arrow), each side [arrowHeadAngle] degrees from the line.
   final double arrowHeadAngle;
   final double arrowHeadLength;
   final double arrowMaxHeadShare;
@@ -42,10 +36,8 @@ class MarkupConfig {
   final double minTextSize;
   final double maxTextSize;
 
-  /// The text's outline, as a share of its size.
   final double textOutline;
 
-  /// A line's points are kept only this far apart (a share of the picture).
   final double minStep;
 
   const MarkupConfig({
@@ -102,7 +94,6 @@ class MarkupConfig {
 
   Color outlineOf(Color fill) => colours.where((c) => c.fill == fill).firstOrNull?.outline ?? Colors.black;
 
-  /// A text size within the limits.
   double textSize(double size) => size.clamp(minTextSize, maxTextSize);
 }
 
@@ -110,7 +101,6 @@ enum MarkupLineKind { pen, highlighter }
 
 enum MarkupShapeKind { arrow, box, circle }
 
-/// Something drawn on the photo.
 @immutable
 sealed class MarkupItem {
   final Color colour;
@@ -138,7 +128,6 @@ class MarkupShape extends MarkupItem {
 class MarkupText extends MarkupItem {
   final double fontSize;
 
-  /// The middle of the text.
   final Offset at;
   final String text;
 
@@ -148,12 +137,10 @@ class MarkupText extends MarkupItem {
       MarkupText(colour ?? this.colour, fontSize ?? this.fontSize, at ?? this.at, text ?? this.text);
 }
 
-/// A width or text size (a share of the longer side) in pixels, on a picture of [size].
 double markupPixels(double share, Size size) => share * max(size.width, size.height);
 
 Offset _pixel(Offset point, Size size) => Offset(point.dx * size.width, point.dy * size.height);
 
-/// An arrow from [from] to [to] (pixels), its line [width] pixels wide.
 ({Offset lineEnd, List<Offset> head}) arrowGeometry(Offset from, Offset to, double width, MarkupConfig config) {
   final length = (to - from).distance;
   final unit = length > 0 ? (to - from) / length : const Offset(1, 0);
@@ -190,7 +177,6 @@ TextPainter _textPainter(MarkupText item, Size size, MarkupConfig config, {Paint
   )..layout();
 }
 
-/// The box a text takes on a picture of [size] (pixels), centred on its place.
 Rect markupTextBox(MarkupText item, Size size, MarkupConfig config) {
   final painter = _textPainter(item, size, config);
   final box = Rect.fromCenter(center: _pixel(item.at, size), width: painter.width, height: painter.height);
@@ -278,7 +264,6 @@ void paintMarkup(Canvas canvas, List<MarkupItem> items, Size size, MarkupConfig 
   }
 }
 
-/// One tile of the full-size copy ([tile] of a picture of [output]) with the markup painted on it.
 Future<ui.Image> markupTile(
   ui.Image image,
   AdjustRect tile,
@@ -302,10 +287,8 @@ class MarkupHistory {
 
   const MarkupHistory([this.items = const [], this.past = const [], this.future = const []]);
 
-  /// A change that can be undone.
   MarkupHistory commit(List<MarkupItem> next) => MarkupHistory(next, [...past, items]);
 
-  /// More of the last change (a line growing, text typed, a drag going on): undone with it.
   MarkupHistory amend(List<MarkupItem> next) {
     if (past.isNotEmpty && _same(past.last, next)) {
       return MarkupHistory(next, past.sublist(0, past.length - 1), future);

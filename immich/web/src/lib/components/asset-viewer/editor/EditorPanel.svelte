@@ -70,7 +70,7 @@
     </HStack>
     <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}>{$t('save')}</Button>
   </HStack>
-  <AdjustEntry {asset} /><!-- SelfPhotos Adjust: its tabs, after this crop tool -->
+  <AdjustEntry {asset} /><!-- SelfPhotos -->
 
   <section>
     {#if editManager.selectedTool}

@@ -1,5 +1,3 @@
-<!-- SelfPhotos editor: Adjust's tabs inside Immich's own editor (EditorPanel.svelte), after its -->
-<!-- crop tool. -->
 <script lang="ts">
   import EditorTabs, { type EditorTab } from '#lib/ai-edit/adjust/EditorTabs.svelte';
   import { adjustPath, canAdjustAsset } from '#lib/ai-edit/adjust/adjust-action.ts';

@@ -1,5 +1,3 @@
-// SelfPhotos AI edit: the "AI Edit" button, in the photo viewer's bottom bar and in the
-// timeline's selection sheet.
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -11,7 +9,6 @@ import 'package:immich_mobile/presentation/actions/action.dart';
 import 'package:immich_mobile/selfphotos/ai_edit/ai_edit.page.dart';
 import 'package:immich_mobile/selfphotos/extras_client.dart';
 
-/// The one photo AI Edit (and Adjust, adjust.action.dart) works on.
 final ownPhotoProvider = Provider.family.autoDispose<RemoteAsset?, ActionSource>((ref, source) {
   if (ref.watch(assetsActionProvider(source)).length != 1) {
     return null;

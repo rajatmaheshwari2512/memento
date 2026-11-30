@@ -1,5 +1,3 @@
-// SelfPhotos Ask Photos: a question in plain English → matching photos, answered by Memento's
-// extras service (POST /extras/ask) through the shared client.
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/search_result.model.dart';
 import 'package:immich_mobile/domain/services/search.service.dart';
@@ -10,8 +8,6 @@ import 'package:immich_mobile/selfphotos/extras_client.dart';
 import 'package:logging/logging.dart';
 import 'package:openapi/api.dart' as api;
 
-/// How a question was read, for the chips above its results, plus hints (how to make "me" work)
-/// and the message when it couldn't be answered (Ask switched off, too long, …).
 class AskUnderstood {
   final String question;
   final String text;
@@ -76,7 +72,6 @@ class AskService {
 
   AskService(this._ref);
 
-  /// Page 1 asks afresh; later pages follow the service's cursor for the same question.
   Future<SearchResult?> search(String question, String? language, int page) async {
     final understood = _ref.read(askUnderstoodProvider.notifier);
     if (page == 1) {
@@ -129,7 +124,6 @@ class AskService {
   }
 }
 
-/// Immich's SearchService, with Ask questions answered by AskService (search.provider.dart).
 class AskSearchService extends SearchService {
   final AskService _ask;
 

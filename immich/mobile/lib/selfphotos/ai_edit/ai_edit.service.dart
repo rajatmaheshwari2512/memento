@@ -1,5 +1,3 @@
-// SelfPhotos AI edit: its calls to Memento's extras service, through the shared client
-// (selfphotos/extras_client.dart).
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -7,11 +5,8 @@ import 'dart:typed_data';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/selfphotos/extras_client.dart';
 
-/// The AI page's service.
 final aiEditServiceProvider = Provider<AiEditService>((ref) => const AiEditService());
 
-/// Your AI edits today (against your daily limit) and everyone's this month (against the server's
-/// monthly one).
 class AiEditUsage {
   final int todayUsed;
   final int todayLimit;
@@ -42,15 +37,11 @@ class AiEditUsage {
     );
   }
 
-  /// How many more edits can be made today.
   int get editsLeft => max(0, min(todayLimit - todayUsed, monthLimit - monthUsed));
 }
 
-/// [AiEditException.code] when an edit's picture couldn't be loaded ([AiEditService.image]).
 const aiEditImageUnavailable = 'image_unavailable';
 
-/// The service's [AiEditException.code] for a photo too large for AI edits (ai_tools.dart
-/// tooLargeForAi).
 const aiEditPhotoTooLarge = 'photo_too_large';
 
 class AiEditException implements Exception {
@@ -60,7 +51,6 @@ class AiEditException implements Exception {
 
   final String? code;
 
-  /// [message] is the service's own words (plain, for people), not one made here.
   final bool fromService;
 
   const AiEditException(this.status, this.message, {this.usage, this.code, this.fromService = false});
@@ -72,7 +62,6 @@ class AiEditException implements Exception {
 class AiEditService {
   final ExtrasClient _client;
 
-  /// [_client]: Memento's extras service (a test can stand in for it, to see what's sent).
   const AiEditService([this._client = const ExtrasClient()]);
 
   static AiEditException _refusal(ExtrasException e) {
@@ -97,7 +86,6 @@ class AiEditService {
 
   Future<AiEditUsage?> usage() async => AiEditUsage.fromJson(await _send('GET', '/limits'));
 
-  /// Makes an edit.
   Future<({String editId, AiEditUsage? usage})> create(
     String assetId,
     String prompt, {
@@ -132,7 +120,6 @@ class AiEditService {
     }
   }
 
-  /// Saves the result next to the original, stacked on top of it.
   Future<String> save(String editId, {bool whole = false}) async {
     final data = await _send(
       'POST',
@@ -145,7 +132,6 @@ class AiEditService {
     return data['assetId'] as String;
   }
 
-  /// An edit of a highlighted area.
   Future<String> saveArea(String editId, Uint8List bytes, String mime) async {
     final Object? data;
     try {

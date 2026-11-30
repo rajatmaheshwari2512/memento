@@ -1,5 +1,3 @@
-// SelfPhotos editor: the editor's tabs, shown in both Immich's crop screen (Crop chosen) and
-// Adjust's pages (Adjust, Filters, Straighten, Markup).
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/enums.dart';
@@ -33,7 +31,6 @@ enum AdjustTab {
   bool get isAdjust => this != crop;
 }
 
-/// Opens Adjust's page on [tab].
 Future<bool> openEditor(
   NavigatorState navigator,
   RemoteAsset asset,
@@ -122,8 +119,6 @@ class AdjustChoice extends StatelessWidget {
   }
 }
 
-/// [AdjustChoice]s in a row that scrolls sideways (Adjust's sliders, AI Edit's presets), each with
-/// [gap] on either side.
 class AdjustChoiceRow extends StatelessWidget {
   final double gap;
   final List<AdjustChoice> choices;
@@ -131,7 +126,6 @@ class AdjustChoiceRow extends StatelessWidget {
 
   const AdjustChoiceRow({super.key, required this.gap, required this.choices, this.lineUp = false});
 
-  /// ImmichColumnButton's widest: its name's 90 and ImmichSpacing.sm on either side.
   static const cellWidth = 90 + 2 * ImmichSpacing.sm;
 
   @override
@@ -152,7 +146,6 @@ class AdjustChoiceRow extends StatelessWidget {
   }
 }
 
-/// Adjust's tabs inside Immich's crop screen (edit.page.dart), with Crop chosen.
 class AdjustEntryTabs extends ConsumerWidget {
   const AdjustEntryTabs({super.key});
 

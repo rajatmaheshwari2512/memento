@@ -1,4 +1,3 @@
-// SelfPhotos editor pages (Adjust, AI Edit).
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -8,7 +7,6 @@ import 'package:immich_mobile/providers/theme.provider.dart';
 import 'package:immich_mobile/theme/theme_data.dart';
 import 'package:immich_ui/immich_ui.dart';
 
-/// Immich's own words for leaving the editor with changes.
 Future<bool?> confirmEditorDiscard(BuildContext context) => showDialog<bool>(
   context: context,
   builder: (context) => AlertDialog(
@@ -25,28 +23,22 @@ Future<bool?> confirmEditorDiscard(BuildContext context) => showDialog<bool>(
   ),
 );
 
-/// The dark theme wraps the page's scaffold.
 class EditorScaffold extends ConsumerWidget {
-  /// The app bar's title; Immich's "Edit" when null.
   final String? title;
 
-  /// The editor's tabs (AdjustTabs), above the tool; none when null.
   final Widget? tabs;
   final bool saving;
 
-  /// How far the save is (0–1), or null for "busy".
   final double? progress;
   final bool canSave;
   final VoidCallback onSave;
 
-  /// Unsaved changes: leaving asks first, then [onDiscard] runs.
   final bool hasChanges;
   final VoidCallback onDiscard;
   final Widget photo;
   final WidgetBuilder tool;
   final WidgetBuilder footer;
 
-  /// AI Edit's panel: only as tall as its tools, up to half the screen (as on the web).
   final bool compact;
 
   const EditorScaffold({

@@ -1,4 +1,3 @@
-// SelfPhotos AI edit page: /photos/edit/<photo id>.
 import { AI_EDIT_TITLE } from '#lib/ai-edit/ai-edit-action.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { getAssetInfo } from '@immich/sdk';

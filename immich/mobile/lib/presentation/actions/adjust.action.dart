@@ -1,5 +1,3 @@
-// SelfPhotos Adjust: an Edit button for the photos Immich's own Edit doesn't open (motion
-// photos).
 import 'dart:async';
 
 import 'package:flutter/material.dart';

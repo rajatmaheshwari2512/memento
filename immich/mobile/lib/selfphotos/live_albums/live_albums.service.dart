@@ -1,4 +1,3 @@
-// SelfPhotos live albums: albums that fill themselves with photos of chosen people.
 import 'package:immich_mobile/selfphotos/extras_client.dart';
 
 class LiveAlbum {
@@ -70,7 +69,6 @@ class LiveAlbumsService {
     return data is List ? data.whereType<Map>().map(LiveAlbum.fromJson).toList() : const [];
   }
 
-  /// A new album ([albumName]) or one of yours ([albumId]).
   Future<LiveAlbum> create({String? albumId, String? albumName, required LiveAlbumRules rules}) async => _one(
     await _client.send('POST', '/live-albums', body: {...rules.toJson(), 'albumId': ?albumId, 'albumName': ?albumName}),
   );
@@ -78,11 +76,9 @@ class LiveAlbumsService {
   Future<LiveAlbum> update(String id, LiveAlbumRules rules) async =>
       _one(await _client.send('PUT', '/live-albums/${Uri.encodeComponent(id)}', body: rules.toJson()));
 
-  /// Stops it adding photos.
   Future<void> delete(String id) =>
       _client.send('DELETE', '/live-albums/${Uri.encodeComponent(id)}', body: const <String, Object>{});
 
-  /// Checks for new photos now.
   Future<int> check(String id) async {
     final data = await _client.send(
       'POST',

@@ -1,4 +1,3 @@
-// SelfPhotos Storage saver: the smaller copy a backup uploads in place of the phone's original.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -18,13 +17,10 @@ final _logger = Logger('StorageSaverUpload');
 
 const _folderPrefix = 'selfphotos-saver-';
 
-/// Whether [entity] is a Portrait-mode photo (iPhone), which Storage saver keeps full size.
 bool isPortraitPhoto(AssetEntity entity) => entity.subtype & _photoDepthEffect != 0;
 
-/// PHAssetMediaSubtype.photoDepthEffect.
 const _photoDepthEffect = 1 << 4;
 
-/// The quality one backup run uploads at; [id] tells its shrinks apart from other runs'.
 class StorageSaverRun {
   final BackupQuality quality;
   final int id;
@@ -35,8 +31,6 @@ class StorageSaverRun {
 
   static int _lastId = 0;
 
-  /// Reads the quality for a run ([original] when it can't be read). Completing [cancelToken] stops the run's
-  /// shrinks.
   static Future<StorageSaverRun> start(
     StorageSaverService service,
     StorageSaverNative native,
@@ -61,8 +55,6 @@ class StorageSaverRun {
   }
 }
 
-/// Deletes the temporary folders of shrinks that were cut short (the app was killed), once they're [maxAge] old.
-/// [root] is where they are; ignores errors.
 Future<void> deleteStaleFolders({Directory? root, Duration maxAge = const Duration(hours: 24)}) async {
   try {
     final cutoff = DateTime.now().subtract(maxAge);
@@ -78,7 +70,6 @@ Future<void> deleteStaleFolders({Directory? root, Duration maxAge = const Durati
   } catch (_) {}
 }
 
-/// A shrunk copy ready to upload.
 class StorageSaverCopy {
   final File file;
   final String checksum;
@@ -92,10 +83,8 @@ class StorageSaverCopy {
     required this.quality,
   });
 
-  /// [originalFileName] with the copy's extension.
   String fileName(String originalFileName) => p.setExtension(originalFileName, p.extension(file.path));
 
-  /// The upload's `metadata` field.
   String get metadata => jsonEncode([
     RemoteAssetMetadataItem(
       key: RemoteAssetMetadataKey.storageSaver,
@@ -104,7 +93,6 @@ class StorageSaverCopy {
   ]);
 }
 
-/// One asset's Storage saver shrink, in a temporary folder of its own. Call [dispose] when the upload is done.
 class StorageSaverUpload {
   final StorageSaverNative _native;
   Directory? _folder;
@@ -112,7 +100,6 @@ class StorageSaverUpload {
 
   StorageSaverUpload(this._native);
 
-  /// Stopped by the run's cancel token; the asset is left for the next backup.
   bool get isCancelled => _cancelled;
 
   /// Shrinks [file] for [run]; null means upload the original.
@@ -155,8 +142,6 @@ class StorageSaverUpload {
     }
   }
 
-  /// The copy's file name: on iOS a photo keeps [file]'s format (a PNG becomes JPEG) and a video becomes QuickTime.
-  /// Null when an iOS photo's format can't be named.
   String? _copyName(LocalAsset asset, File file) {
     if (asset.type == AssetType.video) {
       return CurrentPlatform.isIOS ? 'copy.mov' : 'copy.mp4';
@@ -171,7 +156,6 @@ class StorageSaverUpload {
     return extension == '.png' ? 'copy.jpg' : 'copy$extension';
   }
 
-  /// The base64 SHA-1 of [file], as the app stores checksums.
   Future<String> _checksum(File file) async => base64.encode((await sha1.bind(file.openRead()).first).bytes);
 
   Future<void> dispose() async {

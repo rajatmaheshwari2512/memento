@@ -1,5 +1,3 @@
-// SelfPhotos Reduce noise: the "Reduce noise" button in the video viewer's bottom bar, for one of
-// your own videos (not trashed or locked).
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -12,7 +10,6 @@ import 'package:immich_mobile/presentation/actions/action.dart';
 import 'package:immich_mobile/selfphotos/extras_client.dart';
 import 'package:immich_mobile/selfphotos/reduce_noise/reduce_noise.service.dart';
 
-/// The one video Reduce noise works on.
 final ownVideoProvider = Provider.family.autoDispose<RemoteAsset?, ActionSource>((ref, source) {
   if (ref.watch(assetsActionProvider(source)).length != 1) {
     return null;

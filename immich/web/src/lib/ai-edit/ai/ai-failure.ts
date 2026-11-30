@@ -1,6 +1,3 @@
-// SelfPhotos AI Edit: what a failure says, in plain words, never an exception's own technical
-// text.
-
 import { AdjustExportError } from '#lib/ai-edit/adjust/adjust-export.ts';
 import { AiEditError, IMAGE_UNAVAILABLE, PHOTO_TOO_LARGE } from '#lib/ai-edit/ai-edit-api.ts';
 import { NeedsOriginalError } from '#lib/ai-edit/ai/ai-area.ts';
@@ -11,7 +8,6 @@ import { get } from 'svelte/store';
 
 type Translate = (key: Translations, options?: { values: Record<string, string> }) => string;
 
-// The photo is too large for AI edits.
 export const tooLargeMessage = (t: Translate) => {
   const $locale = get(locale);
   return t('editor_ai_too_large', {
@@ -22,7 +18,6 @@ export const tooLargeMessage = (t: Translate) => {
   });
 };
 
-// A failure in AI Edit as a message to show (inside editor_ai_failed).
 export function failureMessage(error: unknown, t: Translate): string {
   if (error instanceof AiEditError) {
     if (error.code === PHOTO_TOO_LARGE) {

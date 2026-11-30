@@ -97,7 +97,7 @@ export enum QueryType {
   DESCRIPTION = 'description',
   FULL_PATH = 'fullPath',
   OCR = 'ocr',
-  ASK = 'ask', // SelfPhotos Ask Photos (lib/ai-edit/ask-api.ts)
+  ASK = 'ask', // SelfPhotos
 }
 
 export const validQueryTypes = new Set([

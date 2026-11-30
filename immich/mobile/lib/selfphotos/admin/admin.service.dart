@@ -1,4 +1,3 @@
-// SelfPhotos: Memento admin on the phone (Settings → Memento admin, admins only).
 import 'dart:math';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -8,7 +7,6 @@ import 'package:immich_mobile/services/api.service.dart';
 import 'package:immich_mobile/utils/bytes_units.dart';
 import 'package:openapi/api.dart';
 
-/// One person's AI edits (GET /admin/usage).
 class PersonAiEdits {
   final int today;
   final int thisMonth;
@@ -33,7 +31,6 @@ class PersonAiEdits {
   );
 }
 
-/// Everyone's AI edits this month, against the server's monthly limit.
 class AiEditMonth {
   final int used;
   final int limit;
@@ -45,17 +42,14 @@ class AiEditMonth {
 
 String usd(double amount) => '\$${amount.toStringAsFixed(2)}';
 
-/// Storage limits are in GiB.
 const gib = 1024 * 1024 * 1024;
 
-/// A random password for a new person or a reset.
 String newPassword() {
   const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   final random = Random.secure();
   return List.generate(16, (_) => letters[random.nextInt(letters.length)]).join();
 }
 
-/// A person on the server, with what the admin pages show about them.
 class AdminUser {
   final UserAdminResponseDto user;
   final PersonAiEdits? aiEdits;
@@ -64,10 +58,8 @@ class AdminUser {
 
   bool get removed => user.deletedAt != null;
 
-  /// Bytes used, as Immich counts them against the quota (its web admin shows the same).
   int get used => user.quotaUsageInBytes ?? 0;
 
-  /// Share of the quota used, or null with no quota.
   double? get quotaShare {
     final quota = user.quotaSizeInBytes;
     return quota == null || quota == 0 ? null : (used / quota).clamp(0, 1).toDouble();
@@ -84,7 +76,6 @@ class AdminOverview {
   const AdminOverview({required this.users, required this.month});
 }
 
-/// One setting an admin can change.
 class MementoSetting {
   final String key;
   final String section;
@@ -115,7 +106,6 @@ class MementoSetting {
   );
 }
 
-/// The settings and their values ("gemini.enabled" → true).
 class MementoSettings {
   final List<MementoSetting> settings;
   final Map<String, Object?> values;
@@ -148,7 +138,6 @@ class AdminService {
   ApiService get _api => _ref.read(apiServiceProvider);
   UsersAdminApi get _users => UsersAdminApi(_api.apiClient);
 
-  /// People from Immich; their AI edits from Memento's service, if it answers.
   Future<AdminOverview> overview() async {
     final users = await _users.searchUsersAdmin(withDeleted: true) ?? const <UserAdminResponseDto>[];
     Map? usage;
@@ -199,7 +188,6 @@ class AdminService {
 
   Future<MementoSettings> settings() async => MementoSettings.fromJson(await _client.send('GET', '/admin/settings'));
 
-  /// Changes one setting, e.g. ("gemini.enabled", false).
   Future<void> changeSetting(String key, Object value) async {
     final [group, name] = key.split('.');
     await _client.send(
@@ -215,7 +203,6 @@ class AdminService {
       ..invalidate(mementoFlagsProvider);
   }
 
-  /// Adds a person, never as an admin.
   Future<void> createUser({
     required String name,
     required String email,
@@ -241,20 +228,17 @@ class AdminService {
     _ref.invalidate(adminOverviewProvider);
   }
 
-  /// Storage limit in bytes, or null for none.
   Future<void> setQuota(String userId, int? bytes) =>
       _update(userId, UserAdminUpdateDto(quotaSizeInBytes: Optional.present(bytes)));
 
   Future<void> setAdmin(String userId, bool isAdmin) =>
       _update(userId, UserAdminUpdateDto(isAdmin: Optional.present(isAdmin)));
 
-  /// A new password they must change at their next login.
   Future<void> resetPassword(String userId, String password) => _update(
     userId,
     UserAdminUpdateDto(password: Optional.present(password), shouldChangePassword: const Optional.present(true)),
   );
 
-  /// Signs them out everywhere at once.
   Future<void> remove(String userId) async {
     await _users.deleteUserAdmin(userId, UserAdminDeleteDto(force: const Optional.present(false)));
     _ref.invalidate(adminOverviewProvider);
@@ -265,10 +249,8 @@ class AdminService {
     _ref.invalidate(adminOverviewProvider);
   }
 
-  /// Days a removed person can be restored (Immich's setting).
   Future<int> deleteDelayDays() async => (await _api.serverInfoApi.getServerConfig())?.userDeleteDelay ?? 7;
 
-  /// One person's AI-edit daily limit, or null for everyone's default.
   Future<void> setDailyLimit(String userId, int? dailyEdits) async {
     await _client.send('PUT', '/admin/users/$userId/limits', body: {'dailyEdits': dailyEdits});
     _ref.invalidate(adminOverviewProvider);

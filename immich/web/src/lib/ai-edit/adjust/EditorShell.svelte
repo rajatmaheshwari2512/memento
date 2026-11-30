@@ -1,4 +1,3 @@
-<!-- SelfPhotos editor pages (Adjust, AI Edit): laid out like Immich's own editor. -->
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import { shortcuts } from '#lib/actions/shortcut.ts';
@@ -8,16 +7,13 @@
   import { t } from 'svelte-i18n';
 
   interface Props {
-    // The header's title: "Editor" unless given.
     title?: string;
-    // On narrow screens, a panel under the photo only as tall as its tools.
     compact?: boolean;
     saving: boolean;
     canSave: boolean;
     onSave: () => void;
     onClose: () => void;
     photo: Snippet;
-    // The editor's tabs (EditorTabs.svelte), if the page has them.
     tabs?: Snippet;
     tool: Snippet;
     footer: Snippet;

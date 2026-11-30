@@ -1,6 +1,4 @@
 <script lang="ts">
-  // SelfPhotos Ask Photos: what the question was read as, in the same chips Immich's search results
-  // show for its filters, plus any hints (e.g. how to make "me" work).
   import type { AskUnderstood } from '#lib/ai-edit/ask-api.ts';
   import { getSearchTypeTitle } from '#lib/components/shared-components/search-bar/search-bar-utils.ts';
   import { Icon, Text } from '@immich/ui';

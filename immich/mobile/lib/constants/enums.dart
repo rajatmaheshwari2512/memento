@@ -7,7 +7,7 @@ enum SortOrder {
   }
 }
 
-// ask: SelfPhotos Ask Photos (lib/selfphotos/ask)
+// SelfPhotos
 enum TextSearchType { context, filename, description, ocr, ask }
 
 enum ActionSource { timeline, viewer }

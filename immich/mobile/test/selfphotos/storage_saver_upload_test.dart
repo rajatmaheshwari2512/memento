@@ -143,7 +143,6 @@ void main() {
     }
 
     const shrunk = StorageSaverResult(shrunk: true);
-    // base64 SHA-1 of the stubbed copy's content, 'copy'
     const copySha = '+E4uLa3Yc4T7VfJYhpJrd36DePE=';
 
     setUp(() => when(() => mockStorageRepository.clearCache()).thenAnswer((_) async {}));
@@ -216,7 +215,6 @@ void main() {
       stubAsset(unhashed, original.path, 'photo.jpg');
       stubShrink(() => shrunk);
       final uploads = captureUploads();
-      // base64 SHA-1 of 'original'
       final originalSha = base64.encode(sha1.convert(utf8.encode('original')).bytes);
 
       await sut.uploadSingleAsset(

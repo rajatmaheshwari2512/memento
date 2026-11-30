@@ -1,4 +1,3 @@
-// SelfPhotos: Memento admin, one person.
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
@@ -28,7 +27,6 @@ class _AdminUserPageState extends ConsumerState<AdminUserPage> {
   String get _userId => widget.userId;
   AdminService get _service => ref.read(adminServiceProvider);
 
-  /// Runs one admin action at a time; says what went wrong if it fails.
   Future<void> _act(Future<void> Function() action) async {
     if (_busy) {
       return;

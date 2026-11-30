@@ -454,7 +454,7 @@ class _QuickAccessButtonList extends ConsumerWidget {
         title: context.t.partners,
         onTap: () => context.pushRoute(const PartnerRoute()),
       ),
-      // SelfPhotos: live albums (memento-extras), hidden when an admin switches them off.
+      // SelfPhotos
       if (ref.watch(mementoFeaturesProvider).liveAlbums)
         _QuickAccessItem(
           leading: const Icon(Icons.recent_actors_outlined, size: 26),

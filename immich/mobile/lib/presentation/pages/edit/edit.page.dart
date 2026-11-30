@@ -145,7 +145,7 @@ class _EditImagePageState extends ConsumerState<EditImagePage> with TickerProvid
                     child: const Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AdjustEntryTabs(), // SelfPhotos Adjust: its tabs, after this crop tool
+                        AdjustEntryTabs(), // SelfPhotos
                         _TransformControls(),
                         Padding(
                           padding: EdgeInsets.only(bottom: 36, left: 24, right: 24),

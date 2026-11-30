@@ -98,9 +98,9 @@
   <FeatureSettings />
 </SettingAccordion>
 
-<MementoMemoriesSettings /><!-- SelfPhotos themed memories: the person's own switches -->
+<MementoMemoriesSettings /><!-- SelfPhotos -->
 
-<MementoBackupSettings /><!-- SelfPhotos backup quality: the person's own choice -->
+<MementoBackupSettings /><!-- SelfPhotos -->
 
 <SettingAccordion
   icon={mdiBellOutline}

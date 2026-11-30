@@ -1,12 +1,9 @@
-// SelfPhotos Adjust: the shared shader (web/src/lib/ai-edit/adjust/adjust-core.glsl, through
-// shaders/selfphotos_adjust.frag) for the preview, the filter thumbnails and the full-size tiles.
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:immich_mobile/selfphotos/adjust/adjust_geometry.dart';
 import 'package:immich_mobile/selfphotos/adjust/adjust_params.dart';
 
-/// One render: which part of the output to draw, from which part of the source the image holds.
 class AdjustRenderJob {
   final ShaderValues values;
   final double degrees;
@@ -54,10 +51,8 @@ class AdjustShader {
   static Future<AdjustShader> load() async =>
       AdjustShader._(await ui.FragmentProgram.fromAsset('shaders/selfphotos_adjust.frag'));
 
-  /// A new shader; [configure] sets it up for a render.
   ui.FragmentShader create() => _program.fragmentShader();
 
-  /// Sets [shader] up for [job], sampling [image].
   void configure(ui.FragmentShader shader, AdjustRenderJob job, ui.Image image, {required FilterQuality quality}) {
     shader.setImageSampler(0, image, filterQuality: quality);
     void vec2(String name, num x, num y) => shader.getUniformVec2(name).set(x.toDouble(), y.toDouble());
@@ -86,7 +81,6 @@ class AdjustShader {
     vec3('uToneHighlights', job.values.toneHighlights);
   }
 
-  /// Draws [job] into a new image the size of its tile.
   Future<ui.Image> render(AdjustRenderJob job, ui.Image image, {FilterQuality quality = FilterQuality.low}) async {
     final shader = create();
     configure(shader, job, image, quality: quality);

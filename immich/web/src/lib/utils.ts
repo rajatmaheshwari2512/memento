@@ -389,7 +389,7 @@ export const handlePromiseError = <T>(promise: Promise<T>): void => {
 
 export const memoryLaneTitle = derived(t, ($t) => {
   return (memory: MemoryResponseDto) => {
-    // SelfPhotos themed memories: Memento's own title for the memories it made
+    // SelfPhotos
     const label = memoryLabel(memory.id);
     if (label) {
       return label;

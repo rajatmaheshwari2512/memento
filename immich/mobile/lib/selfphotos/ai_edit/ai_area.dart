@@ -1,4 +1,3 @@
-// SelfPhotos AI tools: highlighting an area, and pasting just that area back.
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -23,7 +22,6 @@ class AiStroke {
   const AiStroke(this.points, this.radius);
 }
 
-/// The AI's result can't be pasted.
 class ShapeChangedException implements Exception {
   final AiAlignment? alignment;
 
@@ -32,14 +30,12 @@ class ShapeChangedException implements Exception {
 
 enum AiRefusal { shape, failed }
 
-/// As the web's refusalOf (ai-area.ts).
 AiRefusal refusalOf(Object error) => error is ShapeChangedException ? AiRefusal.shape : AiRefusal.failed;
 
 class NeedsOriginalException implements Exception {
   const NeedsOriginalException();
 }
 
-/// For a first highlighted edit.
 Future<({Uint8List jpeg, ui.Image image})> uprightPhoto(
   RemoteAsset asset,
   AiAreaSettings area, {
@@ -105,7 +101,6 @@ AdjustSize _fit(AdjustSize size, int longSide) {
   return AdjustSize(max(1, (size.width * scale).round()), max(1, (size.height * scale).round()));
 }
 
-/// The strokes, filled in one colour, on a canvas of [size].
 void paintStrokes(Canvas canvas, List<AiStroke> strokes, Size size, Color colour) {
   final longer = max(size.width, size.height);
   for (final stroke in strokes) {
@@ -141,7 +136,6 @@ Future<ui.Image> _draw(AdjustSize size, void Function(Canvas canvas) draw) {
   return picture.toImage(size.width, size.height).whenComplete(picture.dispose);
 }
 
-/// The copy the AI gets with the photo.
 Future<Uint8List> markedCopy(
   ui.Image image,
   List<AiStroke> strokes,
@@ -176,7 +170,6 @@ Future<Uint8List> markedCopy(
   }
 }
 
-/// Softens a mask's edges: three box blurs, about a Gaussian's.
 Float32List feather(Float32List alpha, int width, int height, int radius) {
   var soft = alpha;
   for (var n = 0; n < 3; n++) {
@@ -185,8 +178,6 @@ Float32List feather(Float32List alpha, int width, int height, int radius) {
   return soft;
 }
 
-/// The highlighted area: white with soft edges on transparent,
-/// and the part of the photo it covers (0–1), or null when it covers nothing.
 class AiMask {
   final ui.Image image;
   final Rect? bounds;
@@ -227,7 +218,6 @@ Future<AiMask> areaMask(List<AiStroke> strokes, AdjustSize shape, AiAreaSettings
   return AiMask(await imageFromPixels(out, size.width, size.height), bounds);
 }
 
-// [image] shrunk to [size] (smoothly), one value per pixel from its RGBA.
 Future<Grey> _valuesOf(ui.Image image, AdjustSize size, double Function(Uint8List rgba, int i) value) async {
   final drawn = await _draw(
     size,
@@ -271,8 +261,6 @@ Future<AiAlignment> alignFor(ui.Image base, ui.Image result, List<AiStroke> stro
   return alignment ?? AiAlignment.identity;
 }
 
-/// [result] drawn through [mask] onto [part] (the base's pixels in [tile], of a photo of [size]),
-/// lined up by [alignment].
 Future<ui.Image> _pasteTile(
   ui.Image part,
   ui.Image result,
@@ -328,7 +316,6 @@ Future<ui.Image> pasteOnto(
   }
 }
 
-/// The copy saved for an edit of a highlighted area.
 Future<AdjustExport> pasteBack(
   RemoteAsset asset,
   ui.Image result,

@@ -1,8 +1,5 @@
-// SelfPhotos backup quality: calls to Memento's extras service (memento-extras) at /extras.
-
 import { request } from '#lib/ai-edit/ai-edit-api.ts';
 
-// The person's own choice for backups from Memento's phone app.
 export type BackupQuality = 'original' | 'saverHigh' | 'saver';
 export type BackupSettings = { quality: BackupQuality };
 

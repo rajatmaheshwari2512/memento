@@ -86,7 +86,7 @@
   );
   let tagsTitle = $state<string>();
   let mediaTitle = $derived(getSearchMediaTitle(searchManager.filter.mediaType));
-  // SelfPhotos Ask Photos: the other filters are hidden.
+  // SelfPhotos
   let isAsk = $derived(searchManager.filter.queryType === 'ask');
   $effect(() => {
     if (isAsk) {

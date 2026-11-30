@@ -1,5 +1,3 @@
-// SelfPhotos Adjust: the full-size render that's saved as the copy, and the steps it shares with
-// AI edits' paste-back (exportFullSize).
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -30,10 +28,8 @@ class AdjustExport {
   const AdjustExport(this.bytes, this.mime, this.size, {required this.fromPreview});
 }
 
-/// Draws one tile of the output.
 typedef TileDrawer = Future<void> Function(AdjustNative native, AdjustRect tile, AdjustSize source, AdjustSize output);
 
-/// The full-size copy's steps.
 Future<AdjustExport> exportFullSize(
   RemoteAsset asset, {
   required AdjustSize Function(AdjustSize source) outputOf,
@@ -75,7 +71,6 @@ Future<AdjustExport> exportFullSize(
   }
 }
 
-// Downloads and opens the best picture the phone can read (see adjust.service.dart).
 Future<AdjustSize> _openSource(RemoteAsset asset, Directory folder, AdjustService service, AdjustNative native) async {
   for (final (index, url) in service.sourceUrls(asset).indexed) {
     final file = File(p.join(folder.path, 'source-$index'));
@@ -95,7 +90,6 @@ Future<AdjustSize> _openSource(RemoteAsset asset, Directory folder, AdjustServic
   throw const AdjustNativeException('unreadable', "This photo's format can't be read here.");
 }
 
-/// Pixels from the Android side (RGBA, premultiplied) as an image Flutter can draw.
 Future<ui.Image> imageFromPixels(Uint8List pixels, int width, int height) {
   final completer = Completer<ui.Image>();
   ui.decodeImageFromPixels(pixels, width, height, ui.PixelFormat.rgba8888, completer.complete);
@@ -120,7 +114,6 @@ class AdjustExporter {
     this.maxPart = _maxPart,
   });
 
-  /// [markup]: drawn on top of each tile, on the final picture (none: the tiles as rendered).
   Future<AdjustExport> export(
     RemoteAsset asset,
     AdjustState state, {

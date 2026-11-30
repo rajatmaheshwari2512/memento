@@ -128,9 +128,9 @@ flutter:
   assets:
     - assets/
     - assets/feature_message/
-    - assets/selfphotos/ # SelfPhotos Adjust: its filters (links to the web's file)
+    - assets/selfphotos/ # SelfPhotos
   shaders:
-    - shaders/selfphotos_adjust.frag # SelfPhotos Adjust (includes the web's adjust-core.glsl)
+    - shaders/selfphotos_adjust.frag # SelfPhotos
   fonts:
     - family: GoogleSans
       fonts:

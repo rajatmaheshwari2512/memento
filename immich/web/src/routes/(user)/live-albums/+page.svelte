@@ -1,4 +1,3 @@
-<!-- SelfPhotos: Live albums. -->
 <script lang="ts">
   import { isLiveAlbumsEnabled, loadMementoFlags } from '#lib/ai-edit/flags.svelte.ts';
   import LiveAlbumModal from '#lib/ai-edit/LiveAlbumModal.svelte';

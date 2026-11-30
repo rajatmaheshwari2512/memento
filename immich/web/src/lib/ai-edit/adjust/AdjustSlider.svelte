@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: one slider. -->
 <script lang="ts">
   interface Props {
     label: string;

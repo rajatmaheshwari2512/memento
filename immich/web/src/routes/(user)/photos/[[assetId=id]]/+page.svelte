@@ -41,7 +41,7 @@
 
   let selectedAssets = $derived(assetMultiSelectManager.assets);
 
-  // SelfPhotos AI edit: only when exactly one photo is selected.
+  // SelfPhotos
   const AiEdit = $derived(
     getAiEditAction(
       selectedAssets.length === 1

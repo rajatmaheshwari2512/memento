@@ -1,4 +1,3 @@
-<!-- SelfPhotos AI tools: the presets (ai-tools.json) as buttons like the Android app's. -->
 <script lang="ts">
   import AdjustSlider from '#lib/ai-edit/adjust/AdjustSlider.svelte';
   import {
@@ -34,12 +33,9 @@
   interface Props {
     disabled: boolean;
     hasHighlight: boolean;
-    // The tools selected for the next edit, in ai-tools.json's order.
     selected: AiTool[];
-    // A selected tool changes the whole photo (a style, Auto frame): brushing does nothing meanwhile.
     wholePhoto: boolean;
     brushRadius: number;
-    // The Highlight accordion is open (the page keeps it: closed each time the page opens).
     open: boolean;
     onToggle: (tool: AiTool) => void;
     onUndo: () => void;

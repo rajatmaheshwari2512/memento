@@ -634,7 +634,7 @@ class _FreeUpSpaceSettingsState extends ConsumerState<FreeUpSpaceSettings> {
                                     style: context.textTheme.labelLarge?.copyWith(fontSize: 15),
                                   ),
                                   if (state.hasStorageSaverCopies) ...[
-                                    // SelfPhotos Storage saver
+                                    // SelfPhotos
                                     const SizedBox(height: 12),
                                     Row(
                                       children: [

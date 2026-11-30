@@ -70,7 +70,7 @@ android {
       signingConfig hasKeystore ? signingConfigs.release : signingConfigs.debug
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 
-      // SelfPhotos: our build installs next to the official Play Store app, as "Memento".
+      // SelfPhotos
       applicationIdSuffix ".selfphotos"
       resValue "string", "app_name", "Memento"
 

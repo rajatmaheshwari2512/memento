@@ -1,5 +1,3 @@
-// SelfPhotos: Memento admin, the list of people (Settings → Memento admin, admins only), and the
-// way to add one.
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
@@ -13,7 +11,6 @@ import 'package:immich_mobile/selfphotos/admin/admin_widgets.dart';
 import 'package:immich_mobile/widgets/common/user_circle_avatar.dart';
 import 'package:immich_ui/immich_ui.dart';
 
-/// "12 GB of 100 GB used", or "12 GB · Unlimited".
 String storageText(BuildContext context, AdminUser person) => person.quotaText == null
     ? '${person.usedText} · ${context.t.unlimited}'
     : context.t.storage_usage(used: person.usedText, available: person.quotaText!);

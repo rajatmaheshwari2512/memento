@@ -1,5 +1,3 @@
-<!-- SelfPhotos: create or edit a live album (an album that fills itself with photos of chosen -->
-<!-- people). -->
 <script lang="ts">
   import {
     createLiveAlbum,

@@ -1,10 +1,6 @@
-// SelfPhotos Ask Photos: a question in plain English → matching photos, answered by Memento's
-// extras service (memento-extras, POST /ask).
-
 import { request } from '#lib/ai-edit/ai-edit-api.ts';
 import type { AssetResponseDto } from '@immich/sdk';
 
-// What the service understood from the question, shown as chips above the results.
 export type AskUnderstood = {
   text: string;
   people: Array<{ id: string; name: string }>;

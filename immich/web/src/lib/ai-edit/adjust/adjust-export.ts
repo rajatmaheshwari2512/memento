@@ -1,5 +1,3 @@
-// SelfPhotos Adjust: the full-size render that's saved as the copy.
-
 import {
   outputSize,
   sourceRect,
@@ -40,7 +38,6 @@ export type ExportResult = {
   fromPreview: boolean;
 };
 
-// The pictures to try, best first.
 export function sourceUrls(asset: AssetResponseDto): string[] {
   const { id, isEdited } = asset;
   const urls: string[] = [];
@@ -71,7 +68,6 @@ export async function readImage(url: string): Promise<ImageBitmap | null> {
   }
 }
 
-// The best of sourceUrls this browser can read.
 export async function readSource(asset: AssetResponseDto): Promise<ImageBitmap> {
   for (const url of sourceUrls(asset)) {
     const image = await readImage(url);
@@ -94,7 +90,6 @@ const hasVisiblePixel = (pixels: Uint8ClampedArray) => {
 export const toBlob = (canvas: HTMLCanvasElement, type: string) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, JPEG_QUALITY));
 
-// PNG originals stay PNG; everything else becomes a JPEG.
 export const copyType = (asset: AssetResponseDto) =>
   /\.png$/i.test(asset.originalFileName) ? ('image/png' as const) : ('image/jpeg' as const);
 
@@ -103,8 +98,6 @@ export const fromPreview = (asset: AssetResponseDto, image: ImageBitmap) => {
   return largest > 0 && Math.max(image.width, image.height) < largest * 0.9;
 };
 
-// Renders `image` with the editor's settings at full size, draws the `markup` on top, and encodes
-// it.
 export async function renderImage(
   image: ImageBitmap,
   state: AdjustState,
@@ -199,7 +192,6 @@ export async function renderImage(
   }
 }
 
-// The copy: the photo with the editor's settings and the markup, at full size.
 export async function exportAdjusted(
   asset: AssetResponseDto,
   state: AdjustState,

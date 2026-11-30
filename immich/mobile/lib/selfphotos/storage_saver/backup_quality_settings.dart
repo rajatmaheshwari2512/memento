@@ -1,4 +1,3 @@
-// SelfPhotos Storage saver: the Backup quality group in the app's backup settings.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,7 +13,6 @@ import 'package:immich_ui/immich_ui.dart';
 
 final backupQualityProvider = FutureProvider.autoDispose<BackupQuality>((ref) => const StorageSaverService().quality());
 
-/// Shown while the admin switch is on.
 class MementoBackupQualitySettings extends HookConsumerWidget {
   const MementoBackupQualitySettings({super.key});
 

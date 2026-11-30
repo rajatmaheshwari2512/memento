@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# SelfPhotos Adjust's Markup.
 # python3 -I markup-parity.py adjust-markup.json \
 #   npx prettier --write markup-parity.json   (from web/)
 import json, math, struct, sys

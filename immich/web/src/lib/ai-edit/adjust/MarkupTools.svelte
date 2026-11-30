@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust's Markup tab. -->
 <script lang="ts">
   import type { MarkupEditor, MarkupShapeKind, MarkupTool } from '#lib/ai-edit/adjust/markup-editor.svelte.ts';
   import { MARKUP_COLOURS, MARKUP_SIZES, TEXT } from '#lib/ai-edit/adjust/markup.ts';

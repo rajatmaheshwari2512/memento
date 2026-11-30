@@ -1,4 +1,3 @@
-// SelfPhotos themed memories.
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -11,10 +10,8 @@ const _timeout = Duration(seconds: 10);
 
 Map<String, String> _known = const {};
 
-/// Memento's title for this memory, if it made it.
 String? mementoMemoryLabel(String memoryId) => _known[memoryId];
 
-/// Where the titles come from.
 final memoryLabelsSourceProvider = Provider<Future<Map<String, String>> Function()>((_) => _fromService);
 
 Future<Map<String, String>> _fromService() async {
@@ -47,10 +44,8 @@ class MemoryLabelsNotifier extends Notifier<Map<String, String>> {
 
 final memoryLabelsProvider = NotifierProvider<MemoryLabelsNotifier, Map<String, String>>(MemoryLabelsNotifier.new);
 
-/// For the providers that load memories: asks for the titles in the background.
 void askForMemoryLabels(Ref ref) => unawaited(ref.read(memoryLabelsProvider.notifier).refresh());
 
-/// As askForMemoryLabels, and runs the provider again when the titles change.
 void watchMemoryLabels(Ref ref) {
   ref.watch(memoryLabelsProvider);
   askForMemoryLabels(ref);

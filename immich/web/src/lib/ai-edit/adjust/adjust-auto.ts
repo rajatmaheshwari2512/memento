@@ -1,10 +1,6 @@
-// SelfPhotos Adjust's Auto: one tap sets the light and colour sliders from the photo itself, from
-// its histogram and average colour.
-
 import settings from '#lib/ai-edit/adjust/adjust-auto.json';
 import type { SliderKey } from '#lib/ai-edit/adjust/adjust-params.ts';
 
-// The sliders Auto sets (the rest keep their values).
 export const AUTO_SLIDERS = [
   'exposure',
   'brightness',
@@ -17,7 +13,6 @@ export const AUTO_SLIDERS = [
 
 export type AutoValues = Record<(typeof AUTO_SLIDERS)[number], number>;
 
-// What Auto sees of a photo.
 export type PhotoStats = {
   low: number;
   median: number;
@@ -102,7 +97,6 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 const toStep = (value: number) => (Math.sign(value) * Math.round(Math.abs(value) * 100)) / 100 + 0;
 
-// The sliders for a photo with these stats.
 export function autoValues(stats: PhotoStats): AutoValues {
   const { exposure: e, contrast: c, brightness: b, shadows: s, highlights: h, warmth: w } = settings;
 

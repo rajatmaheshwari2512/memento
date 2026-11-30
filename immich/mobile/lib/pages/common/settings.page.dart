@@ -126,8 +126,8 @@ class _MobileLayout extends ConsumerWidget {
                 ],
         )
         .toList();
-    settings.add(const MementoMemoriesCard()); // SelfPhotos: themed memories, while switched on
-    settings.add(const MementoAdminCard()); // SelfPhotos: admins only
+    settings.add(const MementoMemoriesCard()); // SelfPhotos
+    settings.add(const MementoAdminCard()); // SelfPhotos
     settings.add(
       SettingsCard(
         icon: Icons.auto_awesome_outlined,
@@ -165,8 +165,8 @@ class _TabletLayout extends HookConsumerWidget {
                   ),
                 ),
               ),
-              const SliverToBoxAdapter(child: MementoMemoriesTile()), // SelfPhotos: themed memories
-              const SliverToBoxAdapter(child: MementoAdminTile()), // SelfPhotos: admins only
+              const SliverToBoxAdapter(child: MementoMemoriesTile()), // SelfPhotos
+              const SliverToBoxAdapter(child: MementoAdminTile()), // SelfPhotos
               SliverToBoxAdapter(
                 child: ListTile(
                   title: Text(context.t.whats_new),

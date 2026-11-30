@@ -18,7 +18,7 @@ final memoryLaneProvider = FutureProvider.autoDispose<List<Memory>>((ref) {
   final timer = Timer(nextMidnight.difference(now) + const Duration(seconds: 5), ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 
-  watchMemoryLabels(ref); // SelfPhotos themed memories: their titles, in the background
+  watchMemoryLabels(ref); // SelfPhotos
   final service = MemoryService(ref.watch(driftProvider).memoryRepository);
   return service.getMemoryLane(userId);
 });
@@ -29,7 +29,7 @@ final allMemoriesProvider = FutureProvider.autoDispose.family<List<Memory>, bool
     return const [];
   }
 
-  askForMemoryLabels(ref); // SelfPhotos themed memories: their titles, in the background
+  askForMemoryLabels(ref); // SelfPhotos
   final service = MemoryService(ref.watch(driftProvider).memoryRepository);
   return service.getAll(userId, onlyFavorites: onlyFavorites);
 });

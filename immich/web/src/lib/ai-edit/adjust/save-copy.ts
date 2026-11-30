@@ -1,6 +1,3 @@
-// SelfPhotos editor: saving a copy (Adjust's, or an AI edit), then waiting until Immich has made
-// its thumbnails.
-
 import { waitForWebsocketEvent, websocketEvents } from '#lib/stores/websocket.ts';
 
 export async function saveCopy(save: () => Promise<{ assetId: string }>): Promise<string> {

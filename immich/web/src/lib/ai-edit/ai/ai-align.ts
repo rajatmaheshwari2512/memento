@@ -1,9 +1,5 @@
-// SelfPhotos AI tools: lining the AI's result up with the photo before pasting.
-
-// A greyscale picture, one value (0–255) per pixel.
 export type Grey = { width: number; height: number; data: Float32Array };
 
-// Where a point of the photo (x and y from 0 to 1) is in the result.
 export type Alignment = {
   scaleX: number;
   offsetX: number;
@@ -22,7 +18,6 @@ const SEARCH = 12;
 const FLAT = 2;
 const MIN_PATCHES = 5;
 
-// The average of the box ±`radius` px around each value.
 export function boxBlur(data: Float32Array, width: number, height: number, radius: number): Float32Array {
   const span = radius * 2 + 1;
   const across = new Float32Array(data.length);
@@ -148,8 +143,6 @@ function nearChange(changed: Grey | null) {
   };
 }
 
-// The alignment of `edited` to `photo` (two pictures of the same size), from patches away from
-// `changed`.
 export function estimateAlignment(photo: Grey, edited: Grey, changed: Grey | null): Alignment | null {
   const [base, result] = [detailOf(photo), detailOf(edited)];
   const { width, height } = base;

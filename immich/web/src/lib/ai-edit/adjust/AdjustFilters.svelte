@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: the Filters tab. -->
 <script lang="ts">
   import AdjustSlider from '#lib/ai-edit/adjust/AdjustSlider.svelte';
   import { FILTERS, initialState, shaderValues } from '#lib/ai-edit/adjust/adjust-params.ts';

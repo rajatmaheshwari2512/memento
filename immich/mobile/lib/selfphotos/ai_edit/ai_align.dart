@@ -1,8 +1,6 @@
-// SelfPhotos AI tools: lining the AI's result up with the photo before pasting.
 import 'dart:math';
 import 'dart:typed_data';
 
-/// A greyscale picture, one value (0–255) per pixel.
 class Grey {
   final int width;
   final int height;
@@ -11,7 +9,6 @@ class Grey {
   const Grey(this.width, this.height, this.data);
 }
 
-/// Where a point of the photo (x and y from 0 to 1) is in the result.
 class AiAlignment {
   final double scaleX;
   final double offsetX;
@@ -35,7 +32,6 @@ const _detail = 4;
 
 int _clamp(int value, int max) => value < 0 ? 0 : (value > max ? max : value);
 
-/// The average of the box ±[radius] px around each value.
 Float32List boxBlur(Float32List data, int width, int height, int radius) {
   final span = radius * 2 + 1;
   final across = Float32List(data.length);
@@ -144,7 +140,6 @@ Grey _detailOf(Grey grey) {
   return (slope, meanS - slope * meanP);
 }
 
-// Whether any of [changed] (above 0) is within [reach] px of (cx, cy).
 bool Function(int cx, int cy, int reach) _nearChange(Grey? changed) {
   if (changed == null) {
     return (_, _, _) => false;
@@ -168,8 +163,6 @@ bool Function(int cx, int cy, int reach) _nearChange(Grey? changed) {
   };
 }
 
-/// The alignment of [edited] to [photo] (two pictures of the same size), from patches away from
-/// [changed].
 AiAlignment? estimateAlignment(Grey photo, Grey edited, Grey? changed) {
   final base = _detailOf(photo);
   final result = _detailOf(edited);

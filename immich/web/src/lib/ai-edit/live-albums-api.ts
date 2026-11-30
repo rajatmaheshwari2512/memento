@@ -1,5 +1,3 @@
-// SelfPhotos live albums: calls to Memento's extras service (memento-extras) at /extras.
-
 import { request } from '#lib/ai-edit/ai-edit-api.ts';
 
 export type LiveAlbum = {
@@ -21,14 +19,12 @@ export type LiveAlbumRules = { include: string[]; exclude: string[]; match: 'any
 
 export const listLiveAlbums = () => request<LiveAlbum[]>('GET', '/live-albums');
 
-// A new album ({ albumName }) or one of yours ({ albumId }).
 export const createLiveAlbum = (target: { albumName: string } | { albumId: string }, rules: LiveAlbumRules) =>
   request<LiveAlbum>('POST', '/live-albums', { ...target, ...rules });
 
 export const updateLiveAlbum = (id: string, rules: LiveAlbumRules) =>
   request<LiveAlbum>('PUT', `/live-albums/${encodeURIComponent(id)}`, rules);
 
-// Stops it adding photos.
 export const deleteLiveAlbum = (id: string) => request<void>('DELETE', `/live-albums/${encodeURIComponent(id)}`, {});
 
 export const checkLiveAlbum = (id: string) =>

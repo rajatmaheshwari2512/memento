@@ -1,5 +1,3 @@
-// SelfPhotos Adjust: what the sliders and filters set, and how they become the shader's values
-// (web/src/lib/ai-edit/adjust/adjust-core.glsl).
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/selfphotos/adjust/adjust_geometry.dart';
 
-/// The sliders, in the order they're shown.
 enum AdjustSlider {
   exposure(Icons.exposure),
   brightness(Icons.brightness_6_outlined),
@@ -36,13 +33,10 @@ enum AdjustSlider {
   };
 }
 
-/// Straighten: the slider's range, in degrees (clockwise is positive).
 const maxAngle = 45.0;
 
 typedef Rgb = (double, double, double);
 
-/// A filter: some sliders, plus two settings only filters use (fade, and colours pushed into the
-/// shadows and highlights).
 class AdjustFilter {
   final String id;
   final Map<AdjustSlider, double> sliders;
@@ -91,7 +85,6 @@ class AdjustFilter {
   };
 }
 
-/// The filters, from the file the web app uses too.
 List<AdjustFilter> parseAdjustFilters(String json) => [
   for (final filter in (jsonDecode(json) as Map<String, Object?>)['filters']! as List)
     AdjustFilter.fromJson(filter as Map<String, Object?>),
@@ -100,7 +93,6 @@ List<AdjustFilter> parseAdjustFilters(String json) => [
 Future<List<AdjustFilter>> loadAdjustFilters() async =>
     parseAdjustFilters(await rootBundle.loadString('assets/selfphotos/adjust-filters.json'));
 
-/// Everything the editor holds.
 @immutable
 class AdjustState {
   final Map<AdjustSlider, double> sliders;
@@ -115,7 +107,6 @@ class AdjustState {
 
   AdjustState withSlider(AdjustSlider slider, double value) => withSliders({slider: value});
 
-  /// [values] set, the other sliders kept.
   AdjustState withSliders(Map<AdjustSlider, double> values) => AdjustState(
     sliders: {...sliders, ...values},
     filter: filter,
@@ -133,7 +124,6 @@ class AdjustState {
   AdjustState withAngle(double value) =>
       AdjustState(sliders: sliders, filter: filter, strength: strength, angle: value, perspective: perspective);
 
-  /// The photo's own corners are no perspective (null).
   AdjustState withPerspective(Quad? corners) => AdjustState(
     sliders: sliders,
     filter: filter,
@@ -142,7 +132,6 @@ class AdjustState {
     perspective: corners == null || isPhotoCorners(corners) ? null : corners,
   );
 
-  /// Nothing changed: no slider moved, no filter, not turned, no perspective.
   bool get isUnchanged => filter == null && angle == 0 && perspective == null && sliders.values.every((v) => v == 0);
 }
 
@@ -155,7 +144,6 @@ class ShaderValues {
   const ShaderValues(this.sliders, this.fade, this.toneShadows, this.toneHighlights);
 }
 
-/// The sliders, plus the filter at its strength.
 ShaderValues shaderValues(AdjustState state, List<AdjustFilter> filters) {
   final filter = filters.where((f) => f.id == state.filter).firstOrNull;
   final strength = filter == null ? 0.0 : state.strength.clamp(0.0, 1.0);

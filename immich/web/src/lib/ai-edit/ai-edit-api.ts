@@ -1,13 +1,8 @@
-// SelfPhotos: calls to Memento's extras service (memento-extras) at /extras on the
-// same domain.
-
 export type AiEditUsage = {
   today: { used: number; limit: number };
   thisMonth: { used: number; limit: number; estimatedCostUsd: number };
 };
 
-// How many more edits can be made today: your daily limit, or everyone's monthly one if that's
-// closer.
 export const editsLeft = ({ today, thisMonth }: AiEditUsage) =>
   Math.max(0, Math.min(today.limit - today.used, thisMonth.limit - thisMonth.used));
 
@@ -15,10 +10,8 @@ export type AiEditCreated = { editId: string; imageUrl: string; usage: AiEditUsa
 
 const BASE = '/extras';
 
-// AiEditError's code when an edit's picture couldn't be loaded (getAiEditImage).
 export const IMAGE_UNAVAILABLE = 'image_unavailable';
 
-// The service's code for a photo too large for AI edits (ai/ai-tools.ts MAX_PHOTO).
 export const PHOTO_TOO_LARGE = 'photo_too_large';
 
 // status 0: the service couldn't be reached.
@@ -43,10 +36,8 @@ export class AiEditError extends Error {
 
 const UNREACHABLE = "Couldn't reach Memento's extras service. Check your connection.";
 
-// A failure's message, to show.
 export const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// `body` goes as JSON, or a Blob as it is (with its own type).
 export async function request<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
@@ -84,7 +75,6 @@ export async function request<T>(
 
 export const getAiEditUsage = () => request<AiEditUsage>('GET', '/limits');
 
-// SelfPhotos feature flags (Administration → Settings → Memento Features).
 export type MementoFlags = {
   gemini: { enabled: boolean; tools: boolean; allow4k: boolean; dailyLimitPerUser: number; monthlyLimitTotal: number };
   liveAlbums: { enabled: boolean };
@@ -127,8 +117,6 @@ export const createAiEdit = async (assetId: string, prompt: string, options: AiE
     photo: options.photo ? await base64(options.photo) : undefined,
   });
 
-// `whole`: an edit of a highlighted area saved as the AI made it, not pasted (the person chose
-// it).
 export const saveAiEdit = (editId: string, whole = false) =>
   request<{ assetId: string }>('POST', `/edits/${encodeURIComponent(editId)}/save`, whole ? { whole: true } : {});
 
@@ -145,7 +133,6 @@ export const reportAlignment = (
   },
 ) => request<void>('POST', `/edits/${encodeURIComponent(editId)}/alignment`, report).catch(() => {});
 
-// An edit of a highlighted area.
 export const saveAiEditArea = (editId: string, image: Blob) =>
   request<{ assetId: string }>('POST', `/edits/${encodeURIComponent(editId)}/save-area`, image);
 
@@ -153,7 +140,6 @@ export const discardAiEdit = (editId: string) => request<void>('DELETE', `/edits
 
 export const aiEditImageUrl = (editId: string) => `${BASE}/edits/${encodeURIComponent(editId)}/image`;
 
-// An edit's picture (the Android app's AiEditService.image).
 export async function getAiEditImage(editId: string): Promise<Blob> {
   let response: Response;
   try {
@@ -169,6 +155,5 @@ export async function getAiEditImage(editId: string): Promise<Blob> {
   return response.blob();
 }
 
-// Adjust (sliders, filters, straighten).
 export const saveAdjustedCopy = (assetId: string, image: Blob) =>
   request<{ assetId: string }>('POST', `/adjust/${encodeURIComponent(assetId)}/save`, image);

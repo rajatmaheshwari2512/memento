@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: Auto, first in the Adjust tab. -->
 <script lang="ts">
   import { autoAdjust, type AutoValues } from '#lib/ai-edit/adjust/adjust-auto.ts';
   import { Button } from '@immich/ui';

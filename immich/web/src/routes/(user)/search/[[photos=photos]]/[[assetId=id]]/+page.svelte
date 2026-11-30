@@ -69,7 +69,7 @@
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchQuery ? JSON.parse(searchQuery) : {});
   let searchTermKeys = $derived(getObjectKeys(terms));
-  // SelfPhotos Ask Photos: a question instead of filters, answered by Memento's extras service.
+  // SelfPhotos
   let askQuestion = $derived((terms as { ask?: string }).ask);
   let askUnderstood = $state<AskUnderstood | null>(null);
   let askCursor: string | undefined;
@@ -148,7 +148,7 @@
     };
 
     try {
-      // SelfPhotos Ask Photos: pages come with the extras service's cursor.
+      // SelfPhotos
       if (askQuestion) {
         if (nextPage === 1) {
           askUnderstood = null;

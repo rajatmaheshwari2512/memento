@@ -1,4 +1,3 @@
-<!-- SelfPhotos Adjust: the Straighten tab, in two modes. -->
 <script lang="ts">
   import AdjustSlider from '#lib/ai-edit/adjust/AdjustSlider.svelte';
   import { MAX_ANGLE } from '#lib/ai-edit/adjust/adjust-params.ts';
@@ -7,7 +6,6 @@
 
   interface Props {
     angle: number;
-    // The Perspective mode is chosen.
     perspective: boolean;
     disabled: boolean;
   }

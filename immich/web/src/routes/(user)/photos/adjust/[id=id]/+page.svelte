@@ -1,5 +1,3 @@
-<!-- SelfPhotos Adjust: light and colour sliders, filters, straighten and markup, saved as a copy -->
-<!-- stacked on the original (the same save as AI Edit). -->
 <script lang="ts">
   import AdjustFilters from '#lib/ai-edit/adjust/AdjustFilters.svelte';
   import AdjustPerspective from '#lib/ai-edit/adjust/AdjustPerspective.svelte';

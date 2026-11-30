@@ -1,5 +1,3 @@
-// SelfPhotos Adjust: Perspective's four corners, on the photo shown whole and unwarped (the same
-// as the web's AdjustPerspective.svelte).
 import 'package:flutter/material.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
@@ -7,10 +5,8 @@ import 'package:immich_mobile/selfphotos/adjust/adjust_geometry.dart';
 import 'package:immich_mobile/widgets/common/immich_toast.dart';
 
 class PerspectiveCorners extends StatefulWidget {
-  /// Where the photo is, inside this widget.
   final Rect photo;
 
-  /// The corners, or null for the photo's own.
   final Quad? corners;
   final bool enabled;
   final ValueChanged<Quad> onChanged;
@@ -23,7 +19,6 @@ class PerspectiveCorners extends StatefulWidget {
     required this.onChanged,
   });
 
-  /// How far from a corner a finger still picks it up.
   static const reach = 48.0;
   static const _magnifier = 112.0;
 

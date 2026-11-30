@@ -1,4 +1,3 @@
-// SelfPhotos AI tools: the presets (our own saved instructions).
 import 'dart:convert';
 import 'dart:math';
 
@@ -18,13 +17,11 @@ class AiTool {
   final AiGroup group;
   final AiHighlight highlight;
 
-  /// Never combined with another tool (Move).
   final bool alone;
 
   /// false: the whole result is used even with a highlight (Move, styles, Auto frame).
   final bool pasteBack;
 
-  /// Needs a few words from the user, added to its instruction (Move: where to).
   final bool ask;
   final String instruction;
 
@@ -48,7 +45,6 @@ class AiTool {
     instruction: json['instruction']! as String,
   );
 
-  /// What's sent: its instruction, with the user's words for a tool that asks.
   String instructionWith(String words) => ask ? '$instruction ${words.trim()}' : instruction;
 
   String label(BuildContext context) => switch (id) {
@@ -67,7 +63,6 @@ class AiTool {
     _ => id,
   };
 
-  /// The hint for a tool that asks for words.
   String askHint(BuildContext context) => switch (id) {
     'move' => context.t.editor_ai_tool_move_ask,
     _ => context.t.editor_ai_describe,
@@ -90,7 +85,6 @@ class AiTool {
   };
 }
 
-/// How a highlighted area is marked for the AI and pasted back (ai_area.dart).
 class AiAreaSettings {
   final int markLongSide;
   final double markQuality;
@@ -100,11 +94,9 @@ class AiAreaSettings {
   final double feather;
   final double shapeTolerance;
 
-  /// Lining the result up (ai_align.dart).
   final int alignLongSide;
   final double maxMisalignment;
 
-  /// The upright photo sent with a highlighted edit (ai_area.dart uprightPhoto).
   final int photoLongSide;
   final double photoQuality;
 
@@ -142,16 +134,12 @@ class AiAreaSettings {
   Color get tintColor => Color.fromARGB(255, tint[0], tint[1], tint[2]);
 }
 
-/// The typed words' length limit: a few words for a tool that asks (Move: where to), more
-/// otherwise.
 const maxAskWords = 150;
 const maxWords = 500;
 
-/// A picture that counts as the photo at full size.
 const fullSizeMinShare = 0.9;
 const fullSizeAspectTolerance = 0.01;
 
-/// Whether [picture] is the photo ([width] × [height] as shown) at full size.
 bool isFullSize(AdjustSize picture, int? width, int? height) {
   if (width == null || height == null || width == 0 || height == 0) {
     return true;
@@ -174,7 +162,6 @@ class AiToolkit {
   final List<AiTool> tools;
   final AiAreaSettings area;
 
-  /// How many tools one edit may combine.
   final int maxSelected;
 
   final int maxMegapixels;
@@ -202,7 +189,6 @@ class AiToolkit {
   static Future<AiToolkit> load() async =>
       AiToolkit.parse(await rootBundle.loadString('assets/selfphotos/ai-tools.json'));
 
-  /// Whether a photo ([width] × [height] as shown) is too large for AI edits.
   bool tooLargeForAi(int? width, int? height) =>
       width != null && height != null && (width * height > maxMegapixels * 1000000 || max(width, height) > maxLongSide);
 
@@ -223,7 +209,6 @@ class AiToolkit {
     return _keptWith(picked, tool).length >= maxSelected ? AiBlock.upTo : null;
   }
 
-  /// [picked] after tapping [tool], in this file's order.
   List<AiTool> toggle(List<AiTool> picked, AiTool tool) {
     if (picked.contains(tool)) {
       return [
@@ -241,7 +226,6 @@ class AiToolkit {
   }
 }
 
-/// Whether Generate can send [picked] and [words].
 bool canGenerate(List<AiTool> picked, String words, {required bool highlighted}) {
   final typed = words.trim().isNotEmpty;
   return (picked.isNotEmpty || typed) &&
@@ -252,7 +236,6 @@ const _severalHeader =
     'Make all of these changes to the photo in one edit. Where an item says to keep something the same, '
     'that means apart from the other changes in this list:';
 
-/// What's sent for the picked [tools] (in ai-tools.json order) and the typed [words].
 String combinedInstruction(List<AiTool> tools, String words) {
   final text = words.trim();
   final items = [
@@ -262,8 +245,6 @@ String combinedInstruction(List<AiTool> tools, String words) {
   return items.length > 1 ? '$_severalHeader\n${items.map((item) => '- $item').join('\n')}' : items.firstOrNull ?? '';
 }
 
-/// A result's label: the picked [tools]' names (in ai-tools.json order), then the [words], joined
-/// with " + "; Move (a tool that asks) with its words after a colon.
 String combinedLabel(List<AiTool> tools, String words, String Function(AiTool tool) nameOf) {
   final text = words.trim();
   return [

@@ -1,5 +1,3 @@
-// SelfPhotos themed memories.
-
 import { isThemedMemoriesEnabled, loadMementoFlags } from '#lib/ai-edit/flags.svelte.ts';
 import { getMemoryLabels } from '#lib/ai-edit/memories-api.ts';
 
@@ -9,7 +7,6 @@ const labels = $state<{ byId: Record<string, string> }>({ byId: {} });
 let loadedAt = 0;
 let loading: Promise<void> | undefined;
 
-// Memento's title for this memory, if it made it (and an admin hasn't switched them off since).
 export const memoryLabel = (memoryId: string): string | undefined =>
   isThemedMemoriesEnabled() ? labels.byId[memoryId] : undefined;
 

@@ -1,9 +1,6 @@
-// SelfPhotos Adjust: the Android side of saving a full-size copy
-// (android/.../selfphotos/AdjustImagePlugin.kt): reads the source in parts.
 import 'package:flutter/services.dart';
 import 'package:immich_mobile/selfphotos/adjust/adjust_geometry.dart';
 
-/// Why a save failed on the device.
 class AdjustNativeException implements Exception {
   final String code;
   final String? message;
@@ -29,7 +26,6 @@ class AdjustNative {
 
   static Map<String, int> _rect(AdjustRect r) => {'x': r.x, 'y': r.y, 'width': r.width, 'height': r.height};
 
-  /// Opens the source photo; returns its upright size.
   Future<AdjustSize> open(String path) async {
     final size = (await _call<Map<Object?, Object?>>('open', {'path': path}))!;
     return AdjustSize(size['width']! as int, size['height']! as int);
@@ -44,10 +40,8 @@ class AdjustNative {
   /// A rendered tile (RGBA, premultiplied), copied into its place in the output.
   Future<void> write(AdjustRect tile, Uint8List pixels) => _call<void>('write', {..._rect(tile), 'pixels': pixels});
 
-  /// Encodes the output to [path] as a JPEG (or PNG).
   Future<void> encode(String path, {required bool png, int quality = 92}) =>
       _call<void>('encode', {'path': path, 'png': png, 'quality': quality});
 
-  /// Frees the source and the output.
   Future<void> close() => _call<void>('close');
 }

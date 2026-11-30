@@ -9,7 +9,7 @@ import 'package:intl/intl.dart';
 
 /// [asset] adds the age at that asset to birthday titles
 String getMemoryTitle(Translations t, Memory memory, {RemoteAsset? asset, bool preferDate = false}) =>
-    mementoMemoryLabel(memory.id) ?? // SelfPhotos themed memories: Memento's own title
+    mementoMemoryLabel(memory.id) ?? // SelfPhotos
     switch (memory.type) {
       MemoryTypeEnum.onThisDay =>
         preferDate

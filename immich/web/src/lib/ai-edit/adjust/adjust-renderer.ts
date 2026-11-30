@@ -1,6 +1,3 @@
-// SelfPhotos Adjust: runs the shared shader (adjust-core.glsl) with WebGL2, for the live preview,
-// the filter thumbnails and the tiles of the full-size render.
-
 import core from '#lib/ai-edit/adjust/adjust-core.glsl?raw';
 import { IDENTITY, framing, type Quad, type Rect, type Size } from '#lib/ai-edit/adjust/adjust-geometry.ts';
 import type { ShaderValues } from '#lib/ai-edit/adjust/adjust-params.ts';
@@ -42,8 +39,6 @@ const FLOATS = [
 
 export class AdjustUnsupportedError extends Error {}
 
-// One render: which part of the output to draw (the canvas is that size), from which part of the
-// source the texture holds.
 export type RenderJob = {
   values: ShaderValues;
   degrees: number;

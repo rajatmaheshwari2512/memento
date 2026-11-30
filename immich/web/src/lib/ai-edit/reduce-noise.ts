@@ -1,5 +1,3 @@
-// SelfPhotos Reduce noise for videos: the "Reduce noise" button in the video viewer.
-
 import { AiEditError, errorMessage, request } from '#lib/ai-edit/ai-edit-api.ts';
 import { isReduceNoiseEnabled, loadMementoFlags } from '#lib/ai-edit/flags.svelte.ts';
 import { Route } from '#lib/route.ts';
@@ -8,7 +6,6 @@ import { mdiWaveform } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 import { goto } from '$app/navigation';
 
-// What the service says about a job (memento-extras src/types/reduce-noise.types.ts).
 export type ReduceNoiseJob = {
   jobId: string;
   state: 'queued' | 'running' | 'done' | 'failed';
@@ -34,8 +31,6 @@ type Target = {
   isOwner: boolean;
 };
 
-// Whether Reduce noise can work on this video (the service checks the same, and its length and
-// size).
 export const canReduceNoise = (target: Target | undefined): target is Target =>
   isReduceNoiseEnabled() && !!target && target.isOwner && target.isVideo && !target.isTrashed;
 
@@ -73,7 +68,6 @@ async function follow(job: ReduceNoiseJob, pollMs: number, giveUpMs: number): Pr
   return job;
 }
 
-// Starts cleaning the video's sound and follows it to the end, with a message at each step.
 export async function reduceNoise(
   $t: MessageFormatter,
   assetId: string,
@@ -118,7 +112,6 @@ export async function reduceNoise(
   }
 }
 
-// The button in the video viewer: your own videos only, while an admin has it switched on.
 export const getReduceNoiseAction = ($t: MessageFormatter, target: Target | undefined): ActionItem => {
   void loadMementoFlags();
   return {

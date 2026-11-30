@@ -90,7 +90,7 @@ class _ImmichLogoWithText extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedOpacity(
     opacity: IconTheme.of(context).opacity ?? 1,
     duration: kThemeChangeDuration,
-    // SelfPhotos: the Memento logo as a PNG.
+    // SelfPhotos
     child: Image.asset(
       context.isDarkTheme ? 'assets/immich-logo-inline-dark.png' : 'assets/immich-logo-inline-light.png',
       height: 40,
