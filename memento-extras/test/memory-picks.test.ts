@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FESTIVALS } from "../src/constants/memories.constants.ts";
 import {
-  animationFrames, chooseMoment, evenly, isScreenshotOrDocument, pickPerYear, pickPhotos, thenAndNowPhotos, usable, yearsOf,
+  animationFrames, chooseMoment, evenly, isScreenshotOrDocument, pickPerYear, pickPhotos, pickThenAndNow, thenAndNowPhotos, usable, yearsOf,
 } from "../src/services/memory-picks.service.ts";
 import {
   activeThreshold, bigDayThreshold, calendarPlans, chooseSpotlight, chooseTopics, duePlans, eventAround, festivalDays, festivalOn, findHome, findTrips,
@@ -504,7 +504,7 @@ test("a festival's photos: about the same from each year, caption mentions first
   assert.deepEqual(pickPerYear(year(2021, 5), 4, { avoid: none, never: none }), [], "fewer than 6 in all");
 });
 
-test("then and now's photos: the person clearly in them, from their earliest and latest years", () => {
+test("then and now's photos: the person clearly in them", () => {
   const mom = { id: "mom", named: true };
   const at = (day: string, people: Candidate["people"]) => photo({ takenAt: Date.parse(`${day}T06:00:00Z`), people });
   const early = [at("2015-01-01", [mom]), at("2015-02-01", [mom, { id: "dad", named: true }]), at("2015-03-01", [mom, { id: "x", named: false }])];
@@ -512,8 +512,23 @@ test("then and now's photos: the person clearly in them, from their earliest and
   const middle = at("2018-01-01", [mom]);
   const late = [at("2026-01-01", [mom]), at("2026-02-01", [mom])];
   const ids = thenAndNowPhotos([...early, crowd, middle, ...late, at("2026-03-01", [])], "mom").map((c) => c.id);
-  assert.deepEqual(ids, [...early, ...late].map((c) => c.id), "at most 2 named people, and her in it; not the years between");
-  assert.deepEqual(thenAndNowPhotos([at("2022-01-01", [mom]), at("2026-01-01", [mom])], "mom"), [], "4 years apart");
+  assert.deepEqual(ids, [...early, middle, ...late].map((c) => c.id), "at most 2 named people, and her in it");
+});
+
+test("then and now: the earliest and latest years with at least 3 good moments, not a nearly empty first year", () => {
+  const mom = { id: "mom", named: true };
+  const year = (y: number, count: number) =>
+    Array.from({ length: count }, (_, i) => photo({ takenAt: Date.parse(`${y}-0${1 + (i % 9)}-1${i % 9}T06:00:00Z`), people: [mom] }));
+  const options = { avoid: new Set<string>(), never: new Set<string>(), quality: new Map() };
+  const sparse = [...year(2003, 2), ...year(2004, 1), ...year(2005, 5), ...year(2009, 6), ...year(2026, 8)];
+  const picked = pickThenAndNow(sparse, options);
+  assert.deepEqual([...new Set(picked.map((c) => c.day.slice(0, 4)))], ["2005", "2026"], "2003 and 2004 have too few");
+  assert.equal(picked.length, 8, "4 from each");
+  assert.deepEqual(pickThenAndNow([...year(2003, 2), ...year(2022, 5), ...year(2026, 8)], options), [], "the good years are 4 apart");
+  assert.deepEqual(pickThenAndNow([...year(2015, 8)], options), [], "one good year");
+  const clips = year(2006, 3).map((c, i) => (i < 2 ? { ...c, isImage: false, durationMs: 5000 } : c));
+  const withClips = pickThenAndNow([...clips, ...year(2009, 6), ...year(2026, 8)], options);
+  assert.deepEqual([...new Set(withClips.map((c) => c.day.slice(0, 4)))], ["2009", "2026"], "2006 gives 1 photo once its clips are left out");
 });
 
 test("revisit the moment: one favourite or 5-star, both first, then the sharpest; never one used", () => {
@@ -572,12 +587,16 @@ test("lazy pairs: together's plans go where the rotation reaches together", () =
   assert.equal(togetherSlot([plan("month")], history()), 1, "nothing after it: at the end");
 });
 
-test("a person's days: this month in each earlier year (over the years), the first and last years (then and now)", () => {
+test("a person's days: this month in each earlier year (over the years), the first 5 and last 3 years (then and now)", () => {
   const didi = named("didi", [["2019-12", 2], ["2021-12", 3], ["2024-05", 4], ["2026-12", 5]]);
   assert.deepEqual(personDays({ theme: "over_the_years", key: "o", person: didi, month: "2026-12" }), [
     { first: "2019-12-01", last: "2019-12-31" }, { first: "2021-12-01", last: "2021-12-31" },
   ]);
   assert.deepEqual(personDays({ theme: "then_and_now", key: "t", person: didi }), [
-    { first: "2019-01-01", last: "2019-12-31" }, { first: "2026-01-01", last: "2026-12-31" },
+    { first: "2019-01-01", last: "2019-12-31" }, { first: "2021-01-01", last: "2021-12-31" },
+    { first: "2024-01-01", last: "2024-12-31" }, { first: "2026-01-01", last: "2026-12-31" },
   ]);
+  const long = named("long", Array.from({ length: 12 }, (_, i) => [`${2010 + i}-06`, 5] as [string, number]));
+  assert.deepEqual(personDays({ theme: "then_and_now", key: "t", person: long }).map((s) => s.first.slice(0, 4)),
+    ["2010", "2011", "2012", "2013", "2014", "2019", "2020", "2021"]);
 });

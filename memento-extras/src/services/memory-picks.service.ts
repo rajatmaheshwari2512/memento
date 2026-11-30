@@ -153,13 +153,22 @@ export function pickPerYear(candidates: Candidate[], perYear: number, options: O
   return chosen.length < PICK.minCount ? [] : chosen.sort((a, b) => a.takenAt - b.takenAt).map(unscored);
 }
 
-// Then and now: the photos of `personId` among at most THEN_AND_NOW.maxNamed named people, from the earliest and the latest year of those; none if those years are under THEN_AND_NOW.minYearsApart apart.
+// Then and now: the photos of `personId` among at most THEN_AND_NOW.maxNamed named people.
 export function thenAndNowPhotos(candidates: Candidate[], personId: string): Candidate[] {
-  const clear = candidates.filter((c) => c.people.some((p) => p.id === personId) && c.people.filter((p) => p.named).length <= THEN_AND_NOW.maxNamed);
-  const years = clear.map((c) => Number(c.day.slice(0, 4)));
-  if (years.length === 0 || Math.max(...years) - Math.min(...years) < THEN_AND_NOW.minYearsApart) return [];
-  const ends = new Set([String(Math.min(...years)), String(Math.max(...years))]);
-  return clear.filter((c) => ends.has(c.day.slice(0, 4)));
+  return candidates.filter((c) => c.people.some((p) => p.id === personId) && c.people.filter((p) => p.named).length <= THEN_AND_NOW.maxNamed);
+}
+
+// Then and now's photos: THEN_AND_NOW.perYear from the earliest and the latest year with at least THEN_AND_NOW.minPerYear good moments; none if those years are under THEN_AND_NOW.minYearsApart apart.
+export function pickThenAndNow(candidates: Candidate[], options: Omit<PickOptions, "count" | "start" | "end">): Candidate[] {
+  const years = new Map<string, Scored[]>();
+  for (const c of bestOfMoments(candidates, options)) years.set(c.day.slice(0, 4), [...(years.get(c.day.slice(0, 4)) ?? []), c]);
+  const picks = new Map([...years].map(([y, year]) =>
+    [y, spread(year, { count: THEN_AND_NOW.perYear, start: Math.min(...year.map((c) => c.takenAt)), end: Math.max(...year.map((c) => c.takenAt)) + 1 })]));
+  const good = [...picks].filter(([, picked]) => picked.length >= THEN_AND_NOW.minPerYear).map(([y]) => y).sort();
+  const [then, now] = [good[0], good.at(-1)];
+  if (!then || !now || Number(now) - Number(then) < THEN_AND_NOW.minYearsApart) return [];
+  const chosen = [...picks.get(then)!, ...picks.get(now)!];
+  return chosen.length < PICK.minCount ? [] : chosen.sort((a, b) => a.takenAt - b.takenAt).map(unscored);
 }
 
 // Revisit the moment: the one photo or clip to show, or [] if none can be used. Favourites and 5-star ones first (both before either), the sharpest measured of those;

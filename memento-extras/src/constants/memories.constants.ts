@@ -104,8 +104,8 @@ export const TOPICS: readonly Topic[] = [
 // The same person again after `personCooldownDays`; never within `birthdayDays` of their birthday, nor within `spotlightDays` of their Spotlight.
 export const OVER_THE_YEARS = { minYears: 3, minPhotos: 8, personCooldownDays: 120, birthdayDays: 7, spotlightDays: 30, count: 15 };
 
-// Then and now ("Mom, then and now"): `perYear` photos from the person's earliest year and from their latest, each with them in it among at most `maxNamed` named people; the two years at least `minYearsApart`. Each person at most once in `personCooldownDays`.
-export const THEN_AND_NOW = { minYearsApart: 5, perYear: 4, maxNamed: 2, personCooldownDays: 365 };
+// Then and now ("Mom, then and now"): `perYear` photos from the person's earliest and latest years that each have at least `minPerYear` good ones (read from their first `earlyYears` and last `lateYears` years with photos), each with them in it among at most `maxNamed` named people; the two years at least `minYearsApart`. Each person at most once in `personCooldownDays`.
+export const THEN_AND_NOW = { minYearsApart: 5, perYear: 4, minPerYear: 3, earlyYears: 5, lateYears: 3, maxNamed: 2, personCooldownDays: 365 };
 
 // Together ("Mom & Dad"): two named people in at least `minPhotos` photos together, counted on the photos of the `people` most-photographed named people (at most `pages` of 1,000 each). A pair again after `pairCooldownDays`.
 export const TOGETHER = { minPhotos: 20, pairCooldownDays: 60, people: 20, pages: 2, count: 15 };

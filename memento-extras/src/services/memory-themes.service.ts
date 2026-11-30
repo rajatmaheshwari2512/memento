@@ -360,14 +360,15 @@ export function togetherSlot(plans: Plan[], history: History): number {
   return at < 0 ? plans.length : at;
 }
 
-// The days a person's photos are read from: this calendar month in each earlier year with photos of them (over the years), or their earliest and latest years (then and now).
+// The days a person's photos are read from: this calendar month in each earlier year with photos of them (over the years), or their first THEN_AND_NOW.earlyYears and last THEN_AND_NOW.lateYears years with photos (then and now).
 export function personDays(plan: Extract<Plan, { theme: "over_the_years" | "then_and_now" }>): Span[] {
   const months = plan.person.months.map((m) => m.month);
   if (plan.theme === "over_the_years") {
     return months.filter((m) => m.slice(5) === plan.month.slice(5) && m < plan.month.slice(0, 4)).sort()
       .map((m) => ({ first: firstOfMonth(m), last: lastOfMonth(m) }));
   }
-  const years = [...new Set([months.toSorted()[0]!.slice(0, 4), months.toSorted().at(-1)!.slice(0, 4)])];
+  const all = [...new Set(months.map((m) => m.slice(0, 4)))].sort();
+  const years = [...new Set([...all.slice(0, THEN_AND_NOW.earlyYears), ...all.slice(-THEN_AND_NOW.lateYears)])];
   return years.map((y) => ({ first: `${y}-01-01`, last: `${y}-12-31` }));
 }
 

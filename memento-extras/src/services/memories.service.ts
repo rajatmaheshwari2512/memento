@@ -14,7 +14,7 @@ import { ensureKey, keyProblem, readKey } from "./memory-key.service.ts";
 import {
   candidatesForDays, candidatesForIds, candidatesForPerson, loadAllCounts, loadPairs, loadRecent, loadSpotlightPeople, standoutIds,
 } from "./memory-library.service.ts";
-import { chooseMoment, pickPerYear, pickPhotos, score, thenAndNowPhotos, usable, yearsOf } from "./memory-picks.service.ts";
+import { chooseMoment, pickPerYear, pickPhotos, pickThenAndNow, score, thenAndNowPhotos, usable, yearsOf } from "./memory-picks.service.ts";
 import { type QualityBudget, runBudget, qualityFor } from "./memory-quality.service.ts";
 import {
   calendarPlans, duePlans, labelFor, memoryDates, momentEvents, pastBigDayDue, peoplePlans, personDays, type Span, spotlightDue, togetherPlans, togetherSlot, topicDue,
@@ -116,8 +116,11 @@ async function candidatesFor(cred: Credential, userId: string, plan: Plan, topic
     case "spotlight": return candidatesForPerson(cred, userId, plan.person.id);
     case "topic": return candidatesForIds(cred, userId, topicPhotos.get(plan.topic.id) ?? []);
     case "over_the_years": return candidatesForPerson(cred, userId, plan.person.id, { days: { spans: personDays(plan), timeZone: config.timeZone } });
-    case "then_and_now":
-      return thenAndNowPhotos(await candidatesForPerson(cred, userId, plan.person.id, { days: { spans: personDays(plan), timeZone: config.timeZone } }), plan.person.id);
+    case "then_and_now": {
+      const found: Candidate[] = [];
+      for (const span of personDays(plan)) found.push(...await candidatesForPerson(cred, userId, plan.person.id, { days: { spans: [span], timeZone: config.timeZone } }));
+      return thenAndNowPhotos(found, plan.person.id);
+    }
     case "together": return candidatesForPerson(cred, userId, plan.pair.a.id, { with: plan.pair.b.id });
     case "moment": {
       const ever = recentlyUsed(userId, "");
@@ -173,10 +176,7 @@ function pick(plan: Plan, all: Candidate[], options: Omit<PickOptions, "count" |
       const chosen = pickPerYear(all, Math.ceil(OVER_THE_YEARS.count / yearsOf(all)), options);
       return yearsOf(chosen) >= OVER_THE_YEARS.minYears ? chosen : [];
     }
-    case "then_and_now": {
-      const chosen = pickPerYear(all, THEN_AND_NOW.perYear, options);
-      return yearsOf(chosen) === 2 ? chosen : [];
-    }
+    case "then_and_now": return pickThenAndNow(all, options);
     case "festival": {
       const chosen = pickPerYear(all, Math.ceil(FESTIVAL.count / yearsOf(all)), options);
       return yearsOf(chosen) >= FESTIVAL.minYears ? chosen : [];

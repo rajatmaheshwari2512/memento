@@ -757,7 +757,7 @@ morning.
 | Memory | Title | Photos | Rules |
 | --- | --- | --- | --- |
 | Person over the years | "Didi in December" | A named person in this calendar month in earlier years, about the same number from each year | Photos in 3 or more earlier years and at least 8 of them. The same person at most every 120 days, not within 7 days of their birthday (Immich's birthday memory), not someone who had a Spotlight in the last 30 days. |
-| Then and now | "Mom, then and now" | About 4 good photos from the person's earliest year and 4 from their latest, each with the person and at most 2 other named people | At least 5 years apart. Each person at most once a year. |
+| Then and now | "Mom, then and now" | 4 good photos from the earliest year and 4 from the latest year that each have at least 3 good photos of the person (looked for in their first 5 and last 3 years with photos), each with the person and at most 2 other named people | At least 5 years apart. Each person at most once a year. |
 | Together | "Mom & Dad" | The best photos with both people in them, across the years | 20 or more photos together. A pair at most every 60 days. |
 | Revisit the moment | "Revisit the moment" | One photo or short clip, at least a year old, never used in a memory before | Favourites and 5-star first. Otherwise the best photo of an older busy-day event (over a year old, never shown, none of its photos used in the last year; at most 3 events tried). At most once a week. |
 
@@ -785,6 +785,7 @@ that morning.
 | --- | --- | --- |
 | Years needed for "over the years" | 3 earlier years, 8 photos | Judgment. |
 | "Then and now" gap | 5 years | Judgment. |
+| Good photos needed in a "then" or "now" year | 3 | **Measured:** on the test library, a person's first year with any photo had 4 small old photos, which came down to one or two after the picker, so that year can't be "then". |
 | Photos together for a pair | 20 | Judgment. |
 | Rest periods | person 120 days, pair 60 days, then-and-now a year, moment a week | Judgment, in line with Spotlight's 120 days. |
 | Revisit the moment, fallback | best photo of an older event | **Measured:** the test library had 2 favourites and no 5-star photos over a year old, so favourites alone would run out in two weeks. |
