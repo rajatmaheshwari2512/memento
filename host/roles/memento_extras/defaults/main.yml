@@ -61,8 +61,8 @@ memento_extras_reader_sha256:
 memento_extras_reader_model: ""
 memento_extras_reader_memory: 768m
 
-memento_extras_memory: 512m
-memento_extras_node_heap_mb: 384
+memento_extras_memory: 1g
+memento_extras_node_heap_mb: 768
 memento_extras_creations_memory: 1g
 memento_extras_creations_cpus: "1.5"
 memento_extras_creations_tmpfs: 64m

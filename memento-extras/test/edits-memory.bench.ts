@@ -84,7 +84,7 @@ async function oneRun(kind: "whole" | "area", n: number, immichUrl: string, gemi
     IMMICH_URL: immichUrl, GEMINI_URL: geminiUrl, GEMINI_API_KEY: "test-key-not-real", DATA_DIR: dataDir,
     DAILY_LIMIT_PER_USER: "10000", MONTHLY_LIMIT_TOTAL: "10000", LIMITS_TIMEZONE: "UTC",
     MEMORIES_CHECK_SECONDS: "0", CREATIONS_CHECK_SECONDS: "0", LIVE_ALBUMS_INTERVAL_SECONDS: "100000",
-    NODE_OPTIONS: [PROD_HEAP ? "--max-old-space-size=256 --max-semi-space-size=1" : "", process.env.SERVICE_NODE_OPTIONS ?? ""].join(" ").trim(),
+    NODE_OPTIONS: [PROD_HEAP ? "--max-old-space-size=768 --max-semi-space-size=1" : "", process.env.SERVICE_NODE_OPTIONS ?? ""].join(" ").trim(),
   });
   await service.start();
   const pid = service.pid!;
