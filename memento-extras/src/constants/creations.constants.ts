@@ -25,6 +25,9 @@ export const ANIMATION = { minFrames: LIMITS.animationFrames.min, maxFrames: LIM
 // Once a week, on WEEKLY.weekday's run (local time), the week's best memory gets one collage, one recap video, one animation and one cinematic photo per person, in a memory card of their own (CARD_SHOW_DAYS).
 export const WEEKLY = { weekday: 0, days: 7 }; // Sunday (0 = Sunday … 6 = Saturday); memories of the last 7 days
 
+// Creations never use photos from the days of a memory that got creations in the last `days`.
+export const USED_EVENTS = { days: 182 };
+
 // Which memory is the week's best: by theme first, then by how good its photos are.
 export const THEME_RANK: Record<Theme, number> = { trip: 4, big_day: 3, month: 2, spotlight: 1, topic: 0 };
 

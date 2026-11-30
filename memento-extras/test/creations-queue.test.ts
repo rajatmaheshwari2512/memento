@@ -119,14 +119,14 @@ test("an animation: the event's best burst from the memory's first photo on, dat
   assert.deepEqual(itemsFor("animation", memory).map((c) => c.id), frames.map((c) => c.id), "not the favourite burst before the first photo");
   assert.deepEqual(itemsFor("animation", { ...memory, library: chosen }), [], "no burst");
   const m = memory_(user);
-  proposeCreations(user, m, "trip", memory, 0);
+  proposeCreations(user, m, "trip", memory, 0, "2026-11-08");
   const row = database().prepare("SELECT kind, inputs FROM creation_jobs WHERE themed_memory_id = ? AND kind = 'animation'").get(m) as { inputs: string };
   const inputs = JSON.parse(row.inputs);
   assert.deepEqual(inputs.items.map((i: any) => i.id), frames.map((c) => c.id));
   assert.equal(inputs.stamp.utc, new Date(start).toISOString(), "at the burst, not before the memory");
   assert.deepEqual(inputs.stamp.gps, { lat: 15.5, lon: 73.8 });
   assert.deepEqual((database().prepare("SELECT kind FROM creation_jobs WHERE themed_memory_id = ? ORDER BY id").all(m) as any[]).map((r) => r.kind), ["collage", "animation", "cinematic"], "six photos: no recap");
-  proposeCreations(user, memory_(user, "spotlight"), "spotlight", memory, 0);
+  proposeCreations(user, memory_(user, "spotlight"), "spotlight", memory, 0, "2026-11-08");
   assert.ok(!(database().prepare("SELECT kind FROM creation_jobs WHERE user_id = ?").all(user) as any[]).some((r, i) => i >= 2 && r.kind === "animation"), "a Spotlight gets none");
 });
 
@@ -144,7 +144,7 @@ test("a cinematic photo: the memory's best photo of one or two people (else its 
   assert.deepEqual(itemsFor("cinematic", { ...memory, chosen: [crowd, nobody] }).map((c) => c.id), [crowd.id], "no one alone: the best photo");
   assert.deepEqual(itemsFor("cinematic", { ...memory, chosen: [clip] }), [], "never a video");
   const m = memory_(user, "spotlight");
-  proposeCreations(user, m, "spotlight", memory, 0);
+  proposeCreations(user, m, "spotlight", memory, 0, "2026-11-08");
   const row = database().prepare("SELECT inputs FROM creation_jobs WHERE themed_memory_id = ? AND kind = 'cinematic'").get(m) as { inputs: string };
   const inputs = JSON.parse(row.inputs);
   assert.deepEqual(inputs.items, [{ id: best.id, image: true }]);
@@ -152,7 +152,7 @@ test("a cinematic photo: the memory's best photo of one or two people (else its 
   assert.deepEqual(inputs.stamp.gps, { lat: 15.5, lon: 73.8 });
   const nowhere = photo({ people: [mom] });
   const m2 = memory_(user);
-  proposeCreations(user, m2, "trip", { chosen: [photo({ lat: 48.85, lon: 2.35 }), nowhere], quality: new Map() }, 0);
+  proposeCreations(user, m2, "trip", { chosen: [photo({ lat: 48.85, lon: 2.35 }), nowhere], quality: new Map() }, 0, "2026-11-08");
   const stampOf = (kind: string) => JSON.parse((database().prepare("SELECT inputs FROM creation_jobs WHERE themed_memory_id = ? AND kind = ?").get(m2, kind) as { inputs: string }).inputs).stamp;
   assert.equal(stampOf("cinematic").gps, null);
   assert.deepEqual(stampOf("collage").gps, { lat: 48.85, lon: 2.35 }, "a collage: the memory's first place");
@@ -166,14 +166,14 @@ test("weekly: memories only propose; Sunday gives the week's best memory (theme 
   const trip = memory(user, "trip:b", "2026-11-05", "trip", 3);
   const betterTrip = memory(user, "trip:c", "2026-11-06", "trip", 4);
   const old = memory(user, "trip:d", "2026-10-20", "trip", 9);
-  for (const m of [bigDay, trip, betterTrip, old]) proposeCreations(user, m, "trip", { chosen: photos, quality: new Map() }, 0);
+  for (const m of [bigDay, trip, betterTrip, old]) proposeCreations(user, m, "trip", { chosen: photos, quality: new Map() }, 0, "2026-11-08");
   assert.deepEqual(states(user), Array(12).fill("proposed"), "a collage, a recap and a cinematic photo each");
   assert.equal(queueWeekly(user, "2026-11-07"), 0, "Saturday: nothing");
   assert.equal(queueWeekly(user, "2026-11-08"), 3, "Sunday: one collage, one recap, one cinematic photo");
   assert.deepEqual(states(user), [...Array(6).fill("skipped"), "queued", "queued", "queued", ...Array(3).fill("skipped")], "the better trip's; a big day ranks below a trip");
   const card = database().prepare("SELECT themed_memory_id, week, status FROM creation_cards WHERE user_id = ?").get(user);
   assert.deepEqual({ ...card as object }, { themed_memory_id: betterTrip, week: "2026-11-08", status: "waiting" });
-  proposeCreations(user, memory(user, "trip:e", "2026-11-09"), "trip", { chosen: photos, quality: new Map() }, 0);
+  proposeCreations(user, memory(user, "trip:e", "2026-11-09"), "trip", { chosen: photos, quality: new Map() }, 0, "2026-11-08");
   assert.equal(queueWeekly(user, "2026-11-10", true), 0, "asked again within the week");
   assert.equal(queueWeekly(user, "2026-11-15"), 3, "next Sunday");
 });
@@ -181,7 +181,7 @@ test("weekly: memories only propose; Sunday gives the week's best memory (theme 
 test("nothing proposed for someone who turned creations off; a full queue takes no more", () => {
   const off = randomUUID();
   setCreationsChoice(off, false);
-  proposeCreations(off, memory(off, "trip:x", "2026-11-05"), "trip", { chosen: Array.from({ length: 6 }, () => photo()), quality: new Map() }, 0);
+  proposeCreations(off, memory(off, "trip:x", "2026-11-05"), "trip", { chosen: Array.from({ length: 6 }, () => photo()), quality: new Map() }, 0, "2026-11-08");
   assert.deepEqual(states(off), []);
 
   const busy = randomUUID();
@@ -192,7 +192,32 @@ test("nothing proposed for someone who turned creations off; a full queue takes 
       "INSERT INTO creation_jobs (user_id, themed_memory_id, kind, inputs, state, rank, next_at, created_at, updated_at) VALUES (?, ?, 'collage', '{}', 'queued', 0, ?, ?, ?)",
     ).run(busy, memory(busy, `trip:q${i}`, "2026-10-01"), now, now, now);
   }
-  proposeCreations(busy, memory(busy, "trip:new", "2026-11-05"), "trip", { chosen: Array.from({ length: 6 }, () => photo()), quality: new Map() }, 0);
+  proposeCreations(busy, memory(busy, "trip:new", "2026-11-05"), "trip", { chosen: Array.from({ length: 6 }, () => photo()), quality: new Map() }, 0, "2026-11-08");
   assert.equal(queueWeekly(busy, "2026-11-08"), 0, "six waiting already");
   assert.equal(states(busy).at(-1), "proposed");
+});
+
+test("creations leave out photos from the days of a memory that got creations in the last 6 months", () => {
+  const user = randomUUID();
+  setCreationsChoice(user, true);
+  const on = (day: string, count: number) =>
+    Array.from({ length: count }, (_, i) => photo({ takenAt: Date.parse(`${day}T06:00:00Z`) + i * 600_000, localDateTime: `${day}T11:30:00.000Z`, day }));
+  const used = memory(user, "day:2025-07-03", "2026-11-22", "big_day");
+  database().prepare("UPDATE themed_memories SET first_day = '2025-07-03', last_day = '2025-07-05' WHERE id = ?").run(used);
+  database().prepare("INSERT INTO creation_cards (user_id, themed_memory_id, week, status, created_at, updated_at) VALUES (?, ?, '2026-11-22', 'created', 'x', 'x')").run(user, used);
+
+  const sameEvent = memory(user, "spotlight:a", "2026-11-29", "spotlight");
+  proposeCreations(user, sameEvent, "spotlight", { chosen: on("2025-07-04", 12), quality: new Map() }, 0, "2026-11-29");
+  assert.deepEqual(states(user), [], "all from that event: nothing");
+
+  const mixed = memory(user, "spotlight:b", "2026-11-29", "spotlight");
+  const away = [...on("2025-07-06", 6), ...on("2025-07-20", 6)];
+  proposeCreations(user, mixed, "spotlight", { chosen: [...on("2025-07-05", 6), ...away], quality: new Map() }, 0, "2026-11-29");
+  const ids = (database().prepare("SELECT inputs FROM creation_jobs WHERE themed_memory_id = ?").all(mixed) as Array<{ inputs: string }>)
+    .flatMap((r) => JSON.parse(r.inputs).items.map((i: { id: string }) => i.id));
+  assert.ok(ids.length > 0 && ids.every((id: string) => away.some((c) => c.id === id)), "only the photos outside 3–5 July; the day after is fine");
+
+  const later = memory(user, "spotlight:c", "2027-06-01", "spotlight");
+  proposeCreations(user, later, "spotlight", { chosen: on("2025-07-04", 12), quality: new Map() }, 0, "2027-06-01");
+  assert.ok(database().prepare("SELECT 1 FROM creation_jobs WHERE themed_memory_id = ?").get(later), "over 6 months later: allowed again");
 });

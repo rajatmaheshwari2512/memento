@@ -167,7 +167,7 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
     made++;
     for (const c of chosen) avoid.add(c.id);
     const videos = all.filter((c) => !c.isImage && !never.has(c.id) && usable(c, quality.get(c.id)));
-    proposeCreations(userId, published.rowId, plan.theme, { chosen, quality, videos, library, never }, memoryScore);
+    proposeCreations(userId, published.rowId, plan.theme, { chosen, quality, videos, library, never }, memoryScore, day);
     summary.made.push({ memoryId: published.memoryId, theme: plan.theme, label, assets: chosen.length });
   }
 }

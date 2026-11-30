@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { CreationsBusy, CreationsUnreachable, ready, RenderUnsuitable } from "../clients/creations.client.ts";
 import { createMemory, ImmichRefused, ImmichUnreachable } from "../clients/immich.client.ts";
 import { config } from "../config.ts";
-import { AROUND_MS, collageSize, KINDS_FOR, QUEUE, RECAP, RECAP_MOODS, THEME_RANK, TIMEOUT_MS, WEEKLY } from "../constants/creations.constants.ts";
+import { AROUND_MS, collageSize, KINDS_FOR, QUEUE, RECAP, RECAP_MOODS, THEME_RANK, TIMEOUT_MS, USED_EVENTS, WEEKLY } from "../constants/creations.constants.ts";
 import { CARD_SHOW_DAYS } from "../constants/memories.constants.ts";
 import { atomically } from "../db/database.ts";
 import { JobGone, makeCreation } from "./creation-render.service.ts";
@@ -12,10 +12,10 @@ import { getFlags } from "./flags.service.ts";
 import { videosWaiting } from "./reduce-noise.service.ts";
 import { keyProblem, readKey } from "./memory-key.service.ts";
 import { animationFrames, bestSpread, cinematicPhoto } from "./memory-picks.service.ts";
-import { memoryDates } from "./memory-themes.service.ts";
+import { memoryDates, overlaps, type Span } from "./memory-themes.service.ts";
 import {
   cardAssets, cardSince, cardsToFinish, drop, liveWorkIds, markDone, markRunning, nextDue, pickWeek, propose, queuedCount, release,
-  requeueRunning, retryCardLater, retryLater, setCard,
+  requeueRunning, retryCardLater, retryLater, setCard, usedSpans,
 } from "./repositories/creations.repository.ts";
 import { memoryUser } from "./repositories/memories.repository.ts";
 import { fitsBeforeQuiet, rendersMayStart, today } from "./schedule.service.ts";
@@ -224,11 +224,20 @@ export function creationsWanted(userId: string): boolean {
   return getFlags().creations.enabled && memoryUser(userId)?.creations === 1;
 }
 
-// What a new themed memory could get (KINDS_FOR), proposed for Sunday's pick, if creations are wanted.
-export function proposeCreations(userId: string, themedMemoryId: number, theme: Theme, memory: MemoryForCreations, score: number): void {
+// `memory` without photos and videos taken on the days in `spans`.
+export function awayFrom(memory: MemoryForCreations, spans: Span[]): MemoryForCreations {
+  if (spans.length === 0) return memory;
+  const away = (c: Candidate) => !overlaps({ first: c.day, last: c.day }, spans);
+  return { ...memory, chosen: memory.chosen.filter(away), videos: memory.videos?.filter(away), library: memory.library?.filter(away) };
+}
+
+// What a new themed memory could get (KINDS_FOR), proposed for Sunday's pick, if creations are wanted. Photos from the days of memories
+// that got creations in the last USED_EVENTS.days (before the local `day`) are left out.
+export function proposeCreations(userId: string, themedMemoryId: number, theme: Theme, memory: MemoryForCreations, score: number, day: string): void {
   if (!creationsWanted(userId)) return;
+  const fresh = awayFrom(memory, usedSpans(userId, addDays(day, -USED_EVENTS.days)));
   for (const kind of KINDS_FOR[theme]) {
-    const inputs = proposalFor(kind, memory, theme);
+    const inputs = proposalFor(kind, fresh, theme);
     if (inputs) propose(userId, themedMemoryId, kind, inputs, score);
   }
 }

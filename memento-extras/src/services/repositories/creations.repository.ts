@@ -30,6 +30,14 @@ export function cardSince(userId: string, since: string): boolean {
   return database().prepare("SELECT 1 FROM creation_cards WHERE user_id = ? AND week >= ? AND extra = 0").get(userId, since) !== undefined;
 }
 
+// The days of the memories (trips, big days, months) that got this person's creations in a card on or after the local day `since`.
+export function usedSpans(userId: string, since: string): Array<{ first: string; last: string }> {
+  return database().prepare(
+    `SELECT DISTINCT m.first_day AS first, m.last_day AS last FROM creation_cards c JOIN themed_memories m ON m.id = c.themed_memory_id
+     WHERE c.user_id = ? AND c.week >= ? AND c.status IN ('waiting', 'created') AND m.first_day IS NOT NULL AND m.last_day IS NOT NULL`,
+  ).all(userId, since) as Array<{ first: string; last: string }>;
+}
+
 // Memories ranked for the week's creations: theme first (`themeRank`), then how good their
 // photos are, then the newest.
 function ranked<T extends { id: number; theme: Theme; score: number | null }>(memories: T[], themeRank: Record<Theme, number>): T[] {
