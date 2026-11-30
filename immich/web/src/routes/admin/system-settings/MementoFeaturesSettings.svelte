@@ -159,8 +159,8 @@
           >
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
-                title="Caption new photos at night"
-                subtitle="A small model on this server describes new photos, so Ask can find them. Captions stay when off."
+                title="Caption new photos"
+                subtitle="At night, and by day when the server is quiet, so Ask can find them. Captions stay when off."
                 bind:checked={edit.captions.enabled}
                 isEdited={edit.captions.enabled !== saved.captions.enabled}
               />

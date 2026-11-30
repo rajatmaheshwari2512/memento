@@ -4,7 +4,15 @@ set -eu
 
 work={{ memento_extras_dir }}/night
 image={{ memento_extras_image_ref }}
-until=$(date -d "${CAPTION_UNTIL:-{{ memento_extras_captions_stop }}}" --iso-8601=seconds)
+day=${CAPTION_DAY:-}
+if [ -n "$day" ]; then
+  stop="+{{ memento_extras_captions_day_minutes }} min"
+  load=$(cut -d ' ' -f 1 /proc/loadavg)
+  if awk -v l="$load" 'BEGIN { exit !(l > {{ memento_extras_captions_day_max_load }}) }'; then echo "The server is busy (load $load); not this hour."; exit 0; fi
+else
+  stop="{{ memento_extras_captions_stop }}"
+fi
+until=$(date -d "${CAPTION_UNTIL:-$stop}" --iso-8601=seconds)
 
 cleanup() {
   if docker inspect caption-model > /dev/null 2>&1; then
@@ -13,6 +21,8 @@ cleanup() {
     docker rm -f caption-model > /dev/null 2>&1 || true
   fi
 }
+exec 9> /run/memento-captions.lock
+if ! flock -n 9; then echo "Another caption run is going."; exit 0; fi
 trap cleanup EXIT
 trap 'exit 143' TERM HUP INT
 docker rm -f caption-model > /dev/null 2>&1 || true
@@ -36,10 +46,13 @@ for list in photos.tsv existing.txt; do
   mv "$work/$list.new" "$work/$list"
 done
 
-night --clean-up --existing /work/existing.txt || echo "The clean-up failed; captioning anyway." >&2
+if [ -z "$day" ]; then
+  night --clean-up --existing /work/existing.txt || echo "The clean-up failed; captioning anyway." >&2
+fi
 
-waiting=$(night --count)
+waiting=$(night --count ${day:+--yield})
 if [ "$waiting" = off ]; then echo "Switched off in Memento Features."; exit 0; fi
+if [ "$waiting" = busy ]; then echo "A render is running; not this hour."; exit 0; fi
 if [ "$waiting" = 0 ]; then echo "Every photo has a caption."; exit 0; fi
 if [ "$(date +%s)" -ge "$(date -d "$until" +%s)" ]; then echo "Past the stop time ($until); $waiting photos wait."; exit 0; fi
 echo "$waiting photos without a caption; captioning until $until."
@@ -59,4 +72,4 @@ for _ in $(seq 1 60); do
 done
 if [ "$ready" != 1 ]; then echo "The caption model didn't start." >&2; exit 1; fi
 
-night --llama http://127.0.0.1:{{ memento_extras_captions_port }} --until "$until"
+night --llama http://127.0.0.1:{{ memento_extras_captions_port }} --until "$until" ${day:+--yield}

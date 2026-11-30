@@ -529,7 +529,7 @@ else `ghcr.io/<the GitHub owner of your git remote>`. To build from your copy ag
 - Other options go to Ansible, like `./memento prod deploy --tags memento_extras` for Memento's
   service only.
 
-### What runs at night
+### What runs when
 
 All times are the server's time zone (`TZ`).
 
@@ -540,6 +540,7 @@ All times are the server's time zone (`TZ`).
 | 02:00 | Immich's database copy |
 | 04:00 | The backup to Deep Archive (only if backups are on) |
 | 07:05 | Themed memories for the day. On Sundays, each person's weekly creations are queued. |
+| Each hour, 08:00–23:00 | Day captions, only when the server is quiet: up to 50 minutes, at the lowest priority, stopping when a collage, recap or Reduce noise starts. Nothing starts if every photo has a caption. |
 
 Collages, recap videos and Reduce noise never start between 00:30 and 07:00. A kernel update
 needs a reboot, which isn't automatic: `ls /var/run/reboot-required && sudo reboot` on the server.
@@ -589,9 +590,10 @@ On the server (`ssh ubuntu@photos.example.com`):
 ```
 cd /opt/immich && sudo docker compose ps             # Immich's containers: healthy
 cd /opt/memento-extras && sudo docker compose ps     # memento_extras, memento_reader, memento_creations: healthy
-systemctl list-timers deep-archive-backup caption-night   # the last and next runs
+systemctl list-timers deep-archive-backup caption-night caption-day   # the last and next runs
 journalctl -u deep-archive-backup --since yesterday | tail   # ends with "All copies done"
 journalctl -u caption-night --since yesterday | tail -1     # last night's captions, in one line
+journalctl -u caption-day --since today | tail -3          # today's day captions
 df -h /                                              # free disk
 ```
 

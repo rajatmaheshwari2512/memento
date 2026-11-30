@@ -1,0 +1,9 @@
+# Managed by Ansible (host/roles/memento_extras). Changes made on the server are overwritten.
+[Unit]
+Description=Captions by day, each hour (Memento)
+
+[Timer]
+OnCalendar=*-*-* {{ memento_extras_captions_day_hours }}:00:00
+
+[Install]
+WantedBy=timers.target

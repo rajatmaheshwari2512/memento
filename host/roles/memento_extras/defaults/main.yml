@@ -34,6 +34,9 @@ memento_extras_immich_url: http://immich-server:2283
 
 memento_extras_captions_start: "00:30"
 memento_extras_captions_stop: "07:00"
+memento_extras_captions_day_hours: "08..23"
+memento_extras_captions_day_minutes: 50
+memento_extras_captions_day_max_load: 1.0
 memento_extras_captions_threads: 2
 memento_extras_captions_memory: 3g
 memento_extras_captions_port: 8090

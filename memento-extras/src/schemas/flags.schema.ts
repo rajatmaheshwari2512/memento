@@ -56,8 +56,8 @@ export const RULES: Record<string, Rule> = {
     subtitle: "Once a week, from the week's best memory, saved to the person's library.",
   },
   "captions.enabled": {
-    kind: "boolean", section: "Captions for new photos", title: "Caption new photos at night",
-    subtitle: "A small model on this server describes new photos, so Ask can find them. Captions stay when off.",
+    kind: "boolean", section: "Captions for new photos", title: "Caption new photos",
+    subtitle: "At night, and by day when the server is quiet, so Ask can find them. Captions stay when off.",
   },
   "adjust.enabled": {
     kind: "boolean", section: "Editing", title: "Enable Adjust: sliders, filters and straighten",
