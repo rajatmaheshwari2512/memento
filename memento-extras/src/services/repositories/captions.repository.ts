@@ -99,6 +99,18 @@ export function taggedAssetIds(
   return rows.map((r) => r.asset_id);
 }
 
+// Up to `limit` of the owner's photos whose caption or tags have any of `words`.
+export function mentioningAssetIds(ownerId: string, words: readonly string[], limit: number): string[] {
+  const match = words.map((w) => `"${w.replaceAll('"', "")}"`).join(" OR ");
+  const rows = database().prepare(`
+    SELECT c.asset_id FROM captions_fts JOIN captions c ON c.id = captions_fts.rowid
+    WHERE captions_fts MATCH ? AND c.owner_id = ?
+    ORDER BY c.asset_id
+    LIMIT ?
+  `).all(match, ownerId, limit) as { asset_id: string }[];
+  return rows.map((r) => r.asset_id);
+}
+
 // The same, only the photo IDs (Ask Photos asks Immich for the rest).
 export function searchCaptionIds(ownerId: string, query: string, limit = 200): string[] {
   const match = matchQuery(query);

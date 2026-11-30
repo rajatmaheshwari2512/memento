@@ -3,7 +3,11 @@
 import type { Tag } from "./captions.types.ts";
 import type { Quality } from "./creations.types.ts";
 
-export type Theme = "trip" | "month" | "big_day" | "spotlight" | "topic";
+export type Theme =
+  | "trip" | "month" | "big_day" | "spotlight" | "topic" | "over_the_years" | "then_and_now" | "together" | "moment" | "season" | "year_review" | "festival";
+
+// The themes the every-2-days rotation takes turns between (topics count as one).
+export type RotationKind = "topic" | "over_the_years" | "together" | "then_and_now" | "moment";
 
 // A topic for the "more themes" memories (TOPICS in memories.constants.ts): photos the night captions tagged with any of `tags`, and with `words`, only those whose caption has one of them.
 export type Topic = { id: string; group: string; tags: readonly Tag[]; words?: readonly string[]; titles: readonly string[] };
@@ -50,6 +54,15 @@ export type Candidate = {
 // A named person who could get a Spotlight.
 export type SpotlightPerson = { id: string; name: string; birthDate: string | null; photos: number };
 
+// A named person with their photos per month ("2024-12"), for the people themes.
+export type NamedPerson = SpotlightPerson & { months: Array<{ month: string; count: number }> };
+
+// Two named people and how many photos they're in together.
+export type Pair = { a: NamedPerson; b: NamedPerson; photos: number };
+
+// A festival (FESTIVALS in memories.constants.ts): its label, the caption words that mention it, and its day each year.
+export type Festival = { id: string; label: string; words: readonly string[]; dates: Readonly<Record<number, string>> };
+
 // What's already been made for this person (the database), for deciding what's due.
 export type History = {
   keys: Set<string>; // theme keys of every themed memory made (or tried) before
@@ -61,6 +74,9 @@ export type History = {
   shown: Array<{ first: string; last: string }>; // the days of every trip and big day made or skipped
   lastMade: string | null; // local day the newest themed memory of any theme was made
   topics: Map<string, { last: string | null; tried: string; made: number }>; // topic → the last day one was made, the last day one was tried (made or skipped), how many were made
+  themeLast: Map<Theme, string>; // theme → the last day one was made
+  subjects: Map<string, string>; // "over_the_years:<person>", "then_and_now:<person>", "together:<person>:<person>" → the last day one was made or skipped
+  lastMoment: string | null; // the last day a "Revisit the moment" was made or skipped
 };
 
 // Something due tonight, before its photos are chosen. `first`/`last` are local days.
@@ -69,7 +85,14 @@ export type Plan =
   | { theme: "month"; key: string; month: string; first: string; last: string }
   | { theme: "big_day"; key: string; first: string; last: string; recent: boolean }
   | { theme: "spotlight"; key: string; person: SpotlightPerson }
-  | { theme: "topic"; key: string; topic: Topic; turn: number }; // turn: how many of this topic were made before (its title takes turns)
+  | { theme: "topic"; key: string; topic: Topic; turn: number } // turn: how many of this topic were made before (its title takes turns)
+  | { theme: "over_the_years"; key: string; person: NamedPerson; month: string } // month: this month, "2026-12"
+  | { theme: "then_and_now"; key: string; person: NamedPerson }
+  | { theme: "together"; key: string; pair: Pair }
+  | { theme: "moment"; key: string }
+  | { theme: "season"; key: string; name: string; first: string; last: string } // name: "Monsoon 2025"
+  | { theme: "year_review"; key: string; year: string; first: string; last: string }
+  | { theme: "festival"; key: string; festival: Festival; days: Array<{ first: string; last: string }> }; // days: each earlier year's festival day and the day after
 
 export type PickOptions = {
   count: number;
@@ -78,6 +101,7 @@ export type PickOptions = {
   avoid: Set<string>; // used recently (cooldown): only if too few are left otherwise
   never: Set<string>; // creations and photos tucked in stacks
   focusPersonId?: string; // Spotlight: photos where this person stands out score higher
+  prefer?: Set<string>; // festivals: photos whose captions mention it come first
   quality?: Map<string, Quality>; // measured sharpness and exposure, where known
 };
 

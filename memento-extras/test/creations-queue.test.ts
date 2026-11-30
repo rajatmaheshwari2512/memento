@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { KINDS_FOR, THEME_RANK } from "../src/constants/creations.constants.ts";
 import type { Candidate, Theme } from "../src/types/memories.types.ts";
 
 const dataDir = mkdtempSync(join(tmpdir(), "creations-queue-test-"));
@@ -16,7 +17,7 @@ Object.assign(process.env, {
 });
 const { itemsFor, proposalFor, proposeCreations, queueWeekly, stampFor } = await import("../src/services/creations.service.ts");
 const { fitsBeforeQuiet, inQuietHours, markRunDone, rendersMayStart, today } = await import("../src/services/schedule.service.ts");
-const { insertPending, markCreated, setCreationsChoice } = await import("../src/services/repositories/memories.repository.ts");
+const { history, insertPending, insertSkipped, markCreated, setCreationsChoice } = await import("../src/services/repositories/memories.repository.ts");
 const { database, closeDatabase } = await import("../src/db/database.ts");
 
 after(() => {
@@ -197,7 +198,7 @@ test("nothing proposed for someone who turned creations off; a full queue takes 
   assert.equal(states(busy).at(-1), "proposed");
 });
 
-test("creations leave out photos from the days of a memory that got creations in the last 6 months", () => {
+test("creations leave out photos from the days of a memory that got creations in the last 6 months, except the year in review's", () => {
   const user = randomUUID();
   setCreationsChoice(user, true);
   const on = (day: string, count: number) =>
@@ -217,7 +218,53 @@ test("creations leave out photos from the days of a memory that got creations in
     .flatMap((r) => JSON.parse(r.inputs).items.map((i: { id: string }) => i.id));
   assert.ok(ids.length > 0 && ids.every((id: string) => away.some((c) => c.id === id)), "only the photos outside 3–5 July; the day after is fine");
 
+  const year = memory(user, "year:2026", "2026-12-29", "year_review");
+  proposeCreations(user, year, "year_review", { chosen: on("2025-07-04", 12), quality: new Map() }, 0, "2026-12-29");
+  assert.ok(database().prepare("SELECT 1 FROM creation_jobs WHERE themed_memory_id = ?").get(year), "the year in review: not left out");
+
   const later = memory(user, "spotlight:c", "2027-06-01", "spotlight");
   proposeCreations(user, later, "spotlight", { chosen: on("2025-07-04", 12), quality: new Map() }, 0, "2027-06-01");
   assert.ok(database().prepare("SELECT 1 FROM creation_jobs WHERE themed_memory_id = ?").get(later), "over 6 months later: allowed again");
+});
+
+test("people and calendar themes: what each gets, and the week's pick by theme (the year, trips, festivals, big days, seasons and months, people, topics)", () => {
+  assert.deepEqual(
+    [KINDS_FOR.over_the_years, KINDS_FOR.then_and_now, KINDS_FOR.together, KINDS_FOR.moment, KINDS_FOR.season, KINDS_FOR.year_review, KINDS_FOR.festival],
+    [["recap", "cinematic"], [], ["collage", "recap", "cinematic"], [], ["recap", "animation", "cinematic"], ["collage", "recap", "cinematic"], ["collage", "recap", "cinematic"]],
+  );
+  const order: Theme[][] = [["year_review"], ["trip"], ["festival"], ["big_day"], ["season", "month"], ["together", "over_the_years", "spotlight"], ["topic"]];
+  for (const [i, tier] of order.entries()) {
+    for (const theme of tier) assert.equal(THEME_RANK[theme], THEME_RANK[tier[0]!], `${theme} ranks with ${tier[0]}`);
+    if (i > 0) assert.ok(THEME_RANK[order[i - 1]![0]!] > THEME_RANK[tier[0]!], `${order[i - 1]![0]} above ${tier[0]}`);
+  }
+
+  const user = randomUUID();
+  setCreationsChoice(user, true);
+  const photos = Array.from({ length: 14 }, () => photo());
+  for (const theme of ["then_and_now", "moment"] as const) proposeCreations(user, memory_(user, theme), theme, { chosen: photos, quality: new Map() }, 0, "2026-12-27");
+  assert.deepEqual(states(user), [], "then and now, and a moment: no creations");
+  const trip = memory(user, "trip:y", "2026-12-26", "trip", 9);
+  const year = memory(user, "year:2026", "2026-12-26", "year_review", 1);
+  for (const [m, theme] of [[trip, "trip"], [year, "year_review"]] as const) proposeCreations(user, m, theme, { chosen: photos, quality: new Map() }, 0, "2026-12-27");
+  assert.equal(queueWeekly(user, "2026-12-27"), 3);
+  const card = database().prepare("SELECT themed_memory_id FROM creation_cards WHERE user_id = ?").get(user) as { themed_memory_id: number };
+  assert.equal(card.themed_memory_id, year, "the year in review over a better-scored trip");
+});
+
+test("history: each person's and pair's last try (made or skipped), the last moment, and each theme's last made", () => {
+  const user = randomUUID();
+  const skip = (theme: Theme, key: string, madeOn: string) =>
+    insertSkipped({ userId: user, theme, key, personId: null, firstDay: null, lastDay: null, madeOn });
+  memory(user, "over_the_years:gran:2026-11-01", "2026-11-01", "over_the_years");
+  skip("over_the_years", "over_the_years:gran:2026-11-20", "2026-11-20");
+  skip("together", "together:dad:mom:2026-11-22", "2026-11-22");
+  memory(user, "then_and_now:mom:2026-10-01", "2026-10-01", "then_and_now");
+  skip("moment", "moment:2026-11-24", "2026-11-24");
+  memory(user, "topic:food:2026-11-26", "2026-11-26", "topic");
+  const past = history(user, "2026-11-30");
+  assert.deepEqual(Object.fromEntries(past.subjects), {
+    "over_the_years:gran": "2026-11-20", "together:dad:mom": "2026-11-22", "then_and_now:mom": "2026-10-01",
+  });
+  assert.equal(past.lastMoment, "2026-11-24");
+  assert.deepEqual(Object.fromEntries(past.themeLast), { over_the_years: "2026-11-01", then_and_now: "2026-10-01", topic: "2026-11-26" }, "made only");
 });

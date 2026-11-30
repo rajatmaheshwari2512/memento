@@ -232,10 +232,10 @@ export function awayFrom(memory: MemoryForCreations, spans: Span[]): MemoryForCr
 }
 
 // What a new themed memory could get (KINDS_FOR), proposed for Sunday's pick, if creations are wanted. Photos from the days of memories
-// that got creations in the last USED_EVENTS.days (before the local `day`) are left out.
+// that got creations in the last USED_EVENTS.days (before the local `day`) are left out, except for the year in review.
 export function proposeCreations(userId: string, themedMemoryId: number, theme: Theme, memory: MemoryForCreations, score: number, day: string): void {
   if (!creationsWanted(userId)) return;
-  const fresh = awayFrom(memory, usedSpans(userId, addDays(day, -USED_EVENTS.days)));
+  const fresh = theme === "year_review" ? memory : awayFrom(memory, usedSpans(userId, addDays(day, -USED_EVENTS.days)));
   for (const kind of KINDS_FOR[theme]) {
     const inputs = proposalFor(kind, fresh, theme);
     if (inputs) propose(userId, themedMemoryId, kind, inputs, score);

@@ -2,12 +2,16 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { animationFrames, evenly, isScreenshotOrDocument, pickPhotos, usable } from "../src/services/memory-picks.service.ts";
+import { FESTIVALS } from "../src/constants/memories.constants.ts";
 import {
-  activeThreshold, bigDayThreshold, chooseSpotlight, chooseTopics, duePlans, eventAround, findHome, findTrips, labelFor, memoryDates,
-  olderEvents, overlaps, placeName, topicDue,
+  animationFrames, chooseMoment, evenly, isScreenshotOrDocument, pickPerYear, pickPhotos, thenAndNowPhotos, usable, yearsOf,
+} from "../src/services/memory-picks.service.ts";
+import {
+  activeThreshold, bigDayThreshold, calendarPlans, chooseSpotlight, chooseTopics, duePlans, eventAround, festivalDays, festivalOn, findHome, findTrips,
+  labelFor, memoryDates, momentEvents, olderEvents, overlaps, overTheYears, peoplePlans, personDays, placeName, rotationOrder, seasonEnded, thenAndNow,
+  togetherPairs, togetherSlot, topicDue,
 } from "../src/services/memory-themes.service.ts";
-import type { Candidate, History, LibraryItem, Plan } from "../src/types/memories.types.ts";
+import type { Candidate, History, LibraryItem, NamedPerson, Pair, Plan } from "../src/types/memories.types.ts";
 import { addDays, daysFromAnniversary, monthsBetween, startOfDay } from "../src/utils/local-date.ts";
 
 let n = 0;
@@ -28,7 +32,10 @@ const options = (count: number, from: Candidate[]) => ({
 });
 
 function history(over: Partial<History> = {}): History {
-  return { keys: new Set(), madeToday: 0, lastSpotlight: null, spotlightPeople: new Map(), lastPastBigDay: null, trips: [], shown: [], lastMade: null, topics: new Map(), ...over };
+  return {
+    keys: new Set(), madeToday: 0, lastSpotlight: null, spotlightPeople: new Map(), lastPastBigDay: null, trips: [], shown: [], lastMade: null, topics: new Map(),
+    themeLast: new Map(), subjects: new Map(), lastMoment: null, ...over,
+  };
 }
 
 test("screenshots and documents are told by their details, not their contents", () => {
@@ -361,4 +368,216 @@ test("a topic's titles take turns", () => {
   assert.equal(labelFor({ ...food, turn: 0 }, [], "2026-11-29"), "What's on the menu?");
   assert.equal(labelFor({ ...food, turn: 1 }, [], "2026-11-29"), "Let's eat");
   assert.equal(labelFor({ ...food, turn: 2 }, [], "2026-11-29"), "What's on the menu?");
+});
+
+// --- People and calendar memories ---
+
+function named(id: string, months: Array<[string, number]>, over: Partial<NamedPerson> = {}): NamedPerson {
+  return {
+    id, name: id[0]!.toUpperCase() + id.slice(1), birthDate: null, photos: months.reduce((n, [, c]) => n + c, 0),
+    months: months.map(([month, count]) => ({ month, count })), ...over,
+  };
+}
+
+test("person over the years: this month in 3 earlier years and 8 photos; rested 120 days; not near their birthday or their Spotlight", () => {
+  const didi = named("didi", [["2021-12", 3], ["2023-12", 3], ["2024-12", 2], ["2026-11", 40]]);
+  const two = named("two", [["2023-12", 10], ["2024-12", 10], ["2026-12", 10]]);
+  const few = named("few", [["2021-12", 2], ["2022-12", 2], ["2023-12", 2]]);
+  const ids = (people: NamedPerson[], over: Partial<History> = {}, today = "2026-12-05") => overTheYears(people, history(over), today).map((p) => p.id);
+  assert.deepEqual(ids([didi, two, few]), ["didi"], "two: only 2 earlier years (this year's doesn't count); few: 6 photos");
+  assert.deepEqual(ids([didi], {}, "2026-11-05"), [], "November: not her month");
+  assert.deepEqual(ids([didi], { subjects: new Map([["over_the_years:didi", "2026-08-10"]]) }), [], "had one 117 days ago");
+  assert.deepEqual(ids([didi], { subjects: new Map([["over_the_years:didi", "2026-08-07"]]) }), ["didi"], "120 days ago");
+  assert.deepEqual(ids([didi], { spotlightPeople: new Map([["didi", "2026-11-10"]]) }), [], "a Spotlight 25 days ago");
+  assert.deepEqual(ids([didi], { spotlightPeople: new Map([["didi", "2026-11-05"]]) }), ["didi"], "a Spotlight 30 days ago");
+  assert.deepEqual(ids([{ ...didi, birthDate: "1990-12-12" }]), [], "her birthday in 7 days");
+  assert.deepEqual(ids([{ ...didi, birthDate: "1990-11-28" }]), [], "her birthday 7 days ago");
+  assert.deepEqual(ids([{ ...didi, birthDate: "1990-12-13" }]), ["didi"], "8 days before");
+  const more = named("more", [["2020-12", 5], ["2021-12", 5], ["2022-12", 5]]);
+  assert.deepEqual(ids([didi, more]), ["more", "didi"], "the most photos that month first");
+  assert.deepEqual(ids([didi, more], { subjects: new Map([["over_the_years:more", "2025-01-01"]]) }), ["didi", "more"], "never had one first");
+});
+
+test("then and now: earliest and latest years 5 apart; each person once a year", () => {
+  const mom = named("mom", [["2018-03", 10], ["2026-10", 10]]);
+  const dad = named("dad", [["2022-01", 50], ["2026-10", 10]]);
+  assert.deepEqual(thenAndNow([mom, dad], history(), "2026-11-30").map((p) => p.id), ["mom"], "dad: 4 years apart");
+  const had = history({ subjects: new Map([["then_and_now:mom", "2025-12-01"]]) });
+  assert.deepEqual(thenAndNow([mom], had, "2026-11-30"), [], "364 days ago");
+  assert.deepEqual(thenAndNow([mom], had, "2026-12-01").map((p) => p.id), ["mom"]);
+});
+
+test("together: pairs in 20 photos together, each pair at most every 60 days", () => {
+  const [mom, dad, didi] = [named("mom", [["2024-01", 90]]), named("dad", [["2024-01", 60]]), named("didi", [["2024-01", 40]])];
+  const pairs: Pair[] = [{ a: mom, b: dad, photos: 30 }, { a: mom, b: didi, photos: 19 }, { a: dad, b: didi, photos: 25 }];
+  const keys = (over: Partial<History> = {}, today = "2026-11-30") => togetherPairs(pairs, history(over), today).map((p) => `${p.a.id}+${p.b.id}`);
+  assert.deepEqual(keys(), ["mom+dad", "dad+didi"], "mom and didi: 19 together; the most together first");
+  assert.deepEqual(keys({ subjects: new Map([["together:dad:mom", "2026-10-02"]]) }), ["dad+didi"], "mom and dad 59 days ago (their ids in order)");
+  assert.deepEqual(keys({ subjects: new Map([["together:dad:mom", "2026-10-01"]]) }), ["dad+didi", "mom+dad"], "60 days: the pair never shown first");
+});
+
+test("revisit the moment: at most once a week; each people theme offers at most 2", () => {
+  const people = ["a", "b", "c"].map((id) => named(id, [["2015-12", 5], ["2016-12", 5], ["2017-12", 5], ["2026-01", 5]]));
+  const plans = peoplePlans(people, [], history(), "2026-12-05");
+  assert.deepEqual(plans.over_the_years.map((p) => p.key), ["over_the_years:a:2026-12-05", "over_the_years:b:2026-12-05"]);
+  assert.deepEqual(plans.then_and_now.map((p) => p.key), ["then_and_now:a:2026-12-05", "then_and_now:b:2026-12-05"]);
+  assert.deepEqual(plans.moment.map((p) => p.key), ["moment:2026-12-05"]);
+  assert.deepEqual(peoplePlans([], [], history({ lastMoment: "2026-11-29" }), "2026-12-05").moment, [], "6 days ago");
+  assert.equal(peoplePlans([], [], history({ lastMoment: "2026-11-28" }), "2026-12-05").moment.length, 1);
+});
+
+test("the rotation: the kind made longest ago first, topics as one kind; only when due", () => {
+  assert.deepEqual(rotationOrder(history()), ["topic", "over_the_years", "together", "then_and_now", "moment"], "none made: in order");
+  const made = history({ themeLast: new Map([["topic", "2026-11-20"], ["over_the_years", "2026-11-26"], ["moment", "2026-11-10"], ["month", "2026-11-01"]]) });
+  assert.deepEqual(rotationOrder(made), ["together", "then_and_now", "moment", "topic", "over_the_years"]);
+
+  const people = [named("mom", [["2015-12", 5], ["2016-12", 5], ["2017-12", 5], ["2026-01", 5]])];
+  const today = "2026-12-05";
+  const due = (over: Partial<History>) => duePlans({ today, items: [], topicCounts: new Map([["food", 100]]), more: { months: [], people }, history: history(over) });
+  assert.deepEqual(due({ themeLast: new Map([["topic", "2026-12-01"]]), lastMade: "2026-12-01" }).map((p) => p.theme),
+    ["over_the_years", "then_and_now", "moment", "topic"], "a topic was the last: the people themes first");
+  assert.deepEqual(due({ themeLast: new Map([["topic", "2026-11-01"], ["over_the_years", "2026-12-01"]]), lastMade: "2026-12-01" }).map((p) => p.theme),
+    ["then_and_now", "moment", "topic", "over_the_years"]);
+  assert.deepEqual(due({ lastMade: "2026-12-04" }), [], "something made yesterday");
+  assert.deepEqual(duePlans({ today, items: [], more: { months: [] }, history: history() }), [], "no people read: none of theirs");
+});
+
+test("seasons: made on the 1st–3rd after one ends; winter spans the year end and takes its January's year", () => {
+  assert.deepEqual(seasonEnded("2026-03-01"), { name: "Winter 2026", first: "2025-12-01", last: "2026-02-28" });
+  assert.deepEqual(seasonEnded("2024-03-03"), { name: "Winter 2024", first: "2023-12-01", last: "2024-02-29" });
+  assert.deepEqual(seasonEnded("2026-06-02"), { name: "Summer 2026", first: "2026-03-01", last: "2026-05-31" });
+  assert.deepEqual(seasonEnded("2025-10-01"), { name: "Monsoon 2025", first: "2025-06-01", last: "2025-09-30" });
+  assert.deepEqual(seasonEnded("2026-12-03"), { name: "Autumn 2026", first: "2026-10-01", last: "2026-11-30" });
+  assert.equal(seasonEnded("2026-12-04"), null, "the 4th");
+  assert.equal(seasonEnded("2026-11-01"), null, "October isn't a season's end");
+  assert.equal(seasonEnded("2026-01-01"), null, "winter hasn't ended");
+
+  const autumn = Array.from({ length: 30 }, (_, i) => item(addDays("2026-10-01", i * 2), null));
+  const plans = (items: LibraryItem[], over: Partial<History> = {}) => calendarPlans(items, [], history(over), "2026-12-01").filter((p) => p.theme === "season");
+  assert.deepEqual(plans(autumn).map((p) => p.key), ["season:2026-10-01"]);
+  assert.deepEqual(plans(autumn.slice(1)), [], "29 photos");
+  assert.deepEqual(plans(autumn, { keys: new Set(["season:2026-10-01"]) }), [], "made already");
+});
+
+test("the year in review: once, on 26–31 December", () => {
+  const year = (today: string, over: Partial<History> = {}) => calendarPlans([], [], history(over), today).filter((p) => p.theme === "year_review").map((p) => p.key);
+  assert.deepEqual(year("2026-12-25"), []);
+  assert.deepEqual(year("2026-12-26"), ["year:2026"]);
+  assert.deepEqual(year("2026-12-31"), ["year:2026"]);
+  assert.deepEqual(year("2027-01-01"), []);
+  assert.deepEqual(year("2026-12-28", { keys: new Set(["year:2026"]) }), [], "made already");
+  const plan = calendarPlans([], [], history(), "2026-12-26")[0]!;
+  assert.deepEqual(plan.theme === "year_review" && [plan.first, plan.last], ["2026-01-01", "2026-12-31"]);
+});
+
+test("festivals: Diwali and Holi on their day each year, from 2000 to 2035; photos in at least 2 earlier years", () => {
+  for (const f of FESTIVALS) {
+    for (let y = 2000; y <= 2035; y++) assert.ok(f.dates[y]?.startsWith(`${y}-`), `${f.id} ${y}`);
+  }
+  assert.equal(festivalOn("2026-11-08")?.id, "diwali");
+  assert.equal(festivalOn("2024-10-31")?.id, "diwali");
+  assert.equal(festivalOn("2026-03-04")?.id, "holi");
+  assert.equal(festivalOn("2026-11-09"), undefined);
+
+  const diwali = FESTIVALS.find((f) => f.id === "diwali")!;
+  const months = [{ month: "2023-11", count: 40 }, { month: "2024-10", count: 9 }, { month: "2024-11", count: 0 }, { month: "2026-11", count: 99 }];
+  assert.deepEqual(festivalDays(diwali, "2026-11-08", months), [
+    { first: "2023-11-12", last: "2023-11-13" }, { first: "2024-10-31", last: "2024-11-01" },
+  ], "earlier years with photos that month; never this year's");
+  const due = (m: typeof months) => calendarPlans([], m, history(), "2026-11-08").map((p) => p.key);
+  assert.deepEqual(due(months), ["festival:diwali:2026"]);
+  assert.deepEqual(due(months.slice(1)), [], "one earlier year");
+  assert.deepEqual(calendarPlans([], months, history({ keys: new Set(["festival:diwali:2026"]) }), "2026-11-08"), [], "made already");
+});
+
+test("a festival's photos: about the same from each year, caption mentions first; at least 2 years", () => {
+  const year = (y: number, count: number, over: Partial<Candidate> = {}) =>
+    Array.from({ length: count }, (_, i) => photo({ takenAt: Date.parse(`${y}-11-12T10:00:00Z`) + i * 1_800_000, ...over }));
+  const all = [...year(2021, 10), ...year(2022, 10), ...year(2023, 3)];
+  const chosen = pickPerYear(all, 4, { avoid: none, never: none });
+  assert.deepEqual([2021, 2022, 2023].map((y) => chosen.filter((c) => c.day.startsWith(`${y}`)).length), [4, 4, 3]);
+  assert.equal(yearsOf(chosen), 3);
+  const lamps = year(2024, 6);
+  const plain = year(2024, 6, { isFavorite: true }).map((c) => ({ ...c, takenAt: c.takenAt + 600_000 }));
+  const preferred = pickPerYear([...lamps, ...plain], 6, { avoid: none, never: none, prefer: new Set(lamps.map((c) => c.id)) });
+  assert.deepEqual(preferred.map((c) => c.id).sort(), lamps.map((c) => c.id).sort(), "the photos whose captions mention it, over favourites");
+  assert.deepEqual(pickPerYear(year(2021, 5), 4, { avoid: none, never: none }), [], "fewer than 6 in all");
+});
+
+test("then and now's photos: the person clearly in them, from their earliest and latest years", () => {
+  const mom = { id: "mom", named: true };
+  const at = (day: string, people: Candidate["people"]) => photo({ takenAt: Date.parse(`${day}T06:00:00Z`), people });
+  const early = [at("2015-01-01", [mom]), at("2015-02-01", [mom, { id: "dad", named: true }]), at("2015-03-01", [mom, { id: "x", named: false }])];
+  const crowd = at("2015-04-01", [mom, { id: "dad", named: true }, { id: "didi", named: true }]);
+  const middle = at("2018-01-01", [mom]);
+  const late = [at("2026-01-01", [mom]), at("2026-02-01", [mom])];
+  const ids = thenAndNowPhotos([...early, crowd, middle, ...late, at("2026-03-01", [])], "mom").map((c) => c.id);
+  assert.deepEqual(ids, [...early, ...late].map((c) => c.id), "at most 2 named people, and her in it; not the years between");
+  assert.deepEqual(thenAndNowPhotos([at("2022-01-01", [mom]), at("2026-01-01", [mom])], "mom"), [], "4 years apart");
+});
+
+test("revisit the moment: one favourite or 5-star, both first, then the sharpest; never one used", () => {
+  const sharp = (s: number) => ({ sharpness: s, brightness: 128, p2: 20, p98: 230 });
+  const fav = photo({ isFavorite: true });
+  const favFive = photo({ isFavorite: true, rating: 5 });
+  const five = photo({ rating: 5 });
+  const plain = photo();
+  const quality = new Map([[fav.id, sharp(400)], [favFive.id, sharp(50)], [five.id, sharp(450)]]);
+  assert.deepEqual(chooseMoment([plain, fav, five, favFive], { never: none, quality }).map((c) => c.id), [favFive.id], "both first");
+  assert.deepEqual(chooseMoment([plain, fav, five], { never: none, quality }).map((c) => c.id), [five.id], "then the sharpest");
+  assert.deepEqual(chooseMoment([plain, fav, five], { never: new Set([five.id]), quality }).map((c) => c.id), [fav.id]);
+  assert.deepEqual(chooseMoment([plain], { never: none, quality }).map((c) => c.id), [plain.id], "no standout: the best of the rest");
+  assert.deepEqual(chooseMoment([photo({ isFavorite: true, fileName: "Screenshot_1.png" })], { never: none }), [], "a screenshot never");
+});
+
+test("people and calendar labels fit where \"N years ago\" goes", () => {
+  const didi = named("didi", []);
+  const long = { ...didi, name: "Venkataramanan Subramaniam" };
+  const label = (plan: Plan) => labelFor(plan, [], "2026-12-05");
+  assert.equal(label({ theme: "over_the_years", key: "o", person: didi, month: "2026-12" }), "Didi in December");
+  assert.equal(label({ theme: "over_the_years", key: "o", person: long, month: "2026-12" }), "Venkataramanan in December");
+  assert.equal(label({ theme: "then_and_now", key: "t", person: { ...didi, name: "Mom" } }), "Mom, then and now");
+  assert.equal(label({ theme: "then_and_now", key: "t", person: { ...long, name: "Rajeshwari Iyer" } }), "Rajeshwari, then and now");
+  const pair = { a: { ...didi, name: "Mom Sharma" }, b: { ...didi, name: "Dad" }, photos: 30 };
+  assert.equal(label({ theme: "together", key: "g", pair }), "Mom & Dad");
+  assert.equal(label({ theme: "together", key: "g", pair: { ...pair, a: long, b: { ...long, name: "Bhagyalakshmi Ramaswamy" } } }), "Venkataramanan & Bhagyala…");
+  assert.equal(label({ theme: "moment", key: "m" }), "Revisit the moment");
+  assert.equal(label({ theme: "season", key: "s", name: "Monsoon 2025", first: "2025-06-01", last: "2025-09-30" }), "Monsoon 2025");
+  assert.equal(label({ theme: "year_review", key: "y", year: "2026", first: "2026-01-01", last: "2026-12-31" }), "2026 in review");
+  for (const festival of FESTIVALS) assert.ok(label({ theme: "festival", key: "f", festival, days: [] }).length <= 26);
+  assert.equal(label({ theme: "festival", key: "f", festival: FESTIVALS[1]!, days: [] }), "Colours of Holi");
+});
+
+test("revisit the moment with no favourite left: the best of an older big day's event, at least a year old, never one shown; at most 3 tried", () => {
+  const counts = new Map([
+    ["2025-12-01", 60], ["2024-05-01", 90], ["2023-02-10", 40], ["2022-08-08", 50], ["2021-03-03", 45], ["2020-06-06", 70],
+  ]);
+  const events = (over: Partial<History> = {}) => momentEvents(counts, [], history(over), "2026-12-05").map((e) => e.first);
+  assert.deepEqual(events(), ["2024-05-01", "2020-06-06", "2022-08-08"], "the most photos first; December 2025 is under a year old");
+  assert.deepEqual(events({ shown: [{ first: "2020-06-06", last: "2020-06-06" }] }), ["2024-05-01", "2022-08-08", "2021-03-03"], "never one shown");
+
+  const mom = { id: "mom", named: true };
+  const crowd = photo({ people: [mom, { id: "a", named: true }] });
+  const empty = photo();
+  assert.deepEqual(chooseMoment([empty, crowd], { never: none }).map((c) => c.id), [crowd.id], "no standout: the best by score");
+  const fav = photo({ isFavorite: true });
+  assert.deepEqual(chooseMoment([crowd, fav], { never: none }).map((c) => c.id), [fav.id], "a favourite still first");
+});
+
+test("lazy pairs: together's plans go where the rotation reaches together", () => {
+  const plan = (theme: "topic" | "over_the_years" | "then_and_now" | "moment" | "month") => ({ theme, key: theme }) as unknown as Plan;
+  const plans = [plan("month"), plan("over_the_years"), plan("then_and_now"), plan("moment")];
+  assert.equal(togetherSlot(plans, history()), 2, "never made: after over the years");
+  assert.equal(togetherSlot(plans, history({ themeLast: new Map([["over_the_years", "2026-11-01"], ["together", "2026-10-01"]]) })), 1, "together made longest ago: first");
+  assert.equal(togetherSlot([plan("month")], history()), 1, "nothing after it: at the end");
+});
+
+test("a person's days: this month in each earlier year (over the years), the first and last years (then and now)", () => {
+  const didi = named("didi", [["2019-12", 2], ["2021-12", 3], ["2024-05", 4], ["2026-12", 5]]);
+  assert.deepEqual(personDays({ theme: "over_the_years", key: "o", person: didi, month: "2026-12" }), [
+    { first: "2019-12-01", last: "2019-12-31" }, { first: "2021-12-01", last: "2021-12-31" },
+  ]);
+  assert.deepEqual(personDays({ theme: "then_and_now", key: "t", person: didi }), [
+    { first: "2019-01-01", last: "2019-12-31" }, { first: "2026-01-01", last: "2026-12-31" },
+  ]);
 });

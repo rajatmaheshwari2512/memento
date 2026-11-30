@@ -1,7 +1,7 @@
 // Choosing a themed memory's photos. Pure: no requests, no database. Leaves out what doesn't belong (screenshots, documents, hidden people, tiny images, creations, stacked photos, blurred shots), scores the rest, keeps one per moment and spreads them across the event. For an animation: the best burst; for a cinematic photo: the best photo with a clear subject.
 
 import { ANIMATION } from "../constants/creations.constants.ts";
-import { CREATION_FILE, NON_CAMERA_TYPES, PICK, QUALITY, SAVED_COPY, SCREENSHOT_NAME } from "../constants/memories.constants.ts";
+import { CREATION_FILE, NON_CAMERA_TYPES, PICK, QUALITY, SAVED_COPY, SCREENSHOT_NAME, THEN_AND_NOW } from "../constants/memories.constants.ts";
 import type { Quality } from "../types/creations.types.ts";
 import type { Candidate, PickOptions } from "../types/memories.types.ts";
 
@@ -122,7 +122,7 @@ function unscored({ score: _score, ...c }: Scored): Candidate {
 function bestOfMoments(candidates: Candidate[], options: Omit<PickOptions, "count" | "start" | "end">): Scored[] {
   const pool = candidates
     .filter((c) => !options.never.has(c.id) && usable(c, options.quality?.get(c.id)))
-    .map((c) => ({ ...c, score: score(c, options.focusPersonId, options.quality?.get(c.id)) }));
+    .map((c) => ({ ...c, score: score(c, options.focusPersonId, options.quality?.get(c.id)) + (options.prefer?.has(c.id) ? PICK.preferBonus : 0) }));
   const all = moments(pool);
   const fresh = all.filter((m) => !m.some((c) => options.avoid.has(c.id)));
   return (fresh.length >= PICK.minCount ? fresh : all).map((m) => m.sort(better)[0]!);
@@ -137,6 +137,42 @@ export function shortlist(candidates: Candidate[], options: Omit<PickOptions, "c
 export function pickPhotos(candidates: Candidate[], options: PickOptions): Candidate[] {
   const chosen = spread(bestOfMoments(candidates, options), options);
   return chosen.length < PICK.minCount ? [] : chosen.map(unscored);
+}
+
+// How many different years these photos were taken in.
+export function yearsOf(photos: Array<{ day: string }>): number {
+  return new Set(photos.map((c) => c.day.slice(0, 4))).size;
+}
+
+// The memory's photos, up to `perYear` from each year the candidates were taken in, each year's spread across its time; oldest first, or [] if there aren't PICK.minCount good ones in all.
+export function pickPerYear(candidates: Candidate[], perYear: number, options: Omit<PickOptions, "count" | "start" | "end">): Candidate[] {
+  const years = new Map<string, Scored[]>();
+  for (const c of bestOfMoments(candidates, options)) years.set(c.day.slice(0, 4), [...(years.get(c.day.slice(0, 4)) ?? []), c]);
+  const chosen = [...years.values()].flatMap((year) =>
+    spread(year, { count: perYear, start: Math.min(...year.map((c) => c.takenAt)), end: Math.max(...year.map((c) => c.takenAt)) + 1 }));
+  return chosen.length < PICK.minCount ? [] : chosen.sort((a, b) => a.takenAt - b.takenAt).map(unscored);
+}
+
+// Then and now: the photos of `personId` among at most THEN_AND_NOW.maxNamed named people, from the earliest and the latest year of those; none if those years are under THEN_AND_NOW.minYearsApart apart.
+export function thenAndNowPhotos(candidates: Candidate[], personId: string): Candidate[] {
+  const clear = candidates.filter((c) => c.people.some((p) => p.id === personId) && c.people.filter((p) => p.named).length <= THEN_AND_NOW.maxNamed);
+  const years = clear.map((c) => Number(c.day.slice(0, 4)));
+  if (years.length === 0 || Math.max(...years) - Math.min(...years) < THEN_AND_NOW.minYearsApart) return [];
+  const ends = new Set([String(Math.min(...years)), String(Math.max(...years))]);
+  return clear.filter((c) => ends.has(c.day.slice(0, 4)));
+}
+
+// Revisit the moment: the one photo or clip to show, or [] if none can be used. Favourites and 5-star ones first (both before either), the sharpest measured of those;
+// else the best by score (people, sharpness).
+export function chooseMoment(candidates: Candidate[], options: Pick<PickOptions, "never" | "quality">): Candidate[] {
+  const standout = (c: Candidate) => Number(c.isFavorite) + Number(c.rating === 5);
+  const sharpness = (c: Candidate) => options.quality?.get(c.id)?.sharpness ?? 0;
+  const scored = (c: Candidate) => score(c, undefined, options.quality?.get(c.id));
+  const best = candidates
+    .filter((c) => !options.never.has(c.id) && usable(c, options.quality?.get(c.id)))
+    .sort((a, b) =>
+      standout(b) - standout(a) || (standout(a) > 0 ? sharpness(b) - sharpness(a) : scored(b) - scored(a)) || a.takenAt - b.takenAt || a.id.localeCompare(b.id))[0];
+  return best ? [best] : [];
 }
 
 // `n` of `items`, evenly spread (they're in time order); all of them if there aren't more.

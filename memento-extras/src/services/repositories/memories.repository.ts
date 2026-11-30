@@ -77,11 +77,21 @@ export function history(userId: string, today: string): History {
   let lastPastBigDay: string | null = null;
   let lastMade: string | null = null;
   const topics = new Map<string, { last: string | null; tried: string; made: number }>();
+  const themeLast = new Map<Theme, string>();
+  const subjects = new Map<string, string>();
+  let lastMoment: string | null = null;
   let madeToday = 0;
   for (const r of rows) {
     const made = r.status !== "skipped";
     if (made && r.made_on === today) madeToday++;
     if (made && (!lastMade || r.made_on > lastMade)) lastMade = r.made_on;
+    if (made && (themeLast.get(r.theme) ?? "") < r.made_on) themeLast.set(r.theme, r.made_on);
+    // "over_the_years:<person>:<day>", "then_and_now:<person>:<day>", "together:<person>:<person>:<day>": the subject is all but the day.
+    if (r.theme === "over_the_years" || r.theme === "then_and_now" || r.theme === "together") {
+      const subject = r.theme_key.slice(0, r.theme_key.lastIndexOf(":"));
+      if ((subjects.get(subject) ?? "") < r.made_on) subjects.set(subject, r.made_on);
+    }
+    if (r.theme === "moment" && (!lastMoment || r.made_on > lastMoment)) lastMoment = r.made_on;
     if (r.theme === "topic") {
       const topic = r.theme_key.split(":")[1]!;
       const seen = topics.get(topic) ?? { last: null, tried: r.made_on, made: 0 };
@@ -105,10 +115,13 @@ export function history(userId: string, today: string): History {
       lastPastBigDay = r.made_on;
     }
   }
-  return { keys: new Set(rows.map((r) => r.theme_key)), madeToday, lastSpotlight, spotlightPeople, lastPastBigDay, trips, shown, lastMade, topics };
+  return {
+    keys: new Set(rows.map((r) => r.theme_key)), madeToday, lastSpotlight, spotlightPeople, lastPastBigDay, trips, shown, lastMade, topics, themeLast, subjects,
+    lastMoment,
+  };
 }
 
-// Photos used in this person's themed memories since `since` (an ISO time).
+// Photos used in this person's themed memories since `since` (an ISO time; "" for ever).
 export function recentlyUsed(userId: string, since: string): Set<string> {
   const rows = database().prepare(
     `SELECT a.asset_id FROM themed_memory_assets a JOIN themed_memories m ON m.id = a.themed_memory_id

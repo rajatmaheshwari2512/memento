@@ -3,11 +3,13 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
+import { promisify } from "node:util";
 import { call as callService, COOKIE, freePort, json, listen, readBody, Service, type CallOptions } from "./helpers.ts";
 
 const A = { id: randomUUID(), name: "A", isAdmin: true };
@@ -16,7 +18,7 @@ const PARTNER = randomUUID();
 const MOM = randomUUID();
 const DAD = randomUUID();
 const EX = randomUUID();
-const PEOPLE = [
+const PEOPLE: Array<{ id: string; name: string; isHidden: boolean; birthDate: string | null; ownerId: string }> = [
   { id: MOM, name: "Mom", isHidden: false, birthDate: null, ownerId: A.id },
   { id: DAD, name: "Dad", isHidden: false, birthDate: null, ownerId: A.id },
   { id: EX, name: "Ex", isHidden: true, birthDate: null, ownerId: A.id },
@@ -203,7 +205,10 @@ async function fakeImmich(req: IncomingMessage, res: ServerResponse): Promise<vo
       .filter((a) => !f.takenAt?.lt || a.takenAt < f.takenAt.lt)
       .filter((a) => !f.visibility?.in || f.visibility.in.includes(a.visibility))
       .filter((a) => !f.personIds?.any || f.personIds.any.some((p: string) => a.people.includes(p)))
-      .filter((a) => !f.or || f.or.some((o: { id?: { eq?: string } }) => o.id?.eq === a.id))
+      .filter((a) => !f.personIds?.all || f.personIds.all.every((p: string) => a.people.includes(p)))
+      .filter((a) => !f.or || f.or.some((o: { id?: { eq?: string }; isFavorite?: { eq?: boolean }; rating?: { eq?: number }; takenAt?: { gte: string; lt: string } }) =>
+        o.id?.eq === a.id || (o.isFavorite?.eq === true && a.favorite) || (o.rating !== undefined && o.rating.eq === a.rating) ||
+        (o.takenAt !== undefined && a.takenAt >= o.takenAt.gte && a.takenAt < o.takenAt.lt)))
       .sort((x, y) => x.takenAt.localeCompare(y.takenAt));
     const offset = b.cursor ? Number(b.cursor) : 0;
     const page = 40;
@@ -947,6 +952,104 @@ test("more themes: off by default; on, a topic from the captions' tags when noth
   const next = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
   assert.deepEqual(next.body.made, [], "one was made yesterday");
   assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { themedMemories: { topics: false } } })).status, 200);
+});
+
+const GRAN = randomUUID();
+const granIds: string[] = [];
+
+async function preview(day: string): Promise<any[]> {
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    "--disable-warning=ExperimentalWarning", "src/scripts/memories-preview.ts", "--user", A.id, "--day", day,
+  ], { cwd: join(import.meta.dirname, ".."), env: { ...process.env, ...env } });
+  return stdout.trim().split("\n").map((l) => JSON.parse(l));
+}
+
+test("people reads cover the years each theme needs, past Immich's search limit; the year in review covers every month", async () => {
+  const OLD = randomUUID();
+  PEOPLE.push({ id: OLD, name: "Old", isHidden: false, birthDate: "1950-01-08", ownerId: A.id });
+  const first = [3, 4, 5, 6, 7, 8, 9, 10].map((m) => asset(`2015-${pad(m)}-02T10:00`, { people: [OLD] }));
+  for (let m = 1; m <= 12; m++) for (let d = 1; d <= 20; d++) for (const h of [10, 15]) asset(`2016-${pad(m)}-${pad(d)}T${h}:00`, { people: [OLD] });
+  const last = [2, 4, 6, 8, 10, 12, 14, 16].map((d) => asset(`2026-06-${pad(d)}T10:00`, { people: [OLD] }));
+  const thenAndNow = (await preview("2027-01-05")).find((l) => l.theme === "then_and_now");
+  assert.equal(thenAndNow.subject, "Old");
+  assert.ok(first.some((id) => thenAndNow.picked.includes(id)) && last.some((id) => thenAndNow.picked.includes(id)), "2015 and 2026, with 480 photos of 2016 between");
+  const year = (await preview("2016-12-26")).find((l) => l.theme === "year_review");
+  assert.equal(year.label, "2016 in review");
+  assert.ok(year.picked.some((id: string) => local(assets.get(id)!).startsWith("2016-12")), "December too");
+});
+
+test("people and calendar memories: off by default; the preview makes nothing; on, a person over the years when the rotation is due, then not the next morning", async () => {
+  PEOPLE.push({ id: GRAN, name: "Gran", isHidden: false, birthDate: null, ownerId: A.id });
+  for (const year of [2019, 2020, 2021]) for (const day of [4, 9, 14, 19]) granIds.push(asset(`${year}-01-${pad(day)}T10:00`, { people: [GRAN] }));
+  granIds.push(asset("2021-06-10T10:00", { people: [GRAN] }));
+  const standout = asset("2021-06-12T10:00", { rating: 5 });
+  await night("2027-01-05");
+  const off = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(off.body.made, [], "switched off by default");
+
+  const rows = () => sqlAll("SELECT theme_key, status FROM themed_memories ORDER BY id");
+  const before = rows();
+  const lines = await preview("2027-01-05");
+  assert.deepEqual(lines.find((l) => "rotationDue" in l), { day: "2027-01-05", rotationDue: true });
+  const overYears = lines.find((l) => l.theme === "over_the_years");
+  assert.deepEqual([overYears.label, overYears.subject], ["Gran in January", "Gran"]);
+  assert.ok(overYears.picked.length >= 6 && overYears.picked.every((id: string) => granIds.slice(0, 12).includes(id)), "Gran's January photos");
+  assert.match(lines.find((l) => l.theme === "season").why, /season/);
+  assert.deepEqual(lines.find((l) => l.theme === "moment").picked, [standout], "the one 5-star photo never in a memory");
+  assert.deepEqual(rows(), before, "the preview wrote nothing");
+  assert.equal(memories.filter((m) => m.body.memoryAt.startsWith("2019")).length, 0);
+
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { themedMemories: { peopleAndCalendar: true } } })).status, 200);
+  await night("2027-01-05");
+  const on = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(on.body.made.map((m: { theme: string; label: string }) => [m.theme, m.label]), [["over_the_years", "Gran in January"]]);
+  const memory = memoryOf(on.body.made[0].memoryId);
+  assert.deepEqual(new Set(memory.assetIds.map((id) => local(assets.get(id)!).slice(0, 4))), new Set(["2019", "2020", "2021"]), "from each year");
+  assert.ok(memory.assetIds.length >= 6 && memory.assetIds.every((id) => granIds.slice(0, 12).includes(id)), "only Gran's January photos");
+  assert.deepEqual(sqlAll("SELECT theme_key, person_id FROM themed_memories WHERE theme = 'over_the_years'"),
+    [{ theme_key: `over_the_years:${GRAN}:2027-01-05`, person_id: GRAN }]);
+
+  await night("2027-01-06");
+  assert.deepEqual((await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} })).body.made, [], "one was made yesterday");
+});
+
+test("people and calendar memories: Winter on 1 March, its days recorded like a month's", async () => {
+  for (const month of ["2026-12", "2027-01", "2027-02"]) for (let d = 1; d <= 12; d++) asset(`${month}-${pad(d)}T09:00`);
+  await night("2027-03-01");
+  const res = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(res.body.made[0] && [res.body.made[0].theme, res.body.made[0].label], ["season", "Winter 2027"], JSON.stringify(res.body));
+  assert.deepEqual(sqlAll("SELECT theme_key, first_day, last_day FROM themed_memories WHERE theme = 'season'"),
+    [{ theme_key: "season:2026-12-01", first_day: "2026-12-01", last_day: "2027-02-28" }]);
+});
+
+test("people and calendar memories: Diwali on its day, from earlier years' Diwali and the day after, the photos whose captions mention it first", async () => {
+  const lamps = [asset("2024-10-31T19:00"), asset("2024-11-01T19:30")];
+  const y2024 = Array.from({ length: 12 }, (_, i) => asset(`2024-${i < 6 ? "10-31" : "11-01"}T${pad(8 + i)}:00`, { favorite: true }));
+  const y2025 = Array.from({ length: 5 }, (_, i) => asset(`2025-10-2${i % 2}T${pad(10 + i)}:00`));
+  asset("2025-10-22T10:00");
+  const db = new DatabaseSync(join(dataDir, "data.db"));
+  for (const [i, id] of lamps.entries()) {
+    db.prepare("INSERT INTO captions (id, asset_id, owner_id, caption, model, created_at) VALUES (?, ?, ?, ?, 'test', 't')").run(9100 + i, id, A.id, "a row of diyas on a balcony");
+    db.prepare("INSERT INTO captions_fts (rowid, caption, tags) VALUES (?, ?, '')").run(9100 + i, "a row of diyas on a balcony");
+  }
+  db.close();
+  await night("2027-10-29");
+  const res = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(res.body.made[0] && [res.body.made[0].theme, res.body.made[0].label], ["festival", "Festival of lights"], JSON.stringify(res.body));
+  const memory = memoryOf(res.body.made[0].memoryId);
+  const diwalis = ["2024-10-31", "2024-11-01", "2025-10-20", "2025-10-21", "2026-11-08", "2026-11-09"];
+  assert.ok(memory.assetIds.every((id) => diwalis.includes(local(assets.get(id)!).slice(0, 10))), "only earlier years' Diwali and the day after");
+  assert.ok(lamps.every((id) => memory.assetIds.includes(id)), "the diyas, over favourites");
+  assert.ok(y2024.some((id) => memory.assetIds.includes(id)) && y2025.some((id) => memory.assetIds.includes(id)), "from each year");
+  assert.deepEqual(sqlAll("SELECT theme_key, first_day FROM themed_memories WHERE theme = 'festival'"), [{ theme_key: "festival:diwali:2027", first_day: null }]);
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { themedMemories: { peopleAndCalendar: false } } })).status, 200);
+});
+
+test("revisit the moment with no favourite or 5-star left: the best photo of an older big day's event", async () => {
+  const day = Array.from({ length: 35 }, (_, i) => asset(`2019-05-04T${pad(8 + Math.floor(i / 4))}:${pad((i % 4) * 15)}`));
+  const withMom = asset("2019-05-04T19:00", { people: [MOM] });
+  const moment = (await preview("2021-07-01")).find((l) => l.theme === "moment");
+  assert.deepEqual(moment.picked, [withMom], `from ${day.length + 1} photos of 4 May 2019, the one with someone named`);
 });
 
 test("turning off deletes the key in Immich; memories and labels stay", async () => {
