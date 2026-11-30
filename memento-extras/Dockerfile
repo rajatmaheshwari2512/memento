@@ -8,9 +8,7 @@ COPY package.json ./
 COPY src ./src
 COPY creations/src/job.ts ./creations/src/job.ts
 
-# Not root, and not the image's "node" user (uid 1000): on the VM, uid 1000 is Oracle's
-# built-in "opc" account, which would then own the data folder. 10001 is an ID no account
-# on the VM has. /data is a folder on the VM owned by this ID.
+# Runs as ID 10001; /data on the VM is owned by it.
 USER 10001:10001
 EXPOSE 3005
 

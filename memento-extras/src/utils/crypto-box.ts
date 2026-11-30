@@ -1,4 +1,4 @@
-// Encrypts small secrets (e.g. the per-user Immich API keys live albums use) before they go into the database; a copy of the database is useless without MEMENTO_SECRET.
+// Encrypts small secrets (e.g. the per-user Immich API keys live albums use) before they go into the database, with MEMENTO_SECRET.
 // Opening fails loudly (throws) if the value was changed, belongs elsewhere, or the secret is different.
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";

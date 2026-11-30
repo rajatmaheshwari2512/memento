@@ -20,8 +20,7 @@ async function writeAtomic(path: string, data: string): Promise<void> {
   await rename(`${path}.tmp`, path);
 }
 
-// A new result: its image is moved in from `imagePath` (a file under DATA_DIR, so the move is a
-// rename), then its record written.
+// A new result: its image is moved in from `imagePath` (a file under DATA_DIR), then its record written.
 export async function putEdit(record: EditRecord, imagePath: string): Promise<void> {
   await rename(imagePath, editImagePath(record));
   await writeAtomic(join(dir, `${record.id}.json`), JSON.stringify(record));

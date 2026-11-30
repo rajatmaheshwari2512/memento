@@ -1,6 +1,6 @@
 // A waiting line: at most `running` jobs at once; the rest wait their turn, first come first
 // served. At most `waiting` can wait, each for at most `timeoutMs`; beyond that a job fails
-// with the error given, rather than the line growing without bound.
+// with the error given.
 
 type Waiter = { start: () => void; timer: NodeJS.Timeout };
 

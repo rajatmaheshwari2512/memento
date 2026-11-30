@@ -1,7 +1,7 @@
 // What's due today, and what each themed memory is called. Pure: no requests, no database.
 // Themes, in the order they're made (at most MAX_NEW_PER_DAY a day): the calendar ones (festival, season, year_review), trip, month, big_day, spotlight,
 // an older big_day, then the rotation when it's due (a topic or a people theme).
-// Each has a key ("trip:2026-10-12") recorded when it's made, so it's never made twice.
+// Each has a key ("trip:2026-10-12") recorded when it's made.
 
 import {
   BIG_DAY, EVENT, FESTIVAL, FESTIVALS, MAX_LABEL, MOMENT, MONTH, OVER_THE_YEARS, ROTATION, ROTATION_KINDS, SEASON, SEASONS, SPOTLIGHT, THEN_AND_NOW,

@@ -39,7 +39,7 @@ export const THEME_RANK: Record<Theme, number> = {
 // The queue: one worker, one job at a time across everyone.
 export const QUEUE = {
   perUser: 6, // jobs waiting per person; more aren't queued (their memory is still made)
-  total: 60, // jobs waiting in all (four a week per person, and room for ones still retrying)
+  total: 60, // jobs waiting in all
   attempts: 3, // then dropped, with a log line
   backoffMinutes: 30, // after a failure: 30, then 60 minutes
   perDrain: 20, // jobs the worker takes before giving others a turn

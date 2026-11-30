@@ -182,8 +182,7 @@ async function clean(job: QueuedNoiseJob): Promise<void> {
   log({ event: "reduce_noise_done", job: job.id, user: job.user.id, asset: job.assetId, copy: copyId, ms: Date.now() - started });
 }
 
-// Checked again (it may have been deleted, trashed or locked while it waited), downloaded,
-// cleaned, and its copy saved. Returns the copy's id.
+// Checked again, downloaded, cleaned, and its copy saved. Returns the copy's id.
 async function cleanAndSave(job: QueuedNoiseJob): Promise<string> {
   const video = await ownVideo(job.cred, job.user, job.assetId);
   await requireSpace(video.fileSize);

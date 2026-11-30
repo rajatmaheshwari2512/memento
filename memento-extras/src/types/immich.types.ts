@@ -39,7 +39,7 @@ export type SourceImage = ImageFile & { from: "original" | "preview" };
 
 export type Album = { id: string; albumName: string; ownerId: string };
 
-// Immich v3 has no ownerId on albums: the owner is the album user with role "owner".
+// Immich's album JSON: the owner is the album user with role "owner".
 export type AlbumJson = { id: string; albumName: string; albumUsers?: Array<{ role: string; user: { id: string } }> };
 
 export type AddResult = { id: string; success: boolean; error?: string };

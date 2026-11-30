@@ -1,4 +1,4 @@
-// Base64 to and from files, a piece at a time, so a photo is never whole in memory.
+// Base64 to and from files, a piece at a time.
 
 import { open, type FileHandle } from "node:fs/promises";
 import type { StringSink } from "./json-stream.ts";

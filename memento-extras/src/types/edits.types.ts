@@ -15,7 +15,7 @@ export type EditRecord = {
   area?: boolean; // an edit of a highlighted area (saved by the app, pasted onto the original)
   createdAt: string;
   parentEditId: string | null;
-  savedAssetId: string | null; // set once uploaded, so a retried save doesn't upload again
+  savedAssetId: string | null; // set once uploaded
   saved: boolean; // set once fully saved (uploaded, dated, stacked)
 };
 

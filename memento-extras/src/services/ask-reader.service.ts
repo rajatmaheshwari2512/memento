@@ -6,7 +6,7 @@ import { findMe, meHint, readDate, readPhrase } from "./ask-parser.service.ts";
 import type { Person, Plan, ReaderContext, ReaderReply, ReaderSpan } from "../types/ask.types.ts";
 import { hasRun, wordsOf } from "../utils/words.ts";
 
-// "Mom's" → "mom", "Vikas'" → "vikas", "I’m" → "i'm" (phones type the curly apostrophe).
+// "Mom's" → "mom", "Vikas'" → "vikas", "I’m" → "i'm".
 const stripPossessive = (word: string) => word.toLowerCase().replace(/’/gu, "'").replace(/'s$/u, "").replace(/(?<=s)'$/u, "");
 // The asker: one of the first-person words, or "I am" marked as one phrase.
 const isFirstPerson = (plain: string) => FIRST_PERSON.has(plain) || plain === "i am";
