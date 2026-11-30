@@ -274,6 +274,108 @@ rclone lsf -R glacier_crypt: | head
 You should see real file names. Listing needs no thaw and costs almost nothing. If it lists
 nothing or shows errors, the saved passwords don't match: fix that now.
 
+### 12. Optional, recommended: caption the photos you already have
+
+Memento describes every photo in words (a "caption" and a few tags). Ask Photos and "More memory
+themes" search those words. The night run captions about 240 photos a night, newest first, so
+about 20,000 photos take about 3 months. Until then, Ask Photos and topic memories miss most of
+your photos. You can do it all at once on a big machine you rent for a day. **Skip this for a
+small library:** the night run finishes it in a few weeks.
+
+**The machine is your choice.** These are recommendations, not requirements:
+
+- No graphics card is needed. Many CPU cores is what matters.
+- Our run used 64 Arm cores: 8 copies of the model, 8 threads each. It did about 1,170 photos an
+  hour and captioned 19,532 photos in about 17 hours.
+- Each copy needs about 2.5 GB of memory. Docker must be installed.
+- A new Oracle Cloud account's free trial credits can pay for a big Arm server for a day. Any
+  provider works.
+
+**Keep it safe.** The models must be reachable only from your Memento server. Never open the
+model ports (8080 and up) to the internet. Pick one:
+
+- **The provider's private network.** Put both machines on it. The models listen on the big
+  machine's private address (`HOST=<model-private-address>` in step 1).
+- **An SSH tunnel.** The models listen on `127.0.0.1` (the default). Open a tunnel from the
+  Memento server to the big machine (the Memento server needs SSH access to it), one `-L` for
+  each copy:
+
+  ```
+  ssh -f -N -L 8080:127.0.0.1:8080 -L 8081:127.0.0.1:8081 ubuntu@<model-host>   # on the Memento server; add -L for each copy
+  ```
+
+  Then the models are at `http://127.0.0.1:8080` and up, on the Memento server. The backlog
+  container must share the server's network: add `--network host` to each `docker run` below.
+  With a private network it needs nothing extra.
+
+**MANUAL:** rent the machine, install Docker on it, then:
+
+1. **Start the models.** Copy `scripts/caption-models.sh` to the big machine. Its header says
+   how to download the F16 image file once: do that first. Then start 8 copies, 8 threads each,
+   one photo at a time each (copies × threads should match the cores):
+
+   ```
+   sh caption-models.sh 8 8 1                               # with an SSH tunnel
+   HOST=<model-private-address> sh caption-models.sh 8 8 1  # on a private network
+   ```
+
+   It waits until every copy is ready.
+
+2. **List every photo and its preview**, on the Memento server:
+
+   ```
+   sudo install -d -o 10001 -g 10001 /opt/memento-extras/backlog
+   sudo docker exec immich_postgres psql -U postgres -d immich -At -F "$(printf '\t')" -c "
+     select distinct on (a.id) a.id, a.\"ownerId\", a.type, f.path
+     from asset a join asset_file f on f.\"assetId\" = a.id and f.type = 'preview'
+     where a.\"deletedAt\" is null and a.visibility in ('timeline', 'archive')
+     order by a.id, f.\"isEdited\" desc" | sudo tee /opt/memento-extras/backlog/assets.tsv > /dev/null
+   sudo chown 10001:10001 /opt/memento-extras/backlog/assets.tsv
+   ```
+
+3. **A timing test** with 64 photos. First make a shortcut. It uses the running service's own
+   image and your Immich thumbnails folder (`/opt/immich/thumbs` unless you changed it).
+   `llama` lists the models, one address for each copy. Add `--network host` after `docker run`
+   if you use a tunnel.
+
+   ```
+   image=$(sudo docker inspect -f '{{.Config.Image}}' memento_extras)
+   llama=http://<model-host>:8080,http://<model-host>:8081   # and so on for each copy
+   backlog() { sudo docker run --name caption-backlog --user 10001:10001 -v /opt/immich/thumbs:/data/thumbs:ro -v /opt/memento-extras/backlog:/work "$image" node --disable-warning=ExperimentalWarning src/scripts/caption-backlog.ts --assets /work/assets.tsv "$@"; sudo docker rm caption-backlog > /dev/null; }
+   backlog --out /work/timing.jsonl --llama $llama --concurrency 8 --limit 64
+   ```
+
+   Read `photosPerHour` in the last line. Divide your photo count by it to get the hours.
+
+4. **The full run, in the background.** It's safe to stop and start again: it skips the photos
+   already done.
+
+   ```
+   sudo docker run -d --name caption-backlog --user 10001:10001 -v /opt/immich/thumbs:/data/thumbs:ro -v /opt/memento-extras/backlog:/work "$image" node --disable-warning=ExperimentalWarning src/scripts/caption-backlog.ts --assets /work/assets.tsv --out /work/captions.jsonl --llama $llama --concurrency 8
+   sudo docker logs -f caption-backlog     # Ctrl-C stops watching, not the run
+   ```
+
+   To stop it: `sudo docker stop caption-backlog`. To start it again: `sudo docker rm
+   caption-backlog`, then the same `docker run`.
+
+5. **Retry the failures.** Photos that failed are in `captions.jsonl.errors.jsonl`, not in
+   `captions.jsonl`. When the run has finished, run step 4 again (after `sudo docker rm
+   caption-backlog`). It tries only those photos.
+
+6. **Import, then tidy up.** The import saves each caption the way the night run does, with its
+   tags, so Ask Photos and topic memories find them. It's safe to run again. Its last line says
+   how many captions were imported and skipped.
+
+   ```
+   sudo install -o 10001 -g 10001 -D /opt/memento-extras/backlog/captions.jsonl /opt/memento-extras/data/import/captions.jsonl
+   sudo docker exec memento_extras node --disable-warning=ExperimentalWarning src/scripts/import-captions.ts /data/import/captions.jsonl
+   sudo docker rm caption-backlog
+   sudo rm -r /opt/memento-extras/backlog /opt/memento-extras/data/import
+   ```
+
+7. **Delete the big machine.** It's billed for as long as it exists. If you used a tunnel, close
+   it on the Memento server (`pkill -f "ssh -f -N -L 8080"`).
+
 ## Memento's Immich settings
 
 In Administration → Settings. Immich keeps them in its own database, so they stay yours to change.
@@ -760,6 +862,7 @@ edit, switch change or error, never the prompts), `journalctl -u deep-archive-ba
 - **`./memento prod setup` making a new Oracle server from nothing.** The Terraform and Ansible
   underneath it were tested on an Oracle Ampere server.
 - **Running setup from a Linux computer.**
+- **Captioning a library on a machine with a graphics card** (step 12).
 - **A full restore** ("Restore everything" above).
 - **Releases:** the images and the website were built by a real release run. The Android app built
   on Linux, and a server running a release (`./memento prod update`), weren't checked end to end.
