@@ -68,7 +68,7 @@ changing Immich's server program. The rule behind every choice is:
                                    (AI      reader     container    |
                                    edits)   (Python)   (renders)    |
                                                                     |
-   nightly: caption model (llama.cpp) --- 00:30 to 07:00 ----------+
+   captions: model (llama.cpp) - 00:30 to 07:00, and hourly by day when quiet -+
    nightly: backup to S3 Glacier Deep Archive, encrypted -- 04:00
 ```
 
@@ -110,7 +110,7 @@ job has to be polite.
 
 | Limit | Value | How it was set |
 | --- | --- | --- |
-| Memento service memory | 512 MB | Judgment, then confirmed: 10 people at once peaked at about 113 MB (measured, load test). |
+| Memento service memory | 1 GB | Judgment, then confirmed: 10 people at once peaked at about 113 MB (measured, load test). |
 | Question reader memory | 768 MB cap, about 320 MB used | Measured on the server. |
 | Creations container | 1 GB, 1.5 processors, one job at a time | Measured: the biggest recap peaked at 493 MB at these limits. |
 | Caption model | 3 GB cap, lowest processor priority | Measured: 2.0 GB loaded, 2.2 GB at peak. |
@@ -125,6 +125,7 @@ Heavy jobs follow a timetable so they never fight for the two processors:
 | 02:00 | Immich's own database copy. |
 | 04:00 | The backup to Deep Archive. |
 | 07:05 | The day's themed memories, one person at a time. On Sundays, each person's weekly creations are queued. Renders wait until this run is done. |
+| Each hour, 08:00 to 23:00 | Day captions, only when the server is quiet, for up to 50 minutes. They stop when a render starts. |
 
 ### The database
 
@@ -215,7 +216,7 @@ your data.
     file, a piece at a time. Only the small rest of the reply (its status and any text) is kept.
   - If you save, the result is uploaded to Immich from that file, as a stacked copy.
 
-  So 8 edits at once peak at about 170 MB inside the service's 512 MB cap (measured).
+  So 16 edits at once peak at about 180 MB inside the service's 1 GB cap (measured).
 - **Which size comes back.** Gemini's price depends on the size of the picture it returns, not on
   the photo you send. The size is chosen automatically: photos over about 5 megapixels (measured
   after any crop) get 4K, smaller ones get 2K. An admin can switch 4K off.
@@ -236,14 +237,14 @@ your data.
 | Monthly limit for everyone | Caps the bill. |
 | Failed edits | Not counted. |
 | Prepaid balance | The hard cap: Google stops when it runs out. |
-| Edits at once | At most 8 run at once and 24 may wait up to 3 minutes. This protects the server, not the bill. |
+| Edits at once | At most 16 run at once and 48 may wait up to 3 minutes. This protects the server, not the bill. |
 
 | Number | Value | How it was set |
 | --- | --- | --- |
 | Price per edit | about $0.034 (1K), $0.050 (2K), $0.113 (4K) | Measured on real edits. Reading the photo itself is about $0.002. |
 | 4K threshold | over about 5.25 MP | Judgment: clearly bigger than a 2K result (about 4.2 MP) plus a quarter. |
 | Limits | 10 a day per person, 75 a month in all | Judgment. |
-| Edits at once | 8 | Measured: 8 at once peak at about 170 MB. |
+| Edits at once | 16 | Measured with a stand-in for Gemini: 8 at once peak at about 167 MB, 16 at about 175 MB, 24 asked (16 at Google) at about 181 MB. |
 | Unsaved results kept | 1 hour | Judgment. |
 
 ### The model comparison
@@ -543,7 +544,7 @@ everything.
 | Smart search results kept | 250 | Immich's own limit for a search. |
 | Caption matches kept | 200 (10,000 when sorting by date) | Judgment. |
 | Question length | 300 characters | Judgment. |
-| Speed | 0.2 to 0.6 s a question from a laptop to the real server; the first after 5 quiet minutes about 2 s | Measured. Almost all of it is Immich's AI search. The caption search takes under a millisecond. |
+| Speed | 0.2 to 0.6 s a question from a laptop to the real server | Measured. Immich's search model stays loaded (it is loaded when Immich starts and never unloaded), so there is no slower first question. Almost all of it is Immich's AI search. The caption search takes under a millisecond. |
 | Reader speed | 18 to 30 ms a question; 8 at once 93 ms typical, 1.1 s at worst | Measured on the server. |
 | Reader memory | about 320 MB | Measured. |
 | Place list kept | 10 minutes per person | Judgment. |
@@ -592,18 +593,21 @@ theirs, and are never shown in Ask. Captions of photos gone for good are removed
 that would remove more than 2% of all captions (and more than 50), in which case nothing is
 removed and it is logged.
 
-### The night run
+### The night and day runs
 
 New photos are captioned on the main server between 00:30 and 07:00, with the same model and the
-same instructions as the first run.
+same instructions as the first run. By day, the same run starts each hour from 08:00 to 23:00 if
+the server is quiet (load under 1.0), for up to 50 minutes, and stops as soon as a collage, recap,
+animation, cinematic photo or noise reduction starts. If every photo has a caption, the model is
+never loaded.
 
 - **Order.** Newest uploads first. Each caption is saved straight away, so Ask finds it the next
   morning. A photo the model cannot read goes to the back of the line and is tried again on later
   nights; after 3 failed nights it is left alone. Only a model that stops answering ends the night.
 - **Safeguards.** Lowest processor priority, so Immich, Ask and the 04:00 backup always go first.
   A 3 GB memory cap, so if anything goes wrong only the caption model stops. llama.cpp's prompt
-  cache is off. The model container is removed however the job ends, so it never stays in memory
-  by day.
+  cache is off. The model container is removed however the job ends, so it is only in memory
+  while it captions.
 - **Skipped.** Trashed, hidden and Locked Folder photos, and Memento's own creations.
 
 | Number | Value | How it was set |
