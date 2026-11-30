@@ -17,7 +17,7 @@ failed=""
 # Its {{ job.weekly_only }}/ folder is left out here and copied once a week, below.
 {% endif %}
 {% for folder in job.skip_folders | default([]) %}
-# {{ folder }}/ is left out: the app rebuilds it from the originals.
+# {{ folder }}/ is left out.
 {% endfor %}
 echo "{{ job.name }}: copying {{ job.source }} to glacier:{{ backup_bucket }}/{{ job.dest_path }}, encrypted"
 if ! /usr/bin/rclone copy {{ job.source }} archive_{{ job.name }}: \

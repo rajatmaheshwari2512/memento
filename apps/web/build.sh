@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds Immich's web app WITH Memento's changes, using Immich's own build image in
-# Docker (so your Mac's Node/pnpm versions don't matter).
+# Docker.
 #
 #   Source: ../../immich   (Immich's code with Memento's changes, in this repo)
 #   Output: dist/<immich version>/            the web app (static files)

@@ -47,7 +47,7 @@ resource "oci_core_instance" "this" {
     prevent_destroy = true
 
     ignore_changes = [
-      # Ignored on purpose: a new image ID would swap the boot disk in place and wipe the VM.
+      # Changes to the image ID are ignored.
       source_details[0].source_id,
       # The SSH key only matters at first boot.
       metadata,

@@ -69,7 +69,7 @@ backup_jobs:
     # Immich's nightly database backups: the server keeps the last 14. Deep Archive gets Sunday's only, as backups/latest.sql.gz.
     weekly_only: backups
     weekly_as: latest.sql.gz
-    # Memento's playback copies of videos and the clips it pulls out of motion photos; rebuilt from the originals after a restore, so not archived.
+    # Memento's playback copies of videos and the clips it pulls out of motion photos; not archived.
     skip_folders: [encoded-video]
   # Memento's extras service: a copy of its database, rewritten every hour (memento-extras/src/db/database.ts). The folder is /opt/memento-extras (memento_extras_dir) + /data/backup.
   - name: memento_extras

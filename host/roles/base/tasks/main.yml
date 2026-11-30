@@ -9,7 +9,7 @@
   ansible.builtin.apt:
     name:
       - unattended-upgrades # installs security updates every day on its own
-      - python3-debian # needed by Ansible's deb822_repository module (docker, caddy roles)
+      - python3-debian # for Ansible's deb822_repository module (docker, caddy roles)
       - ca-certificates
     state: present
 

@@ -15,7 +15,7 @@ resource "cloudflare_dns_record" "this" {
   type    = "A"
   content = var.ipv4
   ttl     = 1 # 1 = automatic
-  # Must stay false (DNS only): Cloudflare's proxy caps uploads at 100 MB.
+  # Must stay false (DNS only).
   proxied = false
   comment = "SelfPhotos VM. Managed by Terraform. Keep DNS only."
 }

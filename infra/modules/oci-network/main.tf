@@ -74,7 +74,7 @@ resource "oci_core_security_list" "public" {
     }
   }
 
-  # ICMP "fragmentation needed" messages, so large transfers don't stall.
+  # ICMP "fragmentation needed" messages.
   ingress_security_rules {
     protocol    = "1"
     source      = "0.0.0.0/0"

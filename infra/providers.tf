@@ -20,7 +20,7 @@ provider "aws" {
   skip_requesting_account_id  = var.aws_backup ? null : true
   skip_metadata_api_check     = var.aws_backup ? null : true
 
-  # Added to every AWS resource, so you can tell in the console what Terraform owns.
+  # Added to every AWS resource.
   default_tags {
     tags = {
       project    = "selfphotos"
