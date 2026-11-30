@@ -57,7 +57,7 @@ const blurry = new Set<string>();
 const blurredFavourite = asset("2026-10-15T15:00", { favorite: true, rating: 5, people: [MOM] });
 blurry.add(blurredFavourite);
 for (let d = 2; d <= 26; d++) asset(`2026-11-${pad(d)}T12:00`);
-for (let i = 0; i < 35; i++) asset(`2026-11-30T${pad(8 + Math.floor(i / 4))}:${pad((i % 4) * 15)}`, { fileName: `Screenshot_${i}.png`, mime: "image/png", make: null });
+for (let i = 0; i < 35; i++) asset(`2026-11-28T${pad(8 + Math.floor(i / 4))}:${pad((i % 4) * 15)}`, { fileName: `Screenshot_${i}.png`, mime: "image/png", make: null });
 const tripIds: string[] = [];
 asset("2026-10-21T19:00", { type: "VIDEO", durationMs: 8000, mime: "video/mp4", fileName: "PXL_trip.mp4" });
 for (let d = 20; d <= 23; d++) {
@@ -84,7 +84,7 @@ asset("2026-10-24T20:00", HOME);
 const momIds: string[] = [];
 for (let i = 0; i < 45; i++) momIds.push(asset(`${new Date(Date.UTC(2024, 0, 3 + i * 14)).toISOString().slice(0, 10)}T10:00`, { people: [MOM] }));
 for (let i = 0; i < 5; i++) asset(`2025-02-${pad(i + 1)}T10:00`, { people: [DAD] });
-for (const day of ["2024-03-09", "2026-11-07"]) for (let i = 0; i < 35; i++) asset(`${day}T${pad(8 + Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
+for (const day of ["2024-03-09", "2026-11-05"]) for (let i = 0; i < 35; i++) asset(`${day}T${pad(8 + Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
 asset("2026-10-15T10:00", { ownerId: B.id });
 
 // --- the fake Immich ---
@@ -878,8 +878,8 @@ test("the background run: once a day, at its time, for everyone who turned it on
 test("a theme due with too few good photos is recorded as skipped, not read again every night", async () => {
   const day = (await call("GET", "/memories/labels", { cookie: COOKIE.A })).status;
   assert.equal(day, 200);
-  const skipped = sqlAll("SELECT status FROM themed_memories WHERE theme_key = 'day:2026-11-30'");
-  assert.deepEqual(skipped, [{ status: "skipped" }], "30 November: screenshots only");
+  const skipped = sqlAll("SELECT status FROM themed_memories WHERE theme_key = 'day:2026-11-28'");
+  assert.deepEqual(skipped, [{ status: "skipped" }], "28 November: screenshots only");
   await night("2026-12-02");
   const searches = calls.filter((c) => c === "POST /api/search/metadata").length;
   const next = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });

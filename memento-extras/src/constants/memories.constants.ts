@@ -57,8 +57,14 @@ export const MONTH = { lastDayToMake: 3, minItems: 20, count: 20 };
 // Trips: photos with a location this far from home (home: where the most days with a location were over the past year, at least `homeMinDays`).
 export const TRIP = { minKm: 100, lookbackDays: 30, gapDays: 1, homeMinDays: 10, minItems: 12, maxCount: 25 };
 
-// Big days: a day with at least `minItems` photos and videos, and more than nearly all of the person's other days (the percentile).
-export const BIG_DAY = { minItems: 30, percentile: 0.97, recentDays: 3, pastEveryDays: 7, pastMinAgeDays: 60, anniversaryDays: 7, count: 12 };
+// Big days: a day with at least `minItems` photos and videos, and at least as many as the person's top 10% of days (the percentile).
+// A recent big day is one in the last `recentDays`; its memory waits until its event has ended.
+export const BIG_DAY = { minItems: 30, percentile: 0.9, recentDays: 17, pastEveryDays: 7, pastMinAgeDays: 60, anniversaryDays: 7, count: 12 };
+
+// Events, for big days and Sunday's creations: a big day and the active days around it (more photos than `activePercentile` of
+// the person's days, and more than `minActive`), with at most `quietDays` quiet days in a row inside, at most `maxDays` long.
+// An event has ended once `quietDays` + 1 whole quiet days follow it.
+export const EVENT = { activePercentile: 0.75, minActive: 5, quietDays: 1, maxDays: 14 };
 
 // More themes (the themedMemories.topics switch): a topic memory is due when no themed memory was made for `everyDays` - 1 days, so one appears at least every `everyDays` days. Topics with at least `minPhotos` tagged photos are offered, the group used longest ago first; a group waits `groupCooldownDays` and a topic `topicCooldownDays` after being shown. At most `plansTried` topics are tried a morning, one made.
 export const ROTATION = { everyDays: 2, groupCooldownDays: 10, topicCooldownDays: 30, minPhotos: 24, count: 15, maxIds: 300, plansTried: 3 };

@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { animationFrames, evenly, isScreenshotOrDocument, pickPhotos, usable } from "../src/services/memory-picks.service.ts";
 import {
-  bigDayThreshold, chooseSpotlight, chooseTopics, duePlans, findHome, findTrips, labelFor, memoryDates, placeName, topicDue,
+  activeThreshold, bigDayThreshold, chooseSpotlight, chooseTopics, duePlans, eventAround, findHome, findTrips, labelFor, memoryDates,
+  olderEvents, overlaps, placeName, topicDue,
 } from "../src/services/memory-themes.service.ts";
 import type { Candidate, History, LibraryItem, Plan } from "../src/types/memories.types.ts";
 import { addDays, daysFromAnniversary, monthsBetween, startOfDay } from "../src/utils/local-date.ts";
@@ -27,7 +28,7 @@ const options = (count: number, from: Candidate[]) => ({
 });
 
 function history(over: Partial<History> = {}): History {
-  return { keys: new Set(), madeToday: 0, lastSpotlight: null, spotlightPeople: new Map(), lastPastBigDay: null, trips: [], lastMade: null, topics: new Map(), ...over };
+  return { keys: new Set(), madeToday: 0, lastSpotlight: null, spotlightPeople: new Map(), lastPastBigDay: null, trips: [], shown: [], lastMade: null, topics: new Map(), ...over };
 }
 
 test("screenshots and documents are told by their details, not their contents", () => {
@@ -218,13 +219,61 @@ test("big days: a recent one, and an older one away from its anniversary", () =>
   const busy = (day: string) => Array.from({ length: 40 }, (_, i) => item(day, null, 6 + (i % 12)));
   const quiet = Array.from({ length: 60 }, (_, i) => item(`2026-0${(i % 8) + 1}-1${i % 9}`, null));
   const items = [...quiet, ...busy("2026-10-30")];
-  const recent = duePlans({ today: "2026-11-01", items, history: history() }).filter((p) => p.theme === "big_day");
-  assert.deepEqual(recent.map((p) => p.key), ["day:2026-10-30"]);
+  const recentOn = (today: string) => duePlans({ today, items, history: history() }).filter((p) => p.theme === "big_day").map((p) => p.key);
+  assert.deepEqual(recentOn("2026-11-01"), [], "the next day could still be part of it");
+  assert.deepEqual(recentOn("2026-11-02"), ["day:2026-10-30"], "two quiet days after: it has ended");
   const counts = new Map([["2024-03-09", 45], ["2023-11-03", 60], ["2025-01-01", 10]]);
   const older = duePlans({ today: "2026-11-05", items: quiet, olderCounts: counts, history: history() });
   assert.deepEqual(older.map((p) => p.key), ["day:2024-03-09"], "3 November is too near its anniversary");
   assert.deepEqual(duePlans({ today: "2026-11-05", items: quiet, olderCounts: counts, history: history({ lastPastBigDay: "2026-11-01" }) }), []);
   assert.equal(bigDayThreshold(new Map([["a", 5]])), 30);
+});
+
+test("events: a big day and the active days next to it, through one quiet day; older big days are whole events away from those shown", () => {
+  // A day out, four quiet days, then three busy days and a lighter one, as in a real library.
+  const counts = new Map([
+    ["2024-06-28", 350], ["2024-06-29", 4], ["2024-07-01", 1], ["2024-07-02", 2], ["2024-07-03", 55], ["2024-07-04", 530],
+    ["2024-07-05", 648], ["2024-07-06", 13], ["2024-07-09", 4], ["2024-07-13", 21],
+  ]);
+  assert.deepEqual(eventAround("2024-07-04", counts, 12), { first: "2024-07-03", last: "2024-07-06" });
+  assert.deepEqual(eventAround("2024-07-04", counts, 13), { first: "2024-07-03", last: "2024-07-05" }, "13 isn't more than 13");
+  assert.deepEqual(eventAround("2024-06-28", counts, 12), { first: "2024-06-28", last: "2024-06-28" }, "four quiet days apart: its own");
+  const gap = new Map([["2024-02-01", 90], ["2024-02-02", 1], ["2024-02-03", 40], ["2024-02-04", 0], ["2024-02-05", 0], ["2024-02-06", 50]]);
+  assert.deepEqual(eventAround("2024-02-01", gap, 12), { first: "2024-02-01", last: "2024-02-03" }, "one quiet day joins; two end it");
+  const long = new Map(Array.from({ length: 40 }, (_, i) => [addDays("2024-01-01", i), 100] as [string, number]));
+  const capped = eventAround("2024-01-20", long, 12);
+  assert.equal(Math.round((Date.parse(capped.last) - Date.parse(capped.first)) / 86_400_000) + 1, 14, "at most 14 days");
+
+  assert.equal(activeThreshold(new Map([["a", 1], ["b", 2], ["c", 3], ["d", 10]])), 10);
+  assert.equal(activeThreshold(new Map([["a", 1], ["b", 2]])), 5, "at least 5");
+  assert.equal(activeThreshold(new Map()), 5);
+  assert.equal(overlaps({ first: "2024-07-03", last: "2024-07-06" }, [{ first: "2024-07-06", last: "2024-07-06" }]), true, "its last day");
+  assert.equal(overlaps({ first: "2024-07-03", last: "2024-07-06" }, [{ first: "2024-07-07", last: "2024-07-07" }]), false, "the day after: no buffer");
+
+  const today = "2026-11-29";
+  assert.deepEqual(olderEvents(counts, 87, 12, [], today), [
+    { first: "2024-07-03", last: "2024-07-06" }, { first: "2024-06-28", last: "2024-06-28" },
+  ], "most photos first");
+  assert.deepEqual(olderEvents(counts, 87, 12, [{ first: "2024-07-05", last: "2024-07-05" }], today), [{ first: "2024-06-28", last: "2024-06-28" }],
+    "a day of it was shown (an older one-day memory): the whole event is out");
+  const plans = duePlans({ today, items: [], olderCounts: counts, history: history({ shown: [{ first: "2024-07-05", last: "2024-07-05" }] }) });
+  assert.deepEqual(plans.map((p) => p.theme === "big_day" && [p.key, p.first, p.last]), [["day:2024-06-28", "2024-06-28", "2024-06-28"]]);
+  const whole = duePlans({ today, items: [], olderCounts: counts, history: history() })[0]!;
+  assert.deepEqual(whole.theme === "big_day" && [whole.key, whole.first, whole.last], ["day:2024-07-03", "2024-07-03", "2024-07-06"]);
+});
+
+test("recent big days: one memory for the whole event, once it has ended, never one shown before or on a trip", () => {
+  const quiet = Array.from({ length: 60 }, (_, i) => item(`2026-0${(i % 8) + 1}-1${i % 9}`, null));
+  const busy = (day: string, count = 40) => Array.from({ length: count }, (_, i) => item(day, null, 6 + (i % 12)));
+  const items = [...quiet, ...busy("2026-10-20"), ...busy("2026-10-21", 8), ...busy("2026-10-22", 3), ...busy("2026-10-23")];
+  const plans = (today: string, over: Partial<History> = {}) =>
+    duePlans({ today, items, history: history(over) }).filter((p) => p.theme === "big_day").map((p) => p.theme === "big_day" && [p.key, p.first, p.last, p.recent]);
+  assert.deepEqual(plans("2026-10-25"), [], "two days after its last: not yet");
+  assert.deepEqual(plans("2026-10-26"), [["day:2026-10-20", "2026-10-20", "2026-10-23", true]], "busy, active, quiet, busy: one event");
+  assert.deepEqual(plans("2026-11-05"), [["day:2026-10-20", "2026-10-20", "2026-10-23", true]], "still due later, until made");
+  assert.deepEqual(plans("2026-10-26", { keys: new Set(["day:2026-10-20"]) }), []);
+  assert.deepEqual(plans("2026-10-26", { shown: [{ first: "2026-10-23", last: "2026-10-23" }] }), [], "a day of it was shown");
+  assert.deepEqual(plans("2026-11-10"), [], "its last busy day past BIG_DAY.recentDays: left for the older big days");
 });
 
 test("Spotlight: once a week, the person waits their turn, not near their birthday", () => {
@@ -251,7 +300,12 @@ test("labels are short enough for where \"N years ago\" goes", () => {
   assert.equal(labelFor({ theme: "month", key: "m", month: "2026-10", first: "2026-10-01", last: "2026-10-31" }, [], "2026-11-01"), "Best of October");
   assert.equal(labelFor({ theme: "month", key: "m", month: "2025-12", first: "2025-12-01", last: "2025-12-31" }, [], "2026-01-01"), "Best of December 2025");
   assert.equal(labelFor({ theme: "big_day", key: "d", first: "2024-10-05", last: "2024-10-05", recent: false }, [], "2026-11-01"), "5 October 2024");
+  assert.equal(labelFor({ theme: "big_day", key: "d", first: "2024-07-03", last: "2024-07-06", recent: false }, [], "2026-11-01"), "3–6 July 2024");
+  assert.equal(labelFor({ theme: "big_day", key: "d", first: "2024-06-30", last: "2024-07-02", recent: false }, [], "2026-11-01"), "30 June – 2 July 2024");
+  assert.equal(labelFor({ theme: "big_day", key: "d", first: "2024-07-03", last: "2024-07-06", recent: false }, [photo({ city: "Shillong" })], "2026-11-01"), "Shillong, July 2024");
   assert.equal(labelFor({ theme: "big_day", key: "d", first: "2026-10-30", last: "2026-10-30", recent: true }, [photo({ city: "Shillong" })], "2026-11-01"), "A day in Shillong");
+  assert.equal(labelFor({ theme: "big_day", key: "d", first: "2026-10-28", last: "2026-10-30", recent: true }, [photo({ city: "Shillong" })], "2026-11-02"), "Days in Shillong");
+  assert.equal(labelFor({ theme: "big_day", key: "d", first: "2026-10-28", last: "2026-10-30", recent: true }, [], "2026-11-02"), "Days to remember");
   const person = { id: "p", name: "Venkataramanan Subramaniam", birthDate: null, photos: 90 };
   assert.equal(labelFor({ theme: "spotlight", key: "s", person }, [], "2026-11-01"), "Spotlight: Venkataramanan");
   assert.equal(labelFor({ theme: "spotlight", key: "s", person: { ...person, name: "Mom" } }, [], "2026-11-01"), "Spotlight: Mom");

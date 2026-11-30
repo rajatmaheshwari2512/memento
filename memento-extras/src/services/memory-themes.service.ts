@@ -2,7 +2,7 @@
 // Themes, in the order they're made (at most MAX_NEW_PER_DAY a day): trip, month, big_day, spotlight, an older big_day, then a topic when one is due.
 // Each has a key ("trip:2026-10-12") recorded when it's made, so it's never made twice.
 
-import { BIG_DAY, MAX_LABEL, MONTH, ROTATION, SPOTLIGHT, TOPICS, TRIP } from "../constants/memories.constants.ts";
+import { BIG_DAY, EVENT, MAX_LABEL, MONTH, ROTATION, SPOTLIGHT, TOPICS, TRIP } from "../constants/memories.constants.ts";
 import type { Candidate, History, LibraryItem, Plan, SpotlightPerson, Topic } from "../types/memories.types.ts";
 import {
   addDays, daysBetween, daysFromAnniversary, firstOfMonth, lastOfMonth, longDate, monthName, previousMonth,
@@ -78,6 +78,57 @@ export function bigDayThreshold(counts: Map<string, number>): number {
   const sorted = [...counts.values()].sort((a, b) => a - b);
   const at = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * BIG_DAY.percentile))] ?? 0;
   return Math.max(BIG_DAY.minItems, at);
+}
+
+// An active day has more photos than this.
+export function activeThreshold(counts: Map<string, number>): number {
+  const sorted = [...counts.values()].sort((a, b) => a - b);
+  return Math.max(EVENT.minActive, sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * EVENT.activePercentile))] ?? 0);
+}
+
+export type Span = { first: string; last: string };
+
+// The event around a big `day` (EVENT): the active days next to it, through at most EVENT.quietDays quiet days in a row.
+export function eventAround(day: string, counts: Map<string, number>, active: number): Span {
+  const span = { first: day, last: day };
+  for (const step of [-1, 1]) {
+    let quiet = 0;
+    for (let d = addDays(day, step); daysBetween(span.first, span.last) + 1 < EVENT.maxDays; d = addDays(d, step)) {
+      if ((counts.get(d) ?? 0) > active) {
+        if (step < 0) span.first = d;
+        else span.last = d;
+        quiet = 0;
+      } else if (++quiet > EVENT.quietDays) break;
+    }
+  }
+  return span;
+}
+
+// Whether `span` shares a day with any of `spans`.
+export function overlaps(span: Span, spans: Span[]): boolean {
+  return spans.some((s) => span.first <= s.last && span.last >= s.first);
+}
+
+function* daysOf({ first, last }: Span): Generator<string> {
+  for (let d = first; d <= last; d = addDays(d, 1)) yield d;
+}
+
+// Older big days, best first: each big day's event, at least BIG_DAY.pastMinAgeDays old, no day of it near its anniversary,
+// and away from every trip and big day made before (`shown`). Best: the most photos.
+export function olderEvents(counts: Map<string, number>, threshold: number, active: number, shown: Span[], today: string): Span[] {
+  const events = new Map<string, Span & { photos: number }>();
+  for (const [day, n] of counts) {
+    if (n < threshold || daysBetween(day, today) < BIG_DAY.pastMinAgeDays) continue;
+    const event = eventAround(day, counts, active);
+    if (events.has(event.first)) continue;
+    const days = [...daysOf(event)];
+    if (daysBetween(event.last, today) < BIG_DAY.pastMinAgeDays || overlaps(event, shown)) continue;
+    if (days.some((d) => daysFromAnniversary(d, today) <= BIG_DAY.anniversaryDays)) continue;
+    events.set(event.first, { ...event, photos: days.reduce((sum, d) => sum + (counts.get(d) ?? 0), 0) });
+  }
+  return [...events.values()]
+    .sort((a, b) => b.photos - a.photos || a.first.localeCompare(b.first))
+    .map(({ first, last }) => ({ first, last }));
 }
 
 function birthdayNear(person: SpotlightPerson, today: string): boolean {
@@ -157,10 +208,10 @@ export function duePlans({ today, items, olderCounts, people, topicCounts, histo
   const plans: Plan[] = [];
   const recentCounts = countsByDay(items);
   const threshold = bigDayThreshold(recentCounts);
+  const active = activeThreshold(recentCounts);
 
   const home = findHome(items, today);
   const trips = home ? findTrips(items, home, today) : [];
-  const tripDays = (day: string) => trips.some((t) => day >= t.first && day <= t.last);
   const madeBefore = (t: Trip) => history.trips.some((m) => t.first <= m.last && t.last >= m.first);
   for (const t of trips) {
     const key = `trip:${t.first}`;
@@ -179,12 +230,18 @@ export function duePlans({ today, items, olderCounts, people, topicCounts, histo
     }
   }
 
+  // Recent big days: each one's whole event, once it has ended, away from trips and from big days made before.
+  const ended = addDays(today, -(EVENT.quietDays + 2));
+  const recentEvents: Span[] = [];
   for (let back = BIG_DAY.recentDays; back >= 1; back--) {
     const day = addDays(today, -back);
-    const key = `day:${day}`;
-    if ((recentCounts.get(day) ?? 0) >= threshold && !tripDays(day) && !history.keys.has(key)) {
-      plans.push({ theme: "big_day", key, first: day, last: day, recent: true });
-    }
+    if ((recentCounts.get(day) ?? 0) < threshold) continue;
+    const event = eventAround(day, recentCounts, active);
+    if (event.last > ended || overlaps(event, recentEvents)) continue;
+    recentEvents.push(event);
+    const key = `day:${event.first}`;
+    if (history.keys.has(key) || overlaps(event, trips) || overlaps(event, history.shown)) continue;
+    plans.push({ theme: "big_day", key, ...event, recent: true });
   }
 
   if (people) {
@@ -192,15 +249,11 @@ export function duePlans({ today, items, olderCounts, people, topicCounts, histo
     if (person) plans.push({ theme: "spotlight", key: `spotlight:${person.id}:${today}`, person });
   }
 
-  // An older big day: the biggest not shown before, at least two months old, and not within a week of its anniversary.
+  // An older big day: its whole event (olderEvents).
   if (olderCounts && pastBigDayDue(history, today)) {
-    const days = [...olderCounts.entries()]
-      .filter(([day, n]) =>
-        n >= threshold && daysBetween(day, today) >= BIG_DAY.pastMinAgeDays &&
-        daysFromAnniversary(day, today) > BIG_DAY.anniversaryDays && !history.keys.has(`day:${day}`))
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    const day = days[0]?.[0];
-    if (day) plans.push({ theme: "big_day", key: `day:${day}`, first: day, last: day, recent: false });
+    const event = olderEvents(olderCounts, threshold, active, history.shown, today)
+      .find((e) => !history.keys.has(`day:${e.first}`));
+    if (event) plans.push({ theme: "big_day", key: `day:${event.first}`, ...event, recent: false });
   }
 
   // A topic, at least every ROTATION.everyDays days: the caller makes one only if nothing else was made today.
@@ -240,11 +293,18 @@ function fit(...options: string[]): string {
   return `${last.slice(0, MAX_LABEL - 1).trimEnd()}…`;
 }
 
+// "3–5 July 2025", "30 June – 2 July 2025"; the first day alone across years.
+function dayRange(first: string, last: string): string {
+  if (first.slice(0, 4) !== last.slice(0, 4)) return longDate(first);
+  const day = String(Number(first.slice(8)));
+  return first.slice(0, 7) === last.slice(0, 7) ? `${day}–${longDate(last)}` : `${day} ${monthName(first.slice(0, 7))} – ${longDate(last)}`;
+}
+
 // The memory's label, short. Places are named from every photo of the event (`all`): for a trip, the ones far from home.
 //   trip       "Goa trip, 2023" ("Goa trip" if the place is long; "A trip, 2023" with no place names)
 //   month      "Best of October" ("Best of December 2025" when it's not this year's)
-//   big_day    recent: "A day in Shillong" / "A day to remember";
-//              older: "A day in Shillong, 2024" / "5 October 2024"
+//   big_day    recent: "A day in Shillong" / "A day to remember"; several days: "Days in Shillong" / "Days to remember";
+//              older: "A day in Shillong, 2024" / "5 October 2024"; several days: "Shillong, July 2025" / "3–5 July 2025"
 //   spotlight  "Spotlight: Mom" (the first name, if the full one is long)
 //   topic      its titles in turn: "What's on the menu?", then "Let's eat", …
 export function labelFor(plan: Plan, all: Candidate[], today: string): string {
@@ -261,7 +321,12 @@ export function labelFor(plan: Plan, all: Candidate[], today: string): string {
     case "big_day": {
       const place = placeName(all);
       const year = plan.first.slice(0, 4);
-      if (plan.recent) return place ? fit(`A day in ${place}`, "A day to remember") : "A day to remember";
+      if (plan.recent && plan.first === plan.last) return place ? fit(`A day in ${place}`, "A day to remember") : "A day to remember";
+      if (plan.recent) return place ? fit(`Days in ${place}`, "Days to remember") : "Days to remember";
+      if (plan.first !== plan.last) {
+        const dates = fit(dayRange(plan.first, plan.last), longDate(plan.first));
+        return place ? fit(`${place}, ${monthName(plan.first.slice(0, 7))} ${year}`, `${place}, ${year}`, dates) : dates;
+      }
       return place ? fit(`A day in ${place}, ${year}`, `A day in ${place}`, longDate(plan.first)) : longDate(plan.first);
     }
     case "spotlight": {

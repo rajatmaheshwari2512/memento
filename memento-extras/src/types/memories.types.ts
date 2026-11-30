@@ -58,6 +58,7 @@ export type History = {
   spotlightPeople: Map<string, string>; // person → last day they had one
   lastPastBigDay: string | null;
   trips: Array<{ first: string; last: string }>; // the days of every trip made or skipped
+  shown: Array<{ first: string; last: string }>; // the days of every trip and big day made or skipped
   lastMade: string | null; // local day the newest themed memory of any theme was made
   topics: Map<string, { last: string | null; tried: string; made: number }>; // topic → the last day one was made, the last day one was tried (made or skipped), how many were made
 };

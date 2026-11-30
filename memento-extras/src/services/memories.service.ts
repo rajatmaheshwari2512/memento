@@ -89,7 +89,7 @@ function photoCount(plan: Plan): number {
   switch (plan.theme) {
     case "trip": return Math.min(TRIP.maxCount, 8 + 4 * (daysBetween(plan.first, plan.last) + 1));
     case "month": return MONTH.count;
-    case "big_day": return BIG_DAY.count;
+    case "big_day": return Math.min(TRIP.maxCount, BIG_DAY.count + 4 * daysBetween(plan.first, plan.last));
     case "spotlight": return SPOTLIGHT.count;
     case "topic": return ROTATION.count;
   }

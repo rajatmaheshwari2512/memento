@@ -4,6 +4,7 @@
 //   themed_memory_assets  the photos each used (the cooldown)
 // What they do: services/memories.service.ts.
 
+import { BIG_DAY } from "../../constants/memories.constants.ts";
 import { database } from "../../db/database.ts";
 import type { History, MemoryUserRow, Theme, ThemedMemoryRow } from "../../types/memories.types.ts";
 import { addDays } from "../../utils/local-date.ts";
@@ -71,6 +72,7 @@ export function history(userId: string, today: string): History {
   ).all(userId) as Array<{ theme: Theme; theme_key: string; status: string; person_id: string | null; first_day: string | null; last_day: string | null; made_on: string }>;
   const spotlightPeople = new Map<string, string>();
   const trips: Array<{ first: string; last: string }> = [];
+  const shown: Array<{ first: string; last: string }> = [];
   let lastSpotlight: string | null = null;
   let lastPastBigDay: string | null = null;
   let lastMade: string | null = null;
@@ -94,12 +96,16 @@ export function history(userId: string, today: string): History {
       if (r.person_id && (spotlightPeople.get(r.person_id) ?? "") < r.made_on) spotlightPeople.set(r.person_id, r.made_on);
     }
     if (r.theme === "trip") trips.push({ first: r.first_day ?? r.theme_key.slice(5), last: r.last_day ?? r.theme_key.slice(5) });
-    // An older big day: made more than a few days after the day itself.
-    if (r.theme === "big_day" && r.theme_key.slice(4) < addDays(r.made_on, -7) && (!lastPastBigDay || r.made_on > lastPastBigDay)) {
+    if (r.theme === "trip" || r.theme === "big_day") {
+      const key = r.theme_key.slice(r.theme_key.indexOf(":") + 1);
+      shown.push({ first: r.first_day ?? key, last: r.last_day ?? key });
+    }
+    // An older big day: made at least BIG_DAY.pastMinAgeDays after its first day.
+    if (r.theme === "big_day" && r.theme_key.slice(4) <= addDays(r.made_on, -BIG_DAY.pastMinAgeDays) && (!lastPastBigDay || r.made_on > lastPastBigDay)) {
       lastPastBigDay = r.made_on;
     }
   }
-  return { keys: new Set(rows.map((r) => r.theme_key)), madeToday, lastSpotlight, spotlightPeople, lastPastBigDay, trips, lastMade, topics };
+  return { keys: new Set(rows.map((r) => r.theme_key)), madeToday, lastSpotlight, spotlightPeople, lastPastBigDay, trips, shown, lastMade, topics };
 }
 
 // Photos used in this person's themed memories since `since` (an ISO time).
