@@ -53,7 +53,7 @@ The apps say "Memento" in place of "Immich", with their own logo.
 
 ## How it's built
 
-- **Immich v3.4.2** does the heavy lifting: storing photos, faces, smart search, the timeline.
+- **Immich v3.4.3** does the heavy lifting: storing photos, faces, smart search, the timeline.
   Its server runs exactly as Immich ships it. Memento changes only Immich's website (SvelteKit)
   and Android app (Flutter); that code is in `immich/`.
 - **Memento's service** (`memento-extras/`) runs next to Immich and handles everything new. It's

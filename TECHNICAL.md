@@ -74,7 +74,7 @@ changing Immich's server program. The rule behind every choice is:
 
 | Piece | What it is | Why it is separate |
 | --- | --- | --- |
-| **Immich** | Stores photos, finds faces, builds the timeline, does the smart (CLIP-style) search. Version 3.4.2. | It is the base. Left as shipped. |
+| **Immich** | Stores photos, finds faces, builds the timeline, does the smart (CLIP-style) search. Version 3.4.3. | It is the base. Left as shipped. |
 | **Memento service** | A small Node.js service in TypeScript with an SQLite database and no outside packages. It holds the logic of every Memento feature. | New features live here, so Immich's server is never edited. |
 | **Question reader** | A small Python container that labels each word of an Ask question. | A trained model has its own runtime and memory. It has no internet access. |
 | **Creations container** | Makes collages, videos, animations and cinematic photos, and cleans video sound. It has no network at all. | It handles files that came from outside (photos and videos), so it is locked down. |
