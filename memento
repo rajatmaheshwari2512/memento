@@ -288,7 +288,7 @@ prepare_web_mounts() {
 prepare_files() {
   mkdir -p "$dev"
   chmod 700 "$dev"
-  mkdir -p "$dev/immich/library" "$dev/immich/postgres" "$dev/memento/data" "$dev/memento/work" \
+  mkdir -p "$dev/immich/library" "$dev/immich/postgres" "$dev/immich/cache" "$dev/memento/data" "$dev/memento/work" \
     "$dev/seed/photos" "$dev/music"
   [ -f "$dev/seed/session.env" ] || : | write_private "$dev/seed/session.env"
   make_secrets
