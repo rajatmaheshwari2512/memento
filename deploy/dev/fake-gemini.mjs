@@ -1,8 +1,5 @@
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
-
-const require = createRequire('/usr/src/app/server/package.json');
-const sharp = require('sharp');
 
 const LONG_SIDE = { '1K': 1024, '2K': 2048, '4K': 4096 };
 const MAX_BODY = 40 * 1024 * 1024;
@@ -20,33 +17,35 @@ const read = async (req) => {
 
 const reply = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 
+const run = (command, args, input) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, args);
+    const out = [];
+    let errors = '';
+    child.stdout.on('data', (chunk) => out.push(chunk));
+    child.stderr.on('data', (chunk) => (errors += chunk));
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`${command}: ${errors.slice(-300)}`))));
+    child.stdin.on('error', () => {});
+    child.stdin.end(input);
+  });
+
 const edit = async (photo, size, wrongShape) => {
-  const stored = sharp(photo);
-  const { width, height } = await sharp(photo).metadata();
+  const probe = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', '-i', 'pipe:0'], photo);
+  const [width, height] = probe.toString().trim().split(',').map(Number);
   const long = LONG_SIDE[size] ?? 2048;
   const scale = long / Math.max(width, height);
   const block = (n) => Math.max(16, Math.round((n * scale) / 16) * 16);
   const out = wrongShape ? { width: long, height: long } : { width: block(width), height: block(height) };
-  const font = Math.round(Math.min(out.width, out.height) / 10);
-  const label = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${out.width}" height="${out.height}">` +
-      `<text x="50%" y="50%" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="${font}" ` +
-      `fill="#ffffff" fill-opacity="0.55" stroke="#000" stroke-opacity="0.4">FAKE AI EDIT</text></svg>`,
-  );
-  const crop = {
-    left: Math.round(width * 0.003),
-    top: Math.round(height * 0.004),
-    width: width - Math.round(width * 0.006),
-    height: height - Math.round(height * 0.006),
-  };
-  return sharp(await stored.toBuffer())
-    .extract(crop)
-    .resize(out.width, out.height, { fit: 'fill' })
-    .modulate({ hue: 150, saturation: 1.6, brightness: 1.05 })
-    .blur(1.2)
-    .composite([{ input: label }])
-    .jpeg({ quality: 88 })
-    .toBuffer();
+  const left = Math.round(width * 0.003);
+  const top = Math.round(height * 0.004);
+  const filters = [
+    `crop=${width - 2 * left}:${height - 2 * top}:${left}:${top}`,
+    `scale=${out.width}:${out.height}`,
+    'hue=h=150:s=1.6:b=0.5',
+    'boxblur=1:1',
+  ].join(',');
+  return run('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-vf', filters, '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', 'pipe:1'], photo);
 };
 
 createServer(async (req, res) => {

@@ -19,7 +19,7 @@ services:
     restart: on-failure
 
   fake-gemini:
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:?}
+    build: ./memento-extras/creations
     container_name: memento_fake_gemini
     entrypoint: [node, /fake-gemini.mjs]
     volumes:
