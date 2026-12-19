@@ -18,7 +18,7 @@ RUN case "${TARGETARCH:-$(uname -m)}" in \
 
 FROM node:24.22.2-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8
 
-RUN apk add --no-cache vips-tools=8.18.2-r0 ffmpeg=8.1.3-r0 py3-onnxruntime=1.24.4-r1 py3-numpy=2.4.6-r0 '!pyc'
+RUN apk add --no-cache vips-tools=8.18.2-r0 ffmpeg=8.1.4-r0 py3-onnxruntime=1.24.4-r1 py3-numpy=2.4.6-r0 '!pyc'
 
 RUN mkdir /app && wget -q -O /app/depth.onnx \
       https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx \
