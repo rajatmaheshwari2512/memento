@@ -5,6 +5,7 @@
     mode: "0755"
   loop:
     - "{{ immich_dir }}"
+    - "{{ immich_dir }}/cache"
     - "{{ immich_thumb_location }}"
     - "{{ immich_upload_location }}"
 

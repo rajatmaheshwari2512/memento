@@ -12,4 +12,5 @@ services:
     restart: on-failure
 
   database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
     restart: on-failure

@@ -109,7 +109,7 @@ if not os.path.exists(marker):
         update = {"dateTimeOriginal": date}
         if place:
             update["latitude"], update["longitude"] = place
-        call("PUT", f"/assets/{ids[name]}", update, token=token)
+        call("PATCH", f"/assets/{ids[name]}", update, token=token)
     for _ in range(60):
         if (call("GET", f"/assets/{ids['cropped.jpg']}", token=token).get("exifInfo") or {}).get("exifImageWidth"):
             break
