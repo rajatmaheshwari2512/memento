@@ -19,7 +19,11 @@ final memoryLaneProvider = FutureProvider.autoDispose<List<Memory>>((ref) {
   ref.onDispose(timer.cancel);
 
   watchMemoryLabels(ref); // SelfPhotos
-  final service = MemoryService(ref.watch(driftProvider).memoryRepository);
+  final repository = ref.watch(driftProvider).memoryRepository;
+  final subscription = repository.watchChanges().listen((_) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+
+  final service = MemoryService(repository);
   return service.getMemoryLane(userId);
 });
 

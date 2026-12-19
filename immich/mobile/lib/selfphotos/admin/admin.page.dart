@@ -91,7 +91,7 @@ class _PersonTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20),
       leading: UserCircleAvatar(user: UserConverter.fromAdminDto(user), opacity: person.removed ? 0.5 : 1),
-      title: Text(user.name, overflow: TextOverflow.ellipsis),
+      title: Text(user.name ?? '', overflow: TextOverflow.ellipsis),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

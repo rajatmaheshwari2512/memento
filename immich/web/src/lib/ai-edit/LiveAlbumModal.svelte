@@ -6,7 +6,7 @@
     type LiveAlbumRules,
   } from '#lib/ai-edit/live-albums-api.ts';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
-  import PeoplePickerModal from '#lib/modals/PeoplePickerModal.svelte';
+  import PeopleSelectionModal from '#lib/modals/PeopleSelectionModal.svelte';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import type { AlbumResponseDto, PersonResponseDto } from '@immich/sdk';
   import {
@@ -47,10 +47,15 @@
   let error = $state('');
 
   const byId = $derived(new Map(people.map((person) => [person.id, person])));
-  const canSave = $derived(include.length > 0 && (!!liveAlbum || albumChoice !== NEW_ALBUM || albumName.trim().length > 0));
+  const canSave = $derived(
+    include.length > 0 && (!!liveAlbum || albumChoice !== NEW_ALBUM || albumName.trim().length > 0),
+  );
 
   const choose = async (target: 'include' | 'exclude') => {
-    const picked = await modalManager.show(PeoplePickerModal, { multiple: true, excludedIds: [...include, ...exclude] });
+    const chosen = new Set([...include, ...exclude]);
+    const picked = await modalManager.show(PeopleSelectionModal, {
+      people: people.filter(({ id }) => !chosen.has(id)),
+    });
     if (!picked || picked.length === 0) {
       return;
     }
@@ -68,20 +73,29 @@
     try {
       const saved = liveAlbum
         ? await updateLiveAlbum(liveAlbum.id, rules)
-        : await createLiveAlbum(albumChoice === NEW_ALBUM ? { albumName: albumName.trim() } : { albumId: albumChoice }, rules);
+        : await createLiveAlbum(
+            albumChoice === NEW_ALBUM ? { albumName: albumName.trim() } : { albumId: albumChoice },
+            rules,
+          );
       onClose(saved);
-    } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+    } catch (error_) {
+      error = error_ instanceof Error ? error_.message : String(error_);
     }
   };
 </script>
 
 {#snippet chosen(ids: string[], remove: (id: string) => void)}
   {#each ids as id (id)}
-    {@const person = byId.get(id)}
+    {const person = $derived(byId.get(id))}
     <span class="flex items-center gap-2 rounded-full bg-subtle py-1 ps-1 pe-1 text-sm">
       {#if person}
-        <ImageThumbnail circle url={getPeopleThumbnailUrl(person)} altText={person.name} widthStyle="28px" heightStyle="28px" />
+        <ImageThumbnail
+          circle
+          url={getPeopleThumbnailUrl(person)}
+          altText={person.name}
+          widthStyle="28px"
+          heightStyle="28px"
+        />
       {/if}
       <span>{person?.name || 'Unnamed person'}</span>
       <CloseButton size="tiny" onclick={() => remove(id)} />
@@ -125,7 +139,13 @@
       <Label label={$t('people')} size="small" />
       <div class="flex flex-wrap items-center gap-2 pt-1">
         {@render chosen(include, (id) => (include = include.filter((x) => x !== id)))}
-        <Button size="small" variant="ghost" color="secondary" leadingIcon={mdiAccountPlusOutline} onclick={() => choose('include')}>
+        <Button
+          size="small"
+          variant="ghost"
+          color="secondary"
+          leadingIcon={mdiAccountPlusOutline}
+          onclick={() => choose('include')}
+        >
           {include.length === 0 ? 'Choose people' : 'Add people'}
         </Button>
       </div>
@@ -151,7 +171,13 @@
       <Label label="Leave out photos with" size="small" />
       <div class="flex flex-wrap items-center gap-2 pt-1">
         {@render chosen(exclude, (id) => (exclude = exclude.filter((x) => x !== id)))}
-        <Button size="small" variant="ghost" color="secondary" leadingIcon={mdiAccountPlusOutline} onclick={() => choose('exclude')}>
+        <Button
+          size="small"
+          variant="ghost"
+          color="secondary"
+          leadingIcon={mdiAccountPlusOutline}
+          onclick={() => choose('exclude')}
+        >
           Choose people
         </Button>
       </div>
@@ -162,15 +188,17 @@
 
     <Field label="Only photos taken from">
       <DatePicker
-        bind:value={() => (since ? DateTime.fromISO(since) : undefined), (value) => (since = value?.toISODate() ?? null)}
+        bind:value={
+          () => (since ? DateTime.fromISO(since) : undefined), (value) => (since = value?.toISODate() ?? null)
+        }
         maxDate={DateTime.now()}
       />
       <HelperText>Optional. Leave empty to include every photo.</HelperText>
     </Field>
 
     <Text size="small" color="muted">
-      Live albums only add photos. A photo you remove from the album stays removed, and nothing is deleted when you
-      stop a live album.
+      Live albums only add photos. A photo you remove from the album stays removed, and nothing is deleted when you stop
+      a live album.
     </Text>
 
     {#if error}

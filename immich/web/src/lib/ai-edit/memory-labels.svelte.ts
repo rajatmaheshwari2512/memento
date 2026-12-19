@@ -20,6 +20,7 @@ export const loadMemoryLabels = (): Promise<void> => {
       const { memories } = isThemedMemoriesEnabled() ? await getMemoryLabels() : { memories: [] };
       labels.byId = Object.fromEntries(memories.map(({ memoryId, label }) => [memoryId, label]));
     } catch {
+      // the labels stay as they were
     } finally {
       loadedAt = Date.now();
       loading = undefined;

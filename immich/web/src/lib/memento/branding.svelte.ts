@@ -4,7 +4,7 @@ import markDarkUrl from '#lib/assets/memento/memento-mark-dark.svg';
 import markLightUrl from '#lib/assets/memento/memento-mark-light.svg';
 import stackedDarkUrl from '#lib/assets/memento/memento-stacked-dark.svg';
 import stackedLightUrl from '#lib/assets/memento/memento-stacked-light.svg';
-import { logoManager, Theme, themeManager } from '@immich/ui';
+import { Theme, logoManager, themeManager } from '@immich/ui';
 
 export const mementoMark = () => (themeManager.value === Theme.Dark ? markDarkUrl : markLightUrl);
 

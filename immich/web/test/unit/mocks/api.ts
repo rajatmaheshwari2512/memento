@@ -16,7 +16,15 @@ const parseBody = async (request: Request) => {
   }
 };
 
-const mockFetch = (input: RequestInfo | URL, init?: RequestInit) => MockFetch.instance.handle(new Request(input, init));
+const browserFetch = fetch;
+
+const mockFetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const request = new Request(input, init);
+  if (request.url.startsWith('data:')) {
+    return browserFetch(request);
+  }
+  return MockFetch.instance.handle(request);
+};
 
 export class MockFetch extends Dispatcher {
   private static active?: MockFetch;
@@ -66,7 +74,11 @@ export class MockFetch extends Dispatcher {
       body,
       contentType = 'application/octet-stream',
       headers,
+      networkError,
     } = await this.dispatch(request.method, url, await parseBody(request));
+    if (networkError) {
+      throw new TypeError('Failed to fetch');
+    }
     if (body !== undefined) {
       return new Response(body, {
         status,

@@ -58,6 +58,7 @@
           canvas.getContext('2d')?.drawImage(work, 0, 0);
         }
       } catch {
+        // the previews stay blank
       } finally {
         renderer?.dispose();
         small?.close();
@@ -93,9 +94,9 @@
       >
         <canvas bind:this={canvases[id ?? 'none']} class="size-full object-cover" aria-hidden="true"></canvas>
       </span>
-      <span class={filter === id ? 'text-immich-dark-primary' : ''}
-        >{$t(id ? (`editor_filter_${id}` as Translations) : 'none')}</span
-      >
+      <span class={filter === id ? 'text-immich-dark-primary' : ''}>
+        {$t(id ? (`editor_filter_${id}` as Translations) : 'none')}
+      </span>
     </button>
   {/each}
 </div>

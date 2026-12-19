@@ -23,7 +23,6 @@ import native_video_player
     let messenger = engineBridge.applicationRegistrar.messenger()
     AppDelegate.registerPlugins(with: engineBridge.pluginRegistry, messenger: messenger)
     AdjustImagePlugin.register(with: engineBridge.pluginRegistry.registrar(forPlugin: AdjustImagePlugin.name)!) // SelfPhotos
-    PasskeyHostApiSetup.setUp(binaryMessenger: messenger, api: PasskeyHostApiImpl())
   }
 
   public static func registerPlugins(with registry: FlutterPluginRegistry, messenger: FlutterBinaryMessenger) {

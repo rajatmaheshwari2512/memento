@@ -42,7 +42,7 @@ export function sourceUrls(asset: AssetResponseDto): string[] {
   const { id, isEdited } = asset;
   const urls: string[] = [];
   if (isEdited || BROWSER_FORMATS.has(asset.originalMimeType ?? '')) {
-    urls.push(getAssetMediaUrl({ id, size: AssetMediaSize.Original, edited: isEdited }));
+    urls.push(getAssetMediaUrl({ id, size: 'original', edited: isEdited }));
   }
   urls.push(
     getAssetMediaUrl({ id, size: AssetMediaSize.Fullsize, edited: isEdited }),

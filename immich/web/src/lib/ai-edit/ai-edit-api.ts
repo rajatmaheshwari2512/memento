@@ -58,11 +58,11 @@ export async function request<T>(
   if (response.status === 204) {
     return undefined as T;
   }
-  let data: { error?: string; code?: string; usage?: AiEditUsage } | null = null;
-  try {
-    data = (await response.json()) as { error?: string; code?: string; usage?: AiEditUsage };
-  } catch {
-  }
+  const data = (await response.json().catch(() => null)) as {
+    error?: string;
+    code?: string;
+    usage?: AiEditUsage;
+  } | null;
   if (!response.ok) {
     throw new AiEditError(response.status, data?.error ?? `AI edit failed (${response.status}).`, {
       usage: data?.usage,

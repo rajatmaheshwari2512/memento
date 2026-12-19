@@ -53,6 +53,7 @@ import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository
 import 'package:immich_mobile/infrastructure/repositories/timeline.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/user.repository.dart';
+import 'package:immich_mobile/selfphotos/storage_saver/storage_saver_migration.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -162,7 +163,7 @@ class Drift extends $Drift {
   }
 
   @override
-  int get schemaVersion => 36;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -179,7 +180,7 @@ class Drift extends $Drift {
           }
 
           await m.runMigrationSteps(
-            from: current,
+            from: current == 36 && await hasMementoV36Schema(this) ? 35 : current, // SelfPhotos
             to: to,
             steps: migrationSteps(
               from1To2: (m, v2) async {
@@ -383,10 +384,13 @@ class Drift extends $Drift {
                 await m.createIndex(v35.idxLocalAssetGroup);
               },
               from35To36: (m, v36) async {
-                await m.createTable(v36.remoteAssetStorageSaverEntity);
-                await m.createIndex(v36.idxRemoteAssetStorageSaverOriginalChecksum);
-                await m.addColumn(v36.localAssetEntity, v36.localAssetEntity.deviceChecksum);
-                await m.addColumn(v36.trashedLocalAssetEntity, v36.trashedLocalAssetEntity.deviceChecksum);
+                await m.addColumn(v36.localAssetEntity, v36.localAssetEntity.unsupported);
+              },
+              from36To37: (m, v37) async {
+                await m.addColumn(v37.remoteAlbumEntity, v37.remoteAlbumEntity.isPinned);
+              },
+              from37To38: (m, v38) async {
+                await addStorageSaverSchema(this, m, v38); // SelfPhotos
               },
             ),
           );

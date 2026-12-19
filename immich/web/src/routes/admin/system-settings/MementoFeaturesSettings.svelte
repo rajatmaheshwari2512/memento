@@ -207,11 +207,7 @@
             </div>
           </SettingAccordion>
 
-          <SettingAccordion
-            key="memento-editing"
-            title="Editing"
-            subtitle="Adjust in the photo editor."
-          >
+          <SettingAccordion key="memento-editing" title="Editing" subtitle="Adjust in the photo editor.">
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable Adjust: sliders, filters and straighten"
@@ -222,11 +218,7 @@
             </div>
           </SettingAccordion>
 
-          <SettingAccordion
-            key="memento-videos"
-            title="Videos"
-            subtitle="Cleaner sound for your videos."
-          >
+          <SettingAccordion key="memento-videos" title="Videos" subtitle="Cleaner sound for your videos.">
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Reduce noise for videos"
@@ -237,11 +229,7 @@
             </div>
           </SettingAccordion>
 
-          <SettingAccordion
-            key="memento-backup"
-            title="Backup"
-            subtitle="Smaller backups from the phone app."
-          >
+          <SettingAccordion key="memento-backup" title="Backup" subtitle="Smaller backups from the phone app.">
             <div class="ms-4 mt-4 flex flex-col gap-4">
               <SettingSwitch
                 title="Enable Storage saver"

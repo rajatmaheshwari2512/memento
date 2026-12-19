@@ -49,7 +49,6 @@ void main() {
     await SettingsRepository.ensureInitialized(db);
 
     await Store.put(StoreKey.serverEndpoint, 'http://demo.immich.app');
-    await Store.put(StoreKey.deviceId, 'device-id');
 
     registerFallbackValue(File('file'));
     registerFallbackValue(<String, String>{});
@@ -67,6 +66,7 @@ void main() {
     mockStorageSaverNative = MockStorageSaverNative();
     when(() => mockAssetService.getLocalAsset(any())).thenAnswer((_) async => null);
     when(() => mockAssetService.stackEditedUpload(any(), any(), any())).thenAnswer((_) async {});
+    when(() => mockBackupRepository.markIfUnsupported(any(), any())).thenAnswer((_) async => false);
     when(() => mockAssetService.linkStorageSaverCopy(any(), any(), any())).thenAnswer((_) async {});
     when(() => mockStorageSaverNative.cancel(any())).thenAnswer((_) async {});
 

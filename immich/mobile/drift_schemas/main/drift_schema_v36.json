@@ -642,12 +642,16 @@
             "dsl_features": []
           },
           {
-            "name": "device_checksum",
-            "getter_name": "deviceChecksum",
-            "moor_type": "string",
-            "nullable": true,
+            "name": "unsupported",
+            "getter_name": "unsupported",
+            "moor_type": "bool",
+            "nullable": false,
             "customConstraints": null,
-            "default_dart": null,
+            "defaultConstraints": "CHECK (\"unsupported\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"unsupported\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
             "default_client_dart": null,
             "dsl_features": []
           }
@@ -2664,16 +2668,6 @@
             "dsl_features": []
           },
           {
-            "name": "device_checksum",
-            "getter_name": "deviceChecksum",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
             "name": "is_favorite",
             "getter_name": "isFavorite",
             "moor_type": "bool",
@@ -3061,62 +3055,6 @@
     {
       "id": 36,
       "references": [
-        1
-      ],
-      "type": "table",
-      "data": {
-        "name": "remote_asset_storage_saver_entity",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "asset_id",
-            "getter_name": "assetId",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "REFERENCES remote_asset_entity (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES remote_asset_entity (id) ON DELETE CASCADE"
-            },
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "remote_asset_entity",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
-          },
-          {
-            "name": "original_checksum",
-            "getter_name": "originalChecksum",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": true,
-        "constraints": [],
-        "strict": true,
-        "explicit_pk": [
-          "asset_id"
-        ]
-      }
-    },
-    {
-      "id": 37,
-      "references": [
         22
       ],
       "type": "index",
@@ -3129,7 +3067,7 @@
       }
     },
     {
-      "id": 38,
+      "id": 37,
       "references": [
         23
       ],
@@ -3143,7 +3081,7 @@
       }
     },
     {
-      "id": 39,
+      "id": 38,
       "references": [
         23
       ],
@@ -3157,7 +3095,7 @@
       }
     },
     {
-      "id": 40,
+      "id": 39,
       "references": [
         24
       ],
@@ -3171,7 +3109,7 @@
       }
     },
     {
-      "id": 41,
+      "id": 40,
       "references": [
         26
       ],
@@ -3185,7 +3123,7 @@
       }
     },
     {
-      "id": 42,
+      "id": 41,
       "references": [
         29
       ],
@@ -3199,7 +3137,7 @@
       }
     },
     {
-      "id": 43,
+      "id": 42,
       "references": [
         30
       ],
@@ -3213,7 +3151,7 @@
       }
     },
     {
-      "id": 44,
+      "id": 43,
       "references": [
         30
       ],
@@ -3227,7 +3165,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 44,
       "references": [
         30
       ],
@@ -3241,7 +3179,7 @@
       }
     },
     {
-      "id": 46,
+      "id": 45,
       "references": [
         32
       ],
@@ -3255,7 +3193,7 @@
       }
     },
     {
-      "id": 47,
+      "id": 46,
       "references": [
         32
       ],
@@ -3269,7 +3207,7 @@
       }
     },
     {
-      "id": 48,
+      "id": 47,
       "references": [
         33
       ],
@@ -3283,7 +3221,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 48,
       "references": [
         35
       ],
@@ -3292,20 +3230,6 @@
         "on": 35,
         "name": "idx_asset_ocr_asset_id",
         "sql": "CREATE INDEX IF NOT EXISTS idx_asset_ocr_asset_id ON asset_ocr_entity (asset_id)",
-        "unique": false,
-        "columns": []
-      }
-    },
-    {
-      "id": 50,
-      "references": [
-        36
-      ],
-      "type": "index",
-      "data": {
-        "on": 36,
-        "name": "idx_remote_asset_storage_saver_original_checksum",
-        "sql": "CREATE INDEX IF NOT EXISTS idx_remote_asset_storage_saver_original_checksum ON remote_asset_storage_saver_entity (original_checksum)",
         "unique": false,
         "columns": []
       }
@@ -3344,7 +3268,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"local_asset_entity\" (\"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"created_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"width\" INTEGER NULL, \"height\" INTEGER NULL, \"duration_ms\" INTEGER NULL, \"id\" TEXT NOT NULL, \"checksum\" TEXT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"orientation\" INTEGER NOT NULL DEFAULT 0, \"i_cloud_id\" TEXT NULL, \"adjustment_time\" TEXT NULL, \"group_date\" TEXT NULL, \"latitude\" REAL NULL, \"longitude\" REAL NULL, \"playback_style\" INTEGER NOT NULL DEFAULT 0, \"previous_checksum\" TEXT NULL, \"device_checksum\" TEXT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID, STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"local_asset_entity\" (\"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"created_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"width\" INTEGER NULL, \"height\" INTEGER NULL, \"duration_ms\" INTEGER NULL, \"id\" TEXT NOT NULL, \"checksum\" TEXT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"orientation\" INTEGER NOT NULL DEFAULT 0, \"i_cloud_id\" TEXT NULL, \"adjustment_time\" TEXT NULL, \"group_date\" TEXT NULL, \"latitude\" REAL NULL, \"longitude\" REAL NULL, \"playback_style\" INTEGER NOT NULL DEFAULT 0, \"previous_checksum\" TEXT NULL, \"unsupported\" INTEGER NOT NULL DEFAULT 0 CHECK (\"unsupported\" IN (0, 1)), PRIMARY KEY (\"id\")) WITHOUT ROWID, STRICT;"
         }
       ]
     },
@@ -3605,7 +3529,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"trashed_local_asset_entity\" (\"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"created_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"width\" INTEGER NULL, \"height\" INTEGER NULL, \"duration_ms\" INTEGER NULL, \"id\" TEXT NOT NULL, \"album_id\" TEXT NOT NULL, \"checksum\" TEXT NULL, \"device_checksum\" TEXT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"orientation\" INTEGER NOT NULL DEFAULT 0, \"source\" INTEGER NOT NULL, \"playback_style\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"id\", \"album_id\")) WITHOUT ROWID, STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"trashed_local_asset_entity\" (\"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"created_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"width\" INTEGER NULL, \"height\" INTEGER NULL, \"duration_ms\" INTEGER NULL, \"id\" TEXT NOT NULL, \"album_id\" TEXT NOT NULL, \"checksum\" TEXT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"orientation\" INTEGER NOT NULL DEFAULT 0, \"source\" INTEGER NOT NULL, \"playback_style\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"id\", \"album_id\")) WITHOUT ROWID, STRICT;"
         }
       ]
     },
@@ -3633,15 +3557,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"asset_ocr_entity\" (\"id\" TEXT NOT NULL, \"asset_id\" TEXT NOT NULL REFERENCES remote_asset_entity (id) ON DELETE CASCADE, \"x1\" REAL NOT NULL, \"y1\" REAL NOT NULL, \"x2\" REAL NOT NULL, \"y2\" REAL NOT NULL, \"x3\" REAL NOT NULL, \"y3\" REAL NOT NULL, \"x4\" REAL NOT NULL, \"y4\" REAL NOT NULL, \"box_score\" REAL NOT NULL, \"text_score\" REAL NOT NULL, \"recognized_text\" TEXT NOT NULL, \"is_visible\" INTEGER NOT NULL DEFAULT 1 CHECK (\"is_visible\" IN (0, 1)), PRIMARY KEY (\"id\")) WITHOUT ROWID, STRICT;"
-        }
-      ]
-    },
-    {
-      "name": "remote_asset_storage_saver_entity",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"remote_asset_storage_saver_entity\" (\"asset_id\" TEXT NOT NULL REFERENCES remote_asset_entity (id) ON DELETE CASCADE, \"original_checksum\" TEXT NOT NULL, PRIMARY KEY (\"asset_id\")) WITHOUT ROWID, STRICT;"
         }
       ]
     },
@@ -3759,15 +3674,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE INDEX IF NOT EXISTS idx_asset_ocr_asset_id ON asset_ocr_entity (asset_id)"
-        }
-      ]
-    },
-    {
-      "name": "idx_remote_asset_storage_saver_original_checksum",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE INDEX IF NOT EXISTS idx_remote_asset_storage_saver_original_checksum ON remote_asset_storage_saver_entity (original_checksum)"
         }
       ]
     }

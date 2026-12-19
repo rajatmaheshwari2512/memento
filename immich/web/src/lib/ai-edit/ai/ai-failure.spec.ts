@@ -10,7 +10,7 @@ import {
 import { NeedsOriginalError, ShapeChangedError } from '#lib/ai-edit/ai/ai-area.ts';
 import { failureMessage, tooLargeMessage } from '#lib/ai-edit/ai/ai-failure.ts';
 import { MAX_PHOTO } from '#lib/ai-edit/ai/ai-tools.ts';
-import { locale } from '#lib/stores/preferences.store.ts';
+import { localeSetting } from '#lib/stores/preferences.store.ts';
 import { get } from 'svelte/store';
 
 const t = (key: string, options?: { values: Record<string, string> }) =>
@@ -36,14 +36,14 @@ describe('failureMessage', () => {
 
   it('says how large a photo AI edits take, from ai-tools.json, its numbers written as the locale writes them', () => {
     expect(tooLargeMessage(t)).toBe(tooLarge);
-    const before = get(locale);
+    const before = get(localeSetting);
     try {
-      locale.set('en-US');
+      localeSetting.set('en-US');
       expect(tooLargeMessage(t)).toContain('"megapixels":"100","pixels":"12,000"');
-      locale.set('de-DE');
+      localeSetting.set('de-DE');
       expect(tooLargeMessage(t)).toContain('"megapixels":"100","pixels":"12.000"');
     } finally {
-      locale.set(before);
+      localeSetting.set(before);
     }
   });
 

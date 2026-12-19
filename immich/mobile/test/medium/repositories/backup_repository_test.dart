@@ -1,7 +1,10 @@
+import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
+import 'package:immich_mobile/domain/models/settings_key.dart';
 import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/utils/option.dart';
 
 import '../repository_context.dart';
@@ -9,6 +12,11 @@ import '../repository_context.dart';
 void main() {
   late MediumRepositoryContext ctx;
   late BackupRepository sut;
+
+  setUpAll(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    await SettingsRepository.ensureInitialized(MediumRepositoryContext().db);
+  });
 
   setUp(() {
     ctx = MediumRepositoryContext();
@@ -272,6 +280,43 @@ void main() {
 
       final result = await sut.getCandidates(userId);
       expect(result.map((a) => (a.id, a.checksum)), [(linked.id, 'original')]);
+    });
+
+    test('marks an asset only when the saved server list does not accept its upload extension', () async {
+      final album = await ctx.newLocalAlbum(backupSelection: BackupSelection.selected);
+      final asset = await ctx.newLocalAsset();
+      await ctx.newLocalAlbumAsset(albumId: album.id, assetId: asset.id);
+
+      expect(await sut.markIfUnsupported(asset.id, '.djvu'), isFalse);
+
+      await SettingsRepository.instance.write(SettingsKey.supportedFileExtensions, {'.jpg', '.mp4'});
+      addTearDown(() => SettingsRepository.instance.clear([SettingsKey.supportedFileExtensions]));
+
+      expect(await sut.markIfUnsupported(asset.id, '.JPG'), isFalse);
+      expect(await sut.getCandidates(userId), hasLength(1));
+
+      expect(await sut.markIfUnsupported(asset.id, ''), isTrue);
+      expect(await sut.markIfUnsupported(asset.id, '.mpv'), isTrue);
+      expect(await sut.getCandidates(userId), isEmpty);
+    });
+
+    test('leaves marked assets out until the marks are cleared, unless they are on the server', () async {
+      final album = await ctx.newLocalAlbum(backupSelection: BackupSelection.selected);
+      final photo = await ctx.newLocalAsset();
+      final scan = await ctx.newLocalAsset(unsupported: true);
+      final remote = await ctx.newRemoteAsset(ownerId: userId);
+      final uploaded = await ctx.newLocalAsset(checksum: remote.checksum, unsupported: true);
+      for (final asset in [photo, scan, uploaded]) {
+        await ctx.newLocalAlbumAsset(albumId: album.id, assetId: asset.id);
+      }
+
+      expect(await sut.getAllCounts(userId), (total: 2, remainder: 1, processing: 0));
+      expect((await sut.getCandidates(userId)).map((asset) => asset.id), [photo.id]);
+
+      await sut.clearUnsupported();
+
+      expect(await sut.getAllCounts(userId), (total: 3, remainder: 2, processing: 0));
+      expect((await sut.getCandidates(userId)).map((asset) => asset.id), unorderedEquals([photo.id, scan.id]));
     });
   });
 }

@@ -213,7 +213,7 @@ class AdminService {
       UserAdminCreateDto(
         name: name,
         email: email,
-        password: password,
+        password: Optional.present(password),
         quotaSizeInBytes: Optional.present(quotaBytes),
         isAdmin: const Optional.present(false),
         shouldChangePassword: const Optional.present(true),

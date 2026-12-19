@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { isLiveAlbumsEnabled, loadMementoFlags } from '#lib/ai-edit/flags.svelte.ts';
   import LiveAlbumModal from '#lib/ai-edit/LiveAlbumModal.svelte';
+  import { isLiveAlbumsEnabled, loadMementoFlags } from '#lib/ai-edit/flags.svelte.ts';
   import { checkLiveAlbum, deleteLiveAlbum, listLiveAlbums, type LiveAlbum } from '#lib/ai-edit/live-albums-api.ts';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
@@ -64,7 +64,10 @@
 
   onMount(async () => {
     void loadMementoFlags();
-    const [peopleResult, albumsResult] = await Promise.allSettled([getAllPeople({ withHidden: false }), getAllAlbums({})]);
+    const [peopleResult, albumsResult] = await Promise.allSettled([
+      getAllPeople({ withHidden: false }),
+      getAllAlbums({}),
+    ]);
     if (peopleResult.status === 'fulfilled') {
       people = peopleResult.value.people;
     }
@@ -80,7 +83,10 @@
   const names = (ids: string[]) => ids.map((id) => byId.get(id)?.name || 'Unnamed person').join(', ');
 
   const describe = (live: LiveAlbum) => {
-    const who = live.include.length > 1 ? `${live.match === 'all' ? 'All of' : 'Any of'} ${names(live.include)}` : names(live.include);
+    const who =
+      live.include.length > 1
+        ? `${live.match === 'all' ? 'All of' : 'Any of'} ${names(live.include)}`
+        : names(live.include);
     const parts = [who];
     if (live.match === 'all' && live.include.length > 1) {
       parts[0] += ', together';
@@ -114,7 +120,9 @@
     checking = live.id;
     try {
       const result = await checkLiveAlbum(live.id);
-      toastManager.primary(result.added > 0 ? `Added ${result.added} new ${result.added === 1 ? 'photo' : 'photos'}` : 'No new photos');
+      toastManager.primary(
+        result.added > 0 ? `Added ${result.added} new ${result.added === 1 ? 'photo' : 'photos'}` : 'No new photos',
+      );
       await reload();
     } catch (error) {
       handleError(error, "Couldn't check this live album");
@@ -145,7 +153,13 @@
 <UserPageLayout title={data.meta.title}>
   {#snippet buttons()}
     {#if enabled}
-      <Button leadingIcon={mdiPlusBoxOutline} onclick={() => openEditor()} size="small" variant="ghost" color="secondary">
+      <Button
+        leadingIcon={mdiPlusBoxOutline}
+        onclick={() => openEditor()}
+        size="small"
+        variant="ghost"
+        color="secondary"
+      >
         <p class="hidden md:block">New live album</p>
       </Button>
     {/if}
@@ -180,7 +194,7 @@
                 </a>
                 <HStack gap={1} class="flex-wrap">
                   {#each live.include as id (id)}
-                    {@const person = byId.get(id)}
+                    {const person = $derived(byId.get(id))}
                     {#if person}
                       <ImageThumbnail
                         circle

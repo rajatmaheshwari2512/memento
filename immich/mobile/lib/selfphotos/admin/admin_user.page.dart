@@ -86,7 +86,7 @@ class _AdminUserPageState extends ConsumerState<AdminUserPage> {
   });
 
   Future<void> _setAdmin(AdminUser person, bool isAdmin) => _act(() async {
-    final name = person.user.name;
+    final name = person.user.name ?? '';
     final ok = await _confirm(
       isAdmin ? 'Make $name an admin?' : 'Remove $name as admin?',
       isAdmin
@@ -101,7 +101,7 @@ class _AdminUserPageState extends ConsumerState<AdminUserPage> {
   });
 
   Future<void> _resetPassword(AdminUser person) => _act(() async {
-    final name = person.user.name;
+    final name = person.user.name ?? '';
     final ok = await _confirm(
       '${context.t.reset_password}: $name?',
       "They'll need the new password the next time they log in. Phones and browsers already logged in "
@@ -123,7 +123,7 @@ class _AdminUserPageState extends ConsumerState<AdminUserPage> {
   });
 
   Future<void> _remove(AdminUser person) => _act(() async {
-    final name = person.user.name;
+    final name = person.user.name ?? '';
     final days = await ref.read(adminDeleteDelayProvider.future);
     if (!mounted) {
       return;
@@ -142,7 +142,7 @@ class _AdminUserPageState extends ConsumerState<AdminUserPage> {
 
   Future<void> _restore(AdminUser person) => _act(() async {
     final ok = await _confirm(
-      '${context.t.restore_user}: ${person.user.name}?',
+      '${context.t.restore_user}: ${person.user.name ?? ''}?',
       'Their account, photos and albums come back, and they can log in again.',
       context.t.restore,
     );
@@ -172,7 +172,7 @@ class _AdminUserPageState extends ConsumerState<AdminUserPage> {
     final restorable = person.removed && user.status == UserStatus.deleted;
     return Scaffold(
       appBar: AppBar(
-        title: Text(user.name),
+        title: Text(user.name ?? ''),
         bottom: _busy
             ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
             : null,
@@ -283,7 +283,7 @@ class _Sessions extends ConsumerWidget {
                         leading: Icon(
                           session.deviceType == 'Android' ? Icons.phone_android_outlined : Icons.computer_outlined,
                         ),
-                        title: [session.deviceType, session.deviceOS].where((s) => s.isNotEmpty).join(' · '),
+                        title: [session.deviceType, session.deviceOS].nonNulls.where((s) => s.isNotEmpty).join(' · '),
                         subtitle: DateTime.tryParse(session.updatedAt)?.toLocal().formatDate(),
                       ),
                   ],

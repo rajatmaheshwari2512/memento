@@ -1,7 +1,6 @@
 <script lang="ts">
   import { focusTrap } from '#lib/actions/focus-trap.ts';
-  import { shortcuts } from '#lib/actions/shortcut.ts';
-  import { Button, HStack, IconButton } from '@immich/ui';
+  import { Button, HStack, IconButton, shortcuts } from '@immich/ui';
   import { mdiClose } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -22,11 +21,11 @@
   let { title, compact = false, saving, canSave, onSave, onClose, photo, tabs, tool, footer }: Props = $props();
 </script>
 
-<svelte:document use:shortcuts={[{ shortcut: { key: 'Escape' }, onShortcut: onClose }]} />
+<svelte:document {@attach shortcuts([{ shortcut: { key: 'Escape' }, onShortcut: onClose }])} />
 
 <section
   class="fixed inset-s-0 top-0 z-1 flex size-full flex-col overflow-hidden bg-black md:flex-row"
-  use:focusTrap
+  {@attach focusTrap()}
   aria-label={title ?? $t('editor')}
 >
   <div class="relative min-h-0 flex-1 p-4 md:p-8">
