@@ -16,11 +16,11 @@ const PARTNER = randomUUID();
 const MOM = randomUUID();
 const DAD = randomUUID();
 const EX = randomUUID();
-const PEOPLE: Array<{ id: string; name: string; isHidden: boolean; birthDate: string | null; ownerId: string }> = [
+const PEOPLE: Array<{ id: string; name: string | null; isHidden: boolean; birthDate: string | null; ownerId: string }> = [
   { id: MOM, name: "Mom", isHidden: false, birthDate: null, ownerId: A.id },
   { id: DAD, name: "Dad", isHidden: false, birthDate: null, ownerId: A.id },
   { id: EX, name: "Ex", isHidden: true, birthDate: null, ownerId: A.id },
-  { id: randomUUID(), name: "", isHidden: false, birthDate: null, ownerId: A.id },
+  { id: randomUUID(), name: null, isHidden: false, birthDate: null, ownerId: A.id },
 ];
 
 type FakeAsset = {

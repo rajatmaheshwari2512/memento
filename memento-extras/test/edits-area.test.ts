@@ -86,7 +86,7 @@ before(async () => {
       uploads.push({ filename: file.name, bytes: Buffer.from(await file.arrayBuffer()) });
       return json(res, 201, { id: COPY, status: "created" });
     }
-    if (req.method === "PUT" && path === `/api/assets/${COPY}`) return json(res, 200, {});
+    if (req.method === "PATCH" && path === `/api/assets/${COPY}`) return json(res, 200, {});
     if (req.method === "POST" && path === "/api/stacks") {
       stacks.push((JSON.parse(await readBody(req)) as { assetIds: string[] }).assetIds);
       return json(res, 201, {});

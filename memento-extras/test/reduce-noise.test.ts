@@ -112,7 +112,7 @@ before(async () => {
       for (const copy of ids) if (copies.has(copy)) copies.get(copy)!.trashed = false;
       return json(res, 200, { count: ids.length });
     }
-    if (req.method === "PUT" && one) {
+    if (req.method === "PATCH" && one) {
       updates.push({ id: one[1]!, body: JSON.parse((await readAll(req)).toString()) });
       return json(res, 200, {});
     }

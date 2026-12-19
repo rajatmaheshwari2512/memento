@@ -42,7 +42,7 @@ before(async () => {
       uploads.push(/filename="([^"]+)"/.exec(body)?.[1] ?? "");
       return json(res, 201, { id: UPLOADED, status: "created" });
     }
-    if (req.method === "PUT" && path === `/api/assets/${UPLOADED}`) {
+    if (req.method === "PATCH" && path === `/api/assets/${UPLOADED}`) {
       updates.push({ id: UPLOADED, body: JSON.parse(await readBody(req)) });
       return json(res, 200, {});
     }

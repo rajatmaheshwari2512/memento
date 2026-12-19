@@ -18,7 +18,7 @@ const DAD = randomUUID();
 const ZOE = randomUUID();
 const PEOPLE_A = [
   { id: MOM, name: "Mom", birthDate: null }, { id: ME, name: "Asha Rao", birthDate: null },
-  { id: DAD, name: "Dad", birthDate: null }, { id: randomUUID(), name: "", birthDate: null },
+  { id: DAD, name: "Dad", birthDate: null }, { id: randomUUID(), name: null, birthDate: null },
   { id: ZOE, name: "Zoe", birthDate: null },
 ];
 

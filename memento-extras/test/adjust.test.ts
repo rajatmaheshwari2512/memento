@@ -62,7 +62,7 @@ before(async () => {
       if (ids.includes(COPY)) copy.trashed = false;
       return json(res, 200, { count: ids.length });
     }
-    if (req.method === "PUT" && path === `/api/assets/${COPY}`) {
+    if (req.method === "PATCH" && path === `/api/assets/${COPY}`) {
       updates.push({ id: COPY, body: JSON.parse((await readAll(req)).toString()) });
       return json(res, 200, {});
     }

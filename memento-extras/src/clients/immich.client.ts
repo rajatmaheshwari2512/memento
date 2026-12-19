@@ -60,8 +60,8 @@ export async function whoAmI(cred: Credential): Promise<User | null> {
   const res = await call(cred, "GET", "/api/users/me");
   if (res.status === 401 || res.status === 403) return null;
   if (!res.ok) await failed(res, "check your login");
-  const me = (await res.json()) as { id: string; name: string; isAdmin: boolean };
-  return { id: me.id, name: me.name, isAdmin: me.isAdmin };
+  const me = (await res.json()) as { id: string; name: string | null; isAdmin: boolean };
+  return { id: me.id, name: me.name ?? "", isAdmin: me.isAdmin };
 }
 
 export async function getAsset(cred: Credential, id: string): Promise<Asset> {
@@ -263,7 +263,7 @@ export async function copyDateAndPlace(cred: Credential, id: string, from: Asset
     update.latitude = from.latitude;
     update.longitude = from.longitude;
   }
-  const res = await call(cred, "PUT", `/api/assets/${encodeURIComponent(id)}`, { json: update });
+  const res = await call(cred, "PATCH", `/api/assets/${encodeURIComponent(id)}`, { json: update });
   if (!res.ok) await failed(res, "copy the date and place");
 }
 
@@ -321,7 +321,7 @@ export async function listPeople(cred: Credential): Promise<PersonEntry[]> {
   for (let page = 1; page <= 50; page++) {
     const res = await call(cred, "GET", `/api/people?withHidden=false&size=1000&page=${page}`);
     if (!res.ok) await failed(res, "read your people");
-    const body = (await res.json()) as { people: Array<{ id: string; name?: string; birthDate?: string | null }>; hasNextPage?: boolean };
+    const body = (await res.json()) as { people: Array<{ id: string; name?: string | null; birthDate?: string | null }>; hasNextPage?: boolean };
     for (const p of body.people) people.push({ id: p.id, name: p.name ?? "", birthDate: p.birthDate ?? null });
     if (!body.hasNextPage) break;
   }
@@ -340,7 +340,7 @@ export async function searchPlaces(cred: Credential, name: string, timeoutMs: nu
   return (await res.json()) as PlaceFound[];
 }
 
-// Immich v3's search with a `filter` object. Smart search returns best first, with no further pages. `withExif` adds the details the apps' photo grid shows.
+// Immich's search with a `filter` object. Smart search returns best first, with no further pages. `withExif` adds the details the apps' photo grid shows.
 export async function searchSmart(cred: Credential, body: SmartSearch): Promise<AssetJson[]> {
   const res = await call(cred, "POST", "/api/search/smart", { json: { ...body, withExif: true } });
   if (!res.ok) await failed(res, "search for photos");

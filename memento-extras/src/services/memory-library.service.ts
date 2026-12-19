@@ -96,7 +96,7 @@ type SearchedAsset = AssetJson & {
     make?: string | null; model?: string | null; rating?: number | null; exifImageWidth?: number | null; exifImageHeight?: number | null;
     latitude?: number | null; longitude?: number | null; city?: string | null; state?: string | null; country?: string | null;
   };
-  people?: Array<{ id: string; name?: string; isHidden?: boolean }>;
+  people?: Array<{ id: string; name?: string | null; isHidden?: boolean }>;
 };
 
 export function toCandidate(json: AssetJson, userId: string): Candidate | null {
