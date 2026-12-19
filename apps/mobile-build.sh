@@ -10,17 +10,13 @@ export MISE_YES=1
 
 save_build_inputs() {
   saved="$(mktemp -d)"
-  mkdir -p "$saved/mobile" "$saved/native" "$saved/i18n"
+  mkdir -p "$saved/i18n"
   cp "$src/mise.lock" "$saved/mise.lock"
-  cp "$src/mobile/mise.lock" "$saved/mobile/mise.lock"
-  cp "$src/native/mise.lock" "$saved/native/mise.lock"
   cp -R "$src/i18n/." "$saved/i18n/"
 }
 
 restore_build_inputs() {
   cp "$saved/mise.lock" "$src/mise.lock"
-  cp "$saved/mobile/mise.lock" "$src/mobile/mise.lock"
-  cp "$saved/native/mise.lock" "$src/native/mise.lock"
   rm -rf "$src/i18n" && mkdir "$src/i18n" && cp -R "$saved/i18n/." "$src/i18n/" && rm -rf "$saved"
 }
 
