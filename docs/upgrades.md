@@ -101,7 +101,7 @@ usually small. A new major version (v4) can mean real work.
 Start from a clean working tree (`git status` shows nothing to commit), on a new branch.
 
 ```
-OLD=v3.4.2 NEW=v3.5.0     # yours (immich_version in host/roles/immich/defaults/main.yml), and the new one
+OLD=v4.0.0 NEW=v4.1.0     # yours (immich_version in host/roles/immich/defaults/main.yml), and the new one
 git switch -c upgrade-immich-$NEW
 git fetch --depth 1 --no-tags https://github.com/immich-app/immich.git \
   "refs/tags/$OLD:refs/tags/immich-$OLD" "refs/tags/$NEW:refs/tags/immich-$NEW"
@@ -132,31 +132,41 @@ What you'll see:
 
 To see everything Memento changes in Immich's code: `git diff --stat "immich-$OLD" HEAD:immich`.
 
-This was tried from v3.4.1 to v3.4.2, where nothing conflicted. A bigger release will have
-conflicts to fix by hand.
+This was tried from v3.4.1 to v3.4.2, where nothing conflicted, and from v3.4.3 to v4.0.0, where
+10 website files had conflicts to fix by hand.
 
-### The app's database: Memento's step 36
+### The app's database: Memento's step
 
-The Immich app keeps a small database on the phone. Memento adds one upgrade step to it,
-**version 36** (Immich v3.4.2's app ends at 35): the `device_checksum` column on the phone-photo
-and trashed-photo tables, and the `remote_asset_storage_saver_entity` table with its index. Storage
-saver needs them to count a phone photo as backed up by its smaller copy.
+The Immich app keeps a small database on the phone. Memento adds one upgrade step to it, always
+**the last one**: the `device_checksum` column on the phone-photo and trashed-photo tables, and the
+`remote_asset_storage_saver_entity` table with its index. Storage saver needs them to count a phone
+photo as backed up by its smaller copy. The step lives in
+`immich/mobile/lib/selfphotos/storage_saver/storage_saver_migration.dart`.
 
-If the new Immich release also raises the app's database version (`schemaVersion` in
-`immich/mobile/lib/data/db/main/database.dart`), the two will clash: both releases call their step
-36, and a phone that already ran Memento's 36 would skip Immich's. Before testing:
+| Memento built on | Immich's app ends at | Memento's step |
+|---|---|---|
+| Immich v3.4.x | 35 | 36 |
+| Immich v4.0.x | 37 | 38 |
 
-1. Keep Immich's steps as they are, and move Memento's to come after Immich's last one (for
-   example, Immich ends at 37: Memento's becomes 38). In `database.dart`, set `schemaVersion` to
-   the new number and move Memento's step (the one that adds `device_checksum` and the Storage
-   saver table) to the new `fromNToN+1`.
-2. Make Memento's step safe to run on a phone that already has its columns from the old 36: check
-   that the column and table don't exist before adding them.
-3. Regenerate the schema files from `immich/mobile`: `mise run codegen:drift:migration` and
-   `mise run codegen:drift:schema`. They write `drift_schemas/main/drift_schema_vN.json`,
-   `lib/data/db/main/database.steps.dart` and the generated tests.
-4. Run the app's database migration tests, and install the new app over the old one on a test
-   phone to check its photos still count as backed up.
+When a new Immich release raises the app's database version (`schemaVersion` in
+`immich/mobile/lib/data/db/main/database.dart`), it clashes with Memento's step: a phone that ran
+Memento's step would skip Immich's step of the same number. Before testing:
+
+1. Keep Immich's steps exactly as they are. Move Memento's step to come after Immich's last one,
+   and set `schemaVersion` to it.
+2. Detect phones that ran Memento's old step. In `database.dart` (marked `SelfPhotos`), a phone at
+   Memento's old number whose `local_asset_entity` has `device_checksum` but not the column
+   Immich's step of that number adds is treated as if it were one step earlier, so it gets
+   Immich's steps first. Update both the number and the column for the new release.
+3. Memento's step must be safe to run again: it adds each column only if it's missing, and the
+   table and index use `IF NOT EXISTS`.
+4. Regenerate the schema files from `immich/mobile`: `mise run codegen:drift:migration` and
+   `mise run codegen:drift:schema` (if `mise run` fails, run their commands from
+   `immich/mobile/mise.toml` directly). They write `drift_schemas/main/drift_schema_vN.json`; the
+   generated `database.steps.dart` and test schemas aren't in git.
+5. Run the app's database tests, including `test/drift/main/storage_saver_migration_test.dart`
+   (Memento's old step, and Immich's previous steps, up to the new one). Then install the new app
+   over the old one on a test phone or emulator, and check its photos still count as backed up.
 
 ### 3. Set the new version
 
@@ -165,17 +175,29 @@ If the new Immich release also raises the app's database version (`schemaVersion
    `host/roles/immich/templates/docker-compose.override.yml.j2` (prod) and `deploy/dev/immich.yml`
    (dev).
 2. In `host/roles/immich/defaults/main.yml`:
-   - `immich_version`: the new version, like `v3.5.0`.
+   - `immich_version`: the new version, like `v4.1.0`.
    - `immich_compose_sha256`: the fingerprint of Immich's compose file. These two must print the
      same; dev checks the first, prod the file it downloads:
      ```
      shasum -a 256 immich/docker/docker-compose.yml
      curl -sL https://github.com/immich-app/immich/releases/download/$NEW/docker-compose.yml | shasum -a 256
      ```
+     If they differ, the release's file isn't the one in Immich's code (in v4.0.0 the release's
+     file has no `@sha256:` pin on the database image). Prod downloads the release's file, so
+     copy that one into `immich/docker/docker-compose.yml`.
 3. Check `immich/` really is the new release. This must print the new version without its `v`
-   (`3.5.0`); the website and app builds stop otherwise:
+   (`4.1.0`); the website and app builds stop otherwise:
    `sed -n 's/^  "version": "\(.*\)",$/\1/p' immich/server/package.json | head -n 1`
 4. Delete the two tags; they were only for the patch: `git tag -d "immich-$OLD" "immich-$NEW"`.
+
+### Postgres 19 (Immich v4)
+
+Immich v4 keeps its database in Postgres 19; before, it was Postgres 14. Memento's changes to
+Immich's compose file (prod and dev) use Immich's `postgres:19-vectorchord1.5.0-upgrade` image.
+On its first start it moves a Postgres 14 database to 19 by itself; a new server starts on 19. That
+first start takes longer: `cd /opt/immich && sudo docker compose logs -f database` shows it. An
+older Immich can't use the moved database, so the copy from [Before any upgrade](#before-any-upgrade)
+is the way back.
 
 ### 4. Test in dev
 

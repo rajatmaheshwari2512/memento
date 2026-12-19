@@ -87,7 +87,8 @@ them in Administration → Settings → Memento features.
 
 - `container` (the default): the website from `immich/`, in Docker. Save a file and the page
   updates. The first start installs its packages, which takes a minute or two.
-- `dist`: a built website (`apps/web/build.sh`), served by Immich the way prod serves it.
+- `dist`: a built website (`apps/web/build.sh`), served by Immich the way prod serves it, with
+  Immich's security headers (its content security policy). `container` doesn't send them.
 
 ### Ask's reader (`READER_MODEL_DIR`)
 
@@ -141,7 +142,7 @@ lists them, with where to download each and what to name it.
 - No Oracle, Cloudflare or AWS.
 - The test photos are generated. You can add your own, but they stay on your computer.
 - Smart search and faces run on your computer's processor: they're fine, but slower.
-- Immich's own settings are Immich's defaults (for example the smaller ViT-B-32 search model). Prod's
+- Immich's own settings are Immich's defaults (for example 720p video copies). Prod's
   changes are listed in [setup-prod.md](setup-prod.md#mementos-immich-settings); set them in
   Administration → Settings to try them in dev.
 - The iPhone app runs only in the simulator on this Mac ([setup-iphone.md](setup-iphone.md)).
@@ -153,7 +154,7 @@ lists them, with where to download each and what to name it.
 | File | What it is |
 |---|---|
 | `immich/docker/docker-compose.yml` | Immich's own file, unedited, the same one prod uses. `up` checks its fingerprint against prod's (`immich_compose_sha256` in `host/roles/immich/defaults/main.yml`). |
-| `deploy/dev/immich.yml` | Dev's changes to it: `127.0.0.1` only, machine learning optional. |
+| `deploy/dev/immich.yml` | Dev's changes to it: `127.0.0.1` only, machine learning optional, and Immich's Postgres upgrade image, which moves a dev database made before Immich v4 to Postgres 19. |
 | `deploy/memento/compose.yml` | Memento's three containers. Prod will use it from a later step; today it renders the same as prod's file. |
 | `deploy/dev/memento.yml` | Dev's changes: built from your clone, code that reloads, the fake Gemini, the proxy. |
 | `deploy/dev/web.yml` | The website dev server (`DEV_WEB=container`). |

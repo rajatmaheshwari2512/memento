@@ -74,7 +74,7 @@ changing Immich's server program. The rule behind every choice is:
 
 | Piece | What it is | Why it is separate |
 | --- | --- | --- |
-| **Immich** | Stores photos, finds faces, builds the timeline, does the smart (CLIP-style) search. Version 3.4.3. | It is the base. Left as shipped. |
+| **Immich** | Stores photos, finds faces, builds the timeline, does the smart (CLIP-style) search. Version 4.0.0, with Postgres 19. | It is the base. Left as shipped. |
 | **Memento service** | A small Node.js service in TypeScript with an SQLite database and no outside packages. It holds the logic of every Memento feature. | New features live here, so Immich's server is never edited. |
 | **Question reader** | A small Python container that labels each word of an Ask question. | A trained model has its own runtime and memory. It has no internet access. |
 | **Creations container** | Makes collages, videos, animations and cinematic photos, and cleans video sound. It has no network at all. | It handles files that came from outside (photos and videos), so it is locked down. |
@@ -101,6 +101,12 @@ person gets their own limited Immich key, made the first time they turn the feat
 Settings can only be changed by an admin who is logged in through the website or app. An API key
 (a password for scripts) can never change them. The service sends no cross-site headers and
 accepts only JSON for changes, so another website cannot use your login against it.
+
+Immich sends its own security headers (helmet), including a content security policy: the website
+loads from its own address, plus `data:` and `blob:` pictures and workers, and a few of Immich's
+own outside addresses (the map, Google Cast, the licence check). Memento's pages fit inside it:
+`/extras` is the same address, and Adjust draws with WebGL from pictures it already has. Memento
+uses Immich's default policy, unchanged.
 
 ### One server, and what it can afford
 

@@ -382,7 +382,7 @@ In Administration → Settings. Immich keeps them in its own database, so they s
 
 | Section | Setting | Memento's value | Immich's default |
 |---|---|---|---|
-| Machine Learning Settings → Smart Search | CLIP model | `ViT-B-16-SigLIP2__webli` | `ViT-B-32__openai` |
+| Machine Learning Settings → Smart Search | CLIP model | `ViT-B-16-SigLIP2__webli` | the same since Immich v4; a server set up before it keeps `ViT-B-32__openai` |
 | Video Transcoding Settings → Transcode Policy | Accepted video codecs | H.264, HEVC, VP9, AV1 | H.264 |
 | Video Transcoding Settings → Encoding Options | Target resolution | 1080p | 720p |
 | Video Transcoding Settings → Encoding Options | Preset (-preset) | slow | ultrafast |
@@ -621,8 +621,8 @@ passwords (file and folder names too). AWS only ever sees scrambled files.
 - **Memento's own database** (live-album rules and their keys, feature switches, the AI Edit log,
   captions): Memento copies it every hour; the backup sends that copy every night.
 
-Not backed up, because Memento rebuilds them from the originals: thumbnails, and the playback
-copies of videos.
+Not backed up, because Memento rebuilds them from the originals: thumbnails, the playback
+copies of videos, and Immich's cache folder (`/opt/immich/cache`).
 
 The backup only adds. A photo deleted in Memento stays in the backup. The server's backup user
 can add and read files, but can't delete or thaw them.
