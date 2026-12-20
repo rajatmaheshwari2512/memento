@@ -411,7 +411,7 @@ built on your computer (below), or downloaded from a [release](#releases)
    brew install mise
    brew install --cask android-commandlinetools   # then accept its licences: sdkmanager --licenses
    cd immich && mise trust mise.toml mobile/mise.toml native/mise.toml
-   cd mobile && mise install aqua:flutter/flutter java rust
+   cd mobile && mise install aqua:flutter/flutter java rust conda:nasm
    cd .. && mise install node pnpm npm:@openapitools/openapi-generator-cli
    cd native && mise install rust
    ```

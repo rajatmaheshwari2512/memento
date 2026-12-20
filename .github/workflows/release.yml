@@ -279,7 +279,7 @@ jobs:
           MISE_EXPERIMENTAL: 1
           MISE_GITHUB_TOKEN: ${{ github.token }}
         run: |
-          (cd mobile && mise install aqua:flutter/flutter java rust)
+          (cd mobile && mise install aqua:flutter/flutter java rust conda:nasm)
           mise install node pnpm npm:@openapitools/openapi-generator-cli
           (cd native && mise install rust)
           version=$(python3 -I -c 'import json; print(json.load(open("open-api/openapitools.json"))["generator-cli"]["version"])')
