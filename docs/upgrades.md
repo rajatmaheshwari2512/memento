@@ -199,6 +199,12 @@ first start takes longer: `cd /opt/immich && sudo docker compose logs -f databas
 older Immich can't use the moved database, so the copy from [Before any upgrade](#before-any-upgrade)
 is the way back.
 
+The move keeps the old Postgres 14 files in `/opt/immich/postgres/14.bak`. Once everything works
+(a day of normal use), change the image in
+`host/roles/immich/templates/docker-compose.override.yml.j2` and `deploy/dev/immich.yml` to the
+plain `postgres:19-vectorchord1.5.0` (the one in Immich's own compose file; it opens the moved
+database as is), release, update, then delete `14.bak` (`sudo rm -rf /opt/immich/postgres/14.bak`).
+
 ### 4. Test in dev
 
 ```
