@@ -12,7 +12,6 @@ services:
     restart: on-failure
 
   database:
-    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
     environment:
       IGNORE_DATABASE_FSTYPE: 'true'
     restart: on-failure

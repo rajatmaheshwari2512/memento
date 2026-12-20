@@ -12,6 +12,3 @@ services:
 {% if immich_custom_web_dir | length > 0 %}
       - {{ immich_web_builds_dir }}/{{ immich_custom_web_build_id }}:/build/www:ro
 {% endif %}
-
-  database:
-    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade

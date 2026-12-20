@@ -154,7 +154,7 @@ lists them, with where to download each and what to name it.
 | File | What it is |
 |---|---|
 | `immich/docker/docker-compose.yml` | Immich's own file, unedited, the same one prod uses. `up` checks its fingerprint against prod's (`immich_compose_sha256` in `host/roles/immich/defaults/main.yml`). |
-| `deploy/dev/immich.yml` | Dev's changes to it: `127.0.0.1` only, machine learning optional, and Immich's Postgres upgrade image, which moves a dev database made before Immich v4 to Postgres 19. |
+| `deploy/dev/immich.yml` | Dev's changes to it: `127.0.0.1` only, machine learning optional, and the database allowed on a Mac's shared folder. |
 | `deploy/memento/compose.yml` | Memento's three containers. Prod will use it from a later step; today it renders the same as prod's file. |
 | `deploy/dev/memento.yml` | Dev's changes: built from your clone, code that reloads, the fake Gemini, the proxy. |
 | `deploy/dev/web.yml` | The website dev server (`DEV_WEB=container`). |

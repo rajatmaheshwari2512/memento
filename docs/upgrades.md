@@ -192,18 +192,18 @@ Memento's step would skip Immich's step of the same number. Before testing:
 
 ### Postgres 19 (Immich v4)
 
-Immich v4 keeps its database in Postgres 19; before, it was Postgres 14. Memento's changes to
-Immich's compose file (prod and dev) use Immich's `postgres:19-vectorchord1.5.0-upgrade` image.
-On its first start it moves a Postgres 14 database to 19 by itself; a new server starts on 19. That
-first start takes longer: `cd /opt/immich && sudo docker compose logs -f database` shows it. An
-older Immich can't use the moved database, so the copy from [Before any upgrade](#before-any-upgrade)
-is the way back.
+Immich v4 keeps its database in Postgres 19; before, it was Postgres 14. Memento's server moved on
+2026-12-20 and now runs Immich's own `postgres:19-vectorchord1.5.0` image, from Immich's compose
+file.
 
-The move keeps the old Postgres 14 files in `/opt/immich/postgres/14.bak`. Once everything works
-(a day of normal use), change the image in
-`host/roles/immich/templates/docker-compose.override.yml.j2` and `deploy/dev/immich.yml` to the
-plain `postgres:19-vectorchord1.5.0` (the one in Immich's own compose file; it opens the moved
-database as is), release, update, then delete `14.bak` (`sudo rm -rf /opt/immich/postgres/14.bak`).
+A server or dev setup still on Postgres 14 must move first: Immich's
+`postgres:19-vectorchord1.5.0-upgrade` image moves the database to 19 by itself on its first start.
+Memento v1.13.0 and v1.13.1 set it for you, so update to one of those first. That first start takes
+longer (`cd /opt/immich && sudo docker compose logs -f database` shows it), and Immich restarts until
+the database is ready, which can make the update stop once: run it again. The move keeps the old
+files in `/opt/immich/postgres/14.bak`; once everything works, update to the current release and
+delete it (`sudo rm -rf /opt/immich/postgres/14.bak`). An older Immich can't use the moved database,
+so the copy from [Before any upgrade](#before-any-upgrade) is the way back.
 
 ### 4. Test in dev
 
