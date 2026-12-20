@@ -19,10 +19,9 @@ apps/ios/build.sh device   # the plugged-in iPhone; needs the IPHONE part of .en
 ## What you need
 
 1. **MANUAL:** a Mac. The build doesn't run on Linux or Windows.
-2. **MANUAL:** Xcode, free, about 15 GB.
+2. **MANUAL:** Xcode 27.1 or newer (Immich v4's app needs it), free, about 15 GB.
    - The App Store has the newest Xcode, which needs a recent macOS. If your Mac's macOS is
-     older, update it, or download an older Xcode that your macOS supports from
-     https://developer.apple.com/download/all (log in with your Apple ID).
+     too old for Xcode 27, update macOS first.
    - Open Xcode once, accept its licence, and install the iOS simulator it offers.
    - If you have more than one Xcode, or the build says Xcode isn't selected:
      `sudo xcode-select -s /Applications/Xcode.app`.
