@@ -438,14 +438,14 @@ private class VideoExport(
   }
 }
 
-private class JpegHeaders(val xmp: String, val multiPicture: Boolean) {
+private class JpegHeaders(val xmp: String, val multiPicture: Boolean, val extrasArePreviews: Boolean) {
   val ultraHdr get() = xmp.contains("hdrgm")
 
   fun skipReason(): String? = when {
     xmp.contains("MotionPhoto") || xmp.contains("MicroVideo") -> "motionPhoto"
     DEPTH_MARKERS.any { xmp.contains(it) } -> "depth"
     xmp.contains("Container:Directory") && containerItems() != ULTRA_HDR_ITEMS -> "depth"
-    multiPicture && !ultraHdr -> "depth"
+    multiPicture && !ultraHdr && !extrasArePreviews -> "depth"
     ultraHdr && Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> "gainMap"
     else -> null
   }
@@ -458,12 +458,14 @@ private class JpegHeaders(val xmp: String, val multiPicture: Boolean) {
     private val ITEM_SEMANTIC = Regex("""Item:Semantic="([^"]+)"""")
     private const val XMP_PREFIX = "http://ns.adobe.com/"
     private val MPF_PREFIX = byteArrayOf('M'.code.toByte(), 'P'.code.toByte(), 'F'.code.toByte(), 0)
+    private val PREVIEW_TYPES = setOf(0x010001, 0x010002)
 
     fun read(file: File): JpegHeaders {
       val xmp = StringBuilder()
       var multiPicture = false
+      var extrasArePreviews = false
       DataInputStream(file.inputStream().buffered()).use { input ->
-        if (input.readUnsignedShort() != 0xFFD8) return JpegHeaders("", false)
+        if (input.readUnsignedShort() != 0xFFD8) return JpegHeaders("", false, false)
         while (true) {
           if (input.readUnsignedByte() != 0xFF) break
           var marker = input.readUnsignedByte()
@@ -476,11 +478,41 @@ private class JpegHeaders(val xmp: String, val multiPicture: Boolean) {
               val text = String(data, Charsets.ISO_8859_1)
               if (text.startsWith(XMP_PREFIX)) xmp.append(text)
             }
-            0xE2 -> if (data.size >= MPF_PREFIX.size && data.copyOf(MPF_PREFIX.size).contentEquals(MPF_PREFIX)) multiPicture = true
+            0xE2 -> if (data.size >= MPF_PREFIX.size && data.copyOf(MPF_PREFIX.size).contentEquals(MPF_PREFIX)) {
+              multiPicture = true
+              extrasArePreviews = mpfTypes(data)?.let { it.size > 1 && it.drop(1).all(PREVIEW_TYPES::contains) } == true
+            }
           }
         }
       }
-      return JpegHeaders(xmp.toString(), multiPicture)
+      return JpegHeaders(xmp.toString(), multiPicture, extrasArePreviews)
+    }
+
+    // MPF (CIPA DC-007): after "MPF\0" comes a TIFF header; tag 0xB002 of its first IFD lists one 16-byte entry per picture, whose first field's low 24 bits are the picture's type.
+    private fun mpfTypes(data: ByteArray): List<Int>? {
+      val base = MPF_PREFIX.size
+      if (data.size < base + 8) return null
+      val little = data[base] == 'I'.code.toByte()
+      fun u16(at: Int): Int {
+        if (at < 0 || at + 2 > data.size) throw IndexOutOfBoundsException()
+        val a = data[at].toInt() and 255
+        val b = data[at + 1].toInt() and 255
+        return if (little) a or (b shl 8) else (a shl 8) or b
+      }
+      fun u32(at: Int): Long = if (little) u16(at).toLong() or (u16(at + 2).toLong() shl 16) else (u16(at).toLong() shl 16) or u16(at + 2).toLong()
+      return try {
+        val ifd = base + u32(base + 4).toInt()
+        (0 until u16(ifd)).firstNotNullOfOrNull { i ->
+          val entry = ifd + 2 + i * 12
+          if (u16(entry) != 0xB002) return@firstNotNullOfOrNull null
+          val length = u32(entry + 4).toInt()
+          val offset = base + u32(entry + 8).toInt()
+          if (length <= 0 || length % 16 != 0) return null
+          (0 until length / 16).map { (u32(offset + it * 16) and 0xFFFFFF).toInt() }
+        }
+      } catch (e: IndexOutOfBoundsException) {
+        null
+      }
     }
   }
 }

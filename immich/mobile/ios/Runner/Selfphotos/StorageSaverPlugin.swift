@@ -169,7 +169,7 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
     let heic = type == UTType.heic.identifier as CFString
     let png = type == UTType.png.identifier as CFString
     guard heic || png || type == UTType.jpeg.identifier as CFString else { return "notJpegHeicOrPng" }
-    let facts = PhotoFacts(source: source)
+    let facts = PhotoFacts(source: source, extrasArePreviews: !heic && !png && MpfIndex.extrasArePreviews(input))
     if let reason = facts.skipReason(heic: heic) { return reason }
     guard var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
           let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -311,6 +311,7 @@ private struct VideoFacts {
 
 private struct PhotoFacts {
   let source: CGImageSource
+  var extrasArePreviews = false
 
   var hasGainMap: Bool {
     if hasAuxiliaryData(kCGImageAuxiliaryDataTypeHDRGainMap) { return true }
@@ -323,7 +324,7 @@ private struct PhotoFacts {
     let xmp = xmpText()
     if xmp.contains("hdrgm") { return "gainMap" }
     if xmp.contains("MotionPhoto") || xmp.contains("MicroVideo") { return "motionPhoto" }
-    if CGImageSourceGetCount(source) > 1
+    if (CGImageSourceGetCount(source) > 1 && !extrasArePreviews)
       || ["GDepth", "GImage", "Container:Directory"].contains(where: { xmp.contains($0) })
     {
       return "depth"
@@ -551,5 +552,72 @@ private final class VideoExport {
       return true
     }
     if first { done.signal() }
+  }
+}
+
+// MPF (CIPA DC-007): after "MPF\0" comes a TIFF header; tag 0xB002 of its first IFD lists one 16-byte entry per picture, whose first field's low 24 bits are the picture's type.
+enum MpfIndex {
+  private static let previewTypes: Set<UInt32> = [0x010001, 0x010002]
+
+  static func extrasArePreviews(_ url: URL) -> Bool {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+    defer { try? handle.close() }
+    guard let head = try? handle.read(upToCount: 1 << 20), let types = types(in: [UInt8](head)), types.count > 1 else { return false }
+    return types.dropFirst().allSatisfy { previewTypes.contains($0) }
+  }
+
+  static func types(in bytes: [UInt8]) -> [UInt32]? {
+    guard bytes.count > 4, bytes[0] == 0xFF, bytes[1] == 0xD8 else { return nil }
+    var at = 2
+    while at + 4 <= bytes.count {
+      guard bytes[at] == 0xFF else { return nil }
+      var marker = bytes[at + 1]
+      at += 2
+      while marker == 0xFF, at < bytes.count {
+        marker = bytes[at]
+        at += 1
+      }
+      if marker == 0xDA || marker == 0xD9 { return nil }
+      guard at + 2 <= bytes.count else { return nil }
+      let length = Int(bytes[at]) << 8 | Int(bytes[at + 1])
+      let end = at + length
+      guard length >= 2, end <= bytes.count else { return nil }
+      let start = at + 2
+      if marker == 0xE2, end - start >= 4, Array(bytes[start..<start + 4]) == [0x4D, 0x50, 0x46, 0x00] {
+        return parse(Array(bytes[start..<end]))
+      }
+      at = end
+    }
+    return nil
+  }
+
+  private static func parse(_ data: [UInt8]) -> [UInt32]? {
+    let base = 4
+    guard data.count >= base + 8 else { return nil }
+    let little = data[base] == 0x49
+    func u16(_ at: Int) -> Int? {
+      guard at >= 0, at + 2 <= data.count else { return nil }
+      let a = Int(data[at]), b = Int(data[at + 1])
+      return little ? a | b << 8 : a << 8 | b
+    }
+    func u32(_ at: Int) -> Int? {
+      guard let low = u16(little ? at : at + 2), let high = u16(little ? at + 2 : at) else { return nil }
+      return high << 16 | low
+    }
+    guard let first = u32(base + 4), let count = u16(base + first) else { return nil }
+    let ifd = base + first
+    for i in 0..<count {
+      let entry = ifd + 2 + i * 12
+      guard let tag = u16(entry) else { return nil }
+      guard tag == 0xB002 else { continue }
+      guard let length = u32(entry + 4), let value = u32(entry + 8), length > 0, length % 16 == 0 else { return nil }
+      var types: [UInt32] = []
+      for k in 0..<(length / 16) {
+        guard let attribute = u32(base + value + k * 16) else { return nil }
+        types.append(UInt32(attribute & 0xFFFFFF))
+      }
+      return types
+    }
+    return nil
   }
 }
