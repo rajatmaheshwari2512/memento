@@ -21,6 +21,18 @@ enum BackupQuality {
     saverHigh => 1440,
     saver => 1080,
   };
+
+  List<int>? get videoBitrates => switch (this) {
+    original => null,
+    saverHigh => const [8000000, 16000000, 24000000],
+    saver => const [4000000, 8000000, 14000000],
+  };
+
+  double? get videoMinScore => switch (this) {
+    original => null,
+    saverHigh => 0.89,
+    saver => 0.85,
+  };
 }
 
 class StorageSaverService {

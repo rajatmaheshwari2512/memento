@@ -37,6 +37,8 @@ class StorageSaverNative {
     required int runId,
     int? videoBitrate,
     int? videoShortSide,
+    List<int>? videoBitrates,
+    double? videoMinScore,
   }) async {
     try {
       final result = await _channel.invokeMethod<Map<Object?, Object?>>('shrink', {
@@ -46,6 +48,8 @@ class StorageSaverNative {
         'runId': runId,
         'videoBitrate': videoBitrate,
         'videoShortSide': videoShortSide,
+        'videoBitrates': videoBitrates,
+        'videoMinScore': videoMinScore,
       });
       return StorageSaverResult.fromMap(result!);
     } on PlatformException catch (e) {

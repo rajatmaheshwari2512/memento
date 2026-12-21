@@ -110,6 +110,8 @@ void main() {
           runId: any(named: 'runId'),
           videoBitrate: any(named: 'videoBitrate'),
           videoShortSide: any(named: 'videoShortSide'),
+          videoBitrates: any(named: 'videoBitrates'),
+          videoMinScore: any(named: 'videoMinScore'),
         ),
       ).thenAnswer((invocation) async {
         final result = answer();
@@ -177,6 +179,8 @@ void main() {
           runId: 1,
           videoBitrate: 4000000,
           videoShortSide: 1080,
+          videoBitrates: const [4000000, 8000000, 14000000],
+          videoMinScore: 0.85,
         ),
       ).called(1);
     });
@@ -332,6 +336,8 @@ void main() {
           runId: 1,
           videoBitrate: 8000000,
           videoShortSide: 1440,
+          videoBitrates: const [8000000, 16000000, 24000000],
+          videoMinScore: 0.89,
         ),
       ).called(1);
       expect(File(uploads.single.path).existsSync(), isFalse);
@@ -531,6 +537,8 @@ void main() {
                 runId: captureAny(named: 'runId'),
                 videoBitrate: any(named: 'videoBitrate'),
                 videoShortSide: any(named: 'videoShortSide'),
+                videoBitrates: any(named: 'videoBitrates'),
+                videoMinScore: any(named: 'videoMinScore'),
               ),
             ).captured.single
             as int;

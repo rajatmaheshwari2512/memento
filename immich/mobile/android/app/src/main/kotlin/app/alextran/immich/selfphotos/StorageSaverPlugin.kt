@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Gainmap
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -79,6 +80,8 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 call.argument<String>("kind")!!,
                 call.argument<Int>("videoBitrate"),
                 call.argument<Int>("videoShortSide"),
+                call.argument<List<Number>>("videoBitrates")?.map { it.toInt() },
+                call.argument<Number>("videoMinScore")?.toDouble(),
               )
             }
             main.post { result.success(value) }
@@ -131,9 +134,11 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     return sizes
   }
 
-  private fun shrink(run: Long, input: File, output: File, kind: String, videoBitrate: Int?, videoShortSide: Int?): Map<String, Any> {
+  private fun shrink(
+    run: Long, input: File, output: File, kind: String, videoBitrate: Int?, videoShortSide: Int?, videoBitrates: List<Int>?, videoMinScore: Double?,
+  ): Map<String, Any> {
     val reason = when (kind) {
-      "video" -> shrinkVideo(run, input, output, videoBitrate!!, videoShortSide!!)
+      "video" -> shrinkVideo(run, input, output, videoBitrate!!, videoShortSide!!, videoBitrates, videoMinScore)
       "photo" -> shrinkPhoto(input, output)
       else -> error("Unknown kind $kind")
     }
@@ -149,20 +154,98 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   }
 
   // Returns why the video is kept as it is, or null once [output] is written.
-  private fun shrinkVideo(run: Long, input: File, output: File, bitrate: Int, maxShortSide: Int): String? {
+  private fun shrinkVideo(run: Long, input: File, output: File, bitrate: Int, maxShortSide: Int, steps: List<Int>?, minScore: Double?): String? {
     val facts = VideoFacts.read(input)
     if (facts.frameRate > MAX_FRAME_RATE) return "frameRate"
     val maxLongSide = maxShortSide * 16 / 9
     val scale = minOf(1.0, maxShortSide.toDouble() / facts.shortSide, maxLongSide.toDouble() / facts.longSide)
     val resize = scale < 1
-    if (!resize && facts.bitrate <= bitrate / MAX_SIZE_RATIO) return "alreadySmall"
+    if (!resize && facts.bitrate <= (steps?.firstOrNull() ?: bitrate) / MAX_SIZE_RATIO) return "alreadySmall"
 
     val shortSide = if (resize) (facts.shortSide * scale).roundToInt() / 2 * 2 else facts.shortSide
-    val export = VideoExport(context!!, input, output, bitrate, resize, shortSide)
+    if (steps.isNullOrEmpty() || minScore == null || facts.hdr) {
+      return export(run, VideoExport(context!!, input, output, bitrate, null, resize, shortSide, null), facts.durationMs)
+    }
+    val useful = steps.filter { it <= facts.bitrate * MAX_SIZE_RATIO }
+    if (useful.isEmpty()) return "alreadySmall"
+    return shrinkChecked(run, input, output, facts, useful, minScore, resize, shortSide)
+  }
+
+  // Encodes at the lowest of [steps] whose trial pieces look close enough to the original (the worst piece decides), or at the last step. If the check can't run, it shrinks the way it did before the check.
+  private fun shrinkChecked(run: Long, input: File, output: File, facts: VideoFacts, steps: List<Int>, minScore: Double, resize: Boolean, shortSide: Int): String? {
+    val fallback = { export(run, VideoExport(context!!, input, output, steps.first(), null, resize, shortSide, null), facts.durationMs) }
+    val whole = facts.durationMs <= WHOLE_CLIP_MS
+    val pieces = if (whole) {
+      listOf(0L to facts.durationMs)
+    } else {
+      PIECE_POSITIONS.map { at -> ((facts.durationMs * at).toLong() - PIECE_MS / 2).coerceIn(0L, facts.durationMs - PIECE_MS) to PIECE_MS }
+    }
+    val cancelled = { isCancelled(run) }
+    val trials = steps.indices.map { File(output.parentFile, "check-$it.mp4") }
+    try {
+      val reference = try {
+        pieces.map { (start, length) -> PictureCheck.frames({ it.setDataSource(input.path) }, start * 1000, (start + length) * 1000, cancelled) }
+      } catch (e: Exception) {
+        if (isCancelled(run)) return "cancelled"
+        Log.w(TAG, "Couldn't read the video's frames for the check", e)
+        return fallback()
+      }
+      var chosen = steps.lastIndex
+      for (i in steps.indices) {
+        val score = scoreStep(run, input, if (whole) trials[i] else null, output.parentFile!!, pieces, reference, steps[i], resize, shortSide)
+        if (isCancelled(run)) return "cancelled"
+        if (score == null) {
+          trials[i].delete()
+          return fallback()
+        }
+        Log.i(TAG, "Check at ${steps[i]} bit/s scored $score")
+        if (score >= minScore) {
+          chosen = i
+          break
+        }
+      }
+      if (whole) {
+        if (!trials[chosen].renameTo(output)) error("Couldn't keep the checked copy")
+        return null
+      }
+      return export(run, VideoExport(context!!, input, output, steps[chosen], CBR, resize, shortSide, null), facts.durationMs)
+    } finally {
+      trials.forEach { it.delete() }
+    }
+  }
+
+  // The worst piece's score at [bitrate], or null if a trial couldn't be made or compared.
+  private fun scoreStep(
+    run: Long, input: File, wholeTrial: File?, folder: File, pieces: List<Pair<Long, Long>>, reference: List<List<PictureCheck.Luma>>,
+    bitrate: Int, resize: Boolean, shortSide: Int,
+  ): Double? {
+    var worst = Double.MAX_VALUE
+    for ((k, piece) in pieces.withIndex()) {
+      val (start, length) = piece
+      val trial = wholeTrial ?: File(folder, "piece-$k.mp4")
+      val clip = if (wholeTrial != null) null else MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start).setEndPositionMs(start + length).build()
+      try {
+        export(run, VideoExport(context!!, input, trial, bitrate, CBR, resize, shortSide, clip), length)?.let { return null }
+        val frames = try {
+          PictureCheck.frames({ it.setDataSource(trial.path) }, 0, Long.MAX_VALUE) { isCancelled(run) }
+        } catch (e: Exception) {
+          Log.w(TAG, "Couldn't read a trial piece", e)
+          return null
+        }
+        val score = PictureCheck.score(reference[k], frames) ?: return null
+        worst = min(worst, score)
+      } finally {
+        if (wholeTrial == null) trial.delete()
+      }
+    }
+    return worst
+  }
+
+  private fun export(run: Long, export: VideoExport, durationMs: Long): String? {
     running = run to export
     try {
       if (isCancelled(run)) export.cancel()
-      return export.run(facts.durationMs * 2 + TIME_LIMIT_EXTRA_MS)
+      return export.run(durationMs * 2 + TIME_LIMIT_EXTRA_MS)
     } finally {
       running = null
     }
@@ -247,6 +330,10 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     const val JPEG_QUALITY = 85
     const val SIZES_CHUNK = 500
     const val TIME_LIMIT_EXTRA_MS = 60_000L
+    const val WHOLE_CLIP_MS = 6_000L
+    const val PIECE_MS = 1_000L
+    val PIECE_POSITIONS = listOf(0.15, 0.5, 0.85)
+    const val CBR = MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR
 
     val worker = Executors.newSingleThreadExecutor()
     val queries = Executors.newSingleThreadExecutor()
@@ -303,6 +390,7 @@ private class VideoFacts(
   val frameRate: Float,
   val bitrate: Long,
   val durationMs: Long,
+  val hdr: Boolean,
 ) {
   companion object {
     fun read(file: File): VideoFacts {
@@ -331,6 +419,8 @@ private class VideoFacts(
           frameRate = frameRate,
           bitrate = if (durationMs > 0) file.length() * 8 * 1000 / durationMs else Long.MAX_VALUE,
           durationMs = durationMs,
+          hdr = format.containsKey(MediaFormat.KEY_COLOR_TRANSFER) &&
+            format.getInteger(MediaFormat.KEY_COLOR_TRANSFER) in setOf(MediaFormat.COLOR_TRANSFER_ST2084, MediaFormat.COLOR_TRANSFER_HLG),
         )
       } finally {
         extractor.release()
@@ -345,8 +435,10 @@ private class VideoExport(
   private val input: File,
   private val output: File,
   private val bitrate: Int,
+  private val bitrateMode: Int?,
   private val resize: Boolean,
   private val shortSide: Int,
+  private val clip: MediaItem.ClippingConfiguration?,
 ) {
   private val thread = HandlerThread("storage-saver").apply { start() }
   private val handler = Handler(thread.looper)
@@ -388,7 +480,8 @@ private class VideoExport(
   private fun startExport() {
     val encoderFactory = DefaultEncoderFactory.Builder(context)
       .setRequestedVideoEncoderSettings(
-        VideoEncoderSettings.Builder().setBitrate(bitrate).setiFrameIntervalSeconds(KEYFRAME_INTERVAL_SECONDS).build(),
+        VideoEncoderSettings.Builder().setBitrate(bitrate).setiFrameIntervalSeconds(KEYFRAME_INTERVAL_SECONDS)
+          .apply { if (bitrateMode != null) setBitrateMode(bitrateMode) }.build(),
       )
       .setEnableFallback(true)
       .build()
@@ -420,7 +513,7 @@ private class VideoExport(
       })
       .build()
     transformer = built
-    val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(input)))
+    val item = EditedMediaItem.Builder(MediaItem.Builder().setUri(Uri.fromFile(input)).apply { if (clip != null) setClippingConfiguration(clip) }.build())
     if (resize) item.setEffects(Effects(listOf(), listOf(Presentation.createForShortSide(shortSide))))
     built.start(item.build(), output.path)
   }

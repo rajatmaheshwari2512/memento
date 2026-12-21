@@ -119,6 +119,8 @@ class StorageSaverUpload {
         runId: run.id,
         videoBitrate: run.quality.videoBitrate,
         videoShortSide: run.quality.videoShortSide,
+        videoBitrates: run.quality.videoBitrates,
+        videoMinScore: run.quality.videoMinScore,
       );
       if (result.isCancelled) {
         _cancelled = true;
