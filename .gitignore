@@ -23,6 +23,7 @@ crash.*.log
 # --- Builds ---
 apps/web/dist/
 apps/android/dist/
+apps/ios/dist/
 *.jks
 *.keystore
 node_modules/

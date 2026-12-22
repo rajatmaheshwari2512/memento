@@ -93,6 +93,14 @@ A free Apple ID can put Memento on your own iPhone, with these limits:
 
 A paid Apple Developer account ($99 a year) has none of these limits.
 
+## An app file for SideStore or AltStore
+
+`apps/ios/build.sh ipa` makes `apps/ios/dist/memento-<version>-<commit>.ipa`, for an iPhone with
+no cable to your Mac. It needs `MEMENTO_IOS_BUNDLE_ID` in `.env`, but no Apple ID or team. SideStore
+or AltStore on the iPhone signs it with that person's Apple ID and renews it every 7 days. The file
+carries an ad-hoc signature only to declare the App Group the Share menu entry and widget use, and
+a build number that rises with every commit, so those stores see each release as an update.
+
 ## How iPhone differs from Android
 
 - **Storage saver** works the same way, with iPhone formats:

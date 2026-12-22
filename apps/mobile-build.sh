@@ -12,11 +12,13 @@ save_build_inputs() {
   saved="$(mktemp -d)"
   mkdir -p "$saved/i18n"
   cp "$src/mise.lock" "$saved/mise.lock"
+  cp "$src/mobile/ios/Podfile.lock" "$saved/Podfile.lock"
   cp -R "$src/i18n/." "$saved/i18n/"
 }
 
 restore_build_inputs() {
   cp "$saved/mise.lock" "$src/mise.lock"
+  cp "$saved/Podfile.lock" "$src/mobile/ios/Podfile.lock"
   rm -rf "$src/i18n" && mkdir "$src/i18n" && cp -R "$saved/i18n/." "$src/i18n/" && rm -rf "$saved"
 }
 

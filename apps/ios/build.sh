@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: apps/ios/build.sh           simulator
 #        apps/ios/build.sh device    plugged-in iPhone
+#        apps/ios/build.sh ipa       an unsigned app file, for SideStore or AltStore to sign
 #        MEMENTO_ENV_FILE=/path/to/file apps/ios/build.sh
 set -euo pipefail
 
@@ -12,9 +13,9 @@ env_file="${MEMENTO_ENV_FILE:-$repo/.env}"
 
 target="${1:-simulator}"
 case "$target" in
-  simulator | device) ;;
+  simulator | device | ipa) ;;
   *)
-    echo "Usage: apps/ios/build.sh [device]" >&2
+    echo "Usage: apps/ios/build.sh [device | ipa]" >&2
     exit 1
     ;;
 esac
@@ -42,6 +43,18 @@ if [ "$target" = device ] && { [ -z "$bundle_id" ] || [ -z "$team_id" ]; }; then
   echo "(docs/setup-iphone.md)." >&2
   exit 1
 fi
+if [ "$target" = ipa ] && [ -z "$bundle_id" ]; then
+  echo "An app file needs MEMENTO_IOS_BUNDLE_ID in $env_file: a free Apple ID can't install an app" >&2
+  echo "under Immich's own ID (docs/setup-iphone.md)." >&2
+  exit 1
+fi
+if [ "$target" = ipa ]; then
+  version="$(sed -n 's/^immich_version: *//p' "$repo/host/roles/immich/defaults/main.yml")"
+  commit="$(git -C "$repo" rev-parse --short HEAD)"
+  if [ -n "$(git -C "$repo" status --porcelain -- immich/mobile/lib immich/mobile/ios immich/mobile/pubspec.yaml)" ]; then
+    commit="$commit-uncommitted"
+  fi
+fi
 
 if [ -n "$bundle_id" ]; then
   {
@@ -50,7 +63,7 @@ if [ -n "$bundle_id" ]; then
     echo "IMMICH_BUNDLE_ID_PROD = $bundle_id"
     echo "IMMICH_BUNDLE_ID_DEV = $bundle_id"
     echo "IMMICH_GROUP_ID = group.$bundle_id"
-    if [ "$free_signing" = 1 ]; then
+    if [ "$free_signing" = 1 ] || [ "$target" = ipa ]; then
       echo "MEMENTO_RUNNER_ENTITLEMENTS = Runner/RunnerFreeSigning.entitlements"
     fi
   } > "$src/mobile/ios/Signing.local.xcconfig"
@@ -70,6 +83,36 @@ if [ "$target" = device ]; then
   echo "== Building for the iPhone, installing and opening it"
   echo "(when it's open, press q here: the app stays on the iPhone)"
   mise exec -- flutter run --release
+  exit 0
+fi
+
+if [ "$target" = ipa ]; then
+  echo "== Building the app file (SideStore or AltStore signs it with your Apple ID)"
+  mise exec -- flutter build ios --release --no-codesign
+  mkdir -p "$here/dist"
+  out="$here/dist/memento-$version-$commit.ipa"
+  set -- build/ios/iphoneos/*.app
+  app="$1"
+  build_number="$(git -C "$repo" rev-list --count HEAD)"
+  for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$plist"
+  done
+  entitlements="$(mktemp)"
+  cp ios/Runner/RunnerFreeSigning.entitlements "$entitlements"
+  /usr/libexec/PlistBuddy -c "Set :com.apple.security.application-groups:0 group.$bundle_id" "$entitlements"
+  find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \;
+  for extension in "$app"/PlugIns/*.appex; do
+    codesign --force --sign - --entitlements "$entitlements" "$extension"
+  done
+  codesign --force --sign - --entitlements "$entitlements" "$app"
+  rm -f "$entitlements"
+  pack="$(mktemp -d)"
+  mkdir "$pack/Payload"
+  cp -R "$app" "$pack/Payload/"
+  rm -f "$out"
+  (cd "$pack" && zip -qry "$out" Payload)
+  rm -rf "$pack"
+  echo "Built $out ($(du -h "$out" | cut -f1))"
   exit 0
 fi
 
