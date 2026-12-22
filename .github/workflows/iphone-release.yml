@@ -1,0 +1,94 @@
+name: iPhone release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to attach the iPhone app to, like v1.15.0
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: iphone-release
+  cancel-in-progress: false
+
+jobs:
+  iphone:
+    name: iPhone app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Check the release and the app ID
+        env:
+          BUNDLE_ID: ${{ vars.MEMENTO_IOS_BUNDLE_ID }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::\"$VERSION\" isn't a release version like v1.15.0"; exit 1; }
+          [ -n "$BUNDLE_ID" ] || { echo "::error::The repository variable MEMENTO_IOS_BUNDLE_ID isn't set (docs/setup-prod.md, \"Releases\")."; exit 1; }
+
+      - name: Select Xcode 27.3
+        run: |
+          [ -d /Applications/Xcode_27.3.app ] || { echo "::error::No Xcode 27.3 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
+          xcodebuild -version
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
+        with:
+          version: 2026.12.0
+          install: false
+          cache: false
+
+      - name: Install the build tools
+        working-directory: immich
+        env:
+          MISE_EXPERIMENTAL: 1
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          (cd mobile && mise install aqua:flutter/flutter java rust conda:nasm)
+          mise install node pnpm npm:@openapitools/openapi-generator-cli
+          (cd native && mise install rust)
+          version=$(python3 -I -c 'import json; print(json.load(open("open-api/openapitools.json"))["generator-cli"]["version"])')
+          url="https://maven-central.storage-download.googleapis.com/maven2/org/openapitools/openapi-generator-cli/$version/openapi-generator-cli-$version.jar"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/generator.jar" "$url"
+          echo "$(curl -fsSL --retry 5 --retry-all-errors "$url.sha1")  $RUNNER_TEMP/generator.jar" | shasum -a 1 -c -
+          dirs=$(find "$HOME/.local/share/mise/installs" -type d -path '*node_modules/@openapitools/openapi-generator-cli')
+          [ -n "$dirs" ] || { echo "::error::openapi-generator-cli isn't installed"; exit 1; }
+          for dir in $dirs; do mkdir -p "$dir/versions" && cp "$RUNNER_TEMP/generator.jar" "$dir/versions/$version.jar"; done
+
+      - name: Build the app file and its SideStore feed (apps/ios/build.sh ipa)
+        env:
+          BUNDLE_ID: ${{ vars.MEMENTO_IOS_BUNDLE_ID }}
+          VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          printf 'MEMENTO_IOS_BUNDLE_ID=%s\n' "$BUNDLE_ID" > "$RUNNER_TEMP/ios.env"
+          MEMENTO_ENV_FILE="$RUNNER_TEMP/ios.env" apps/ios/build.sh ipa
+          set -- apps/ios/dist/memento-*.ipa
+          [ $# = 1 ] && [ -f "$1" ] || { echo "::error::Expected one app file in apps/ios/dist"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$1" "$RUNNER_TEMP/out/memento-$VERSION.ipa"
+          python3 -I apps/ios/sidestore-feed.py "$RUNNER_TEMP/out/memento-$VERSION.ipa" "$VERSION" \
+            "https://github.com/$REPO/releases/download/$VERSION/memento-$VERSION.ipa" \
+            "https://raw.githubusercontent.com/$REPO/$(git rev-parse HEAD)/immich/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png" \
+            > "$RUNNER_TEMP/out/sidestore.json"
+
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          gh release download "$VERSION" --pattern SHA256SUMS --dir "$RUNNER_TEMP/sums"
+          { grep -v -e ' memento-.*\.ipa$' -e ' sidestore\.json$' "$RUNNER_TEMP/sums/SHA256SUMS" || true; shasum -a 256 -- *.ipa sidestore.json; } > SHA256SUMS
+          gh release upload "$VERSION" ./* --clobber
+          echo "### Attached memento-$VERSION.ipa and sidestore.json to $VERSION" >> "$GITHUB_STEP_SUMMARY"

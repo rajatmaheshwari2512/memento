@@ -321,104 +321,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  iphone:
-    name: iPhone app
-    needs: prepare
-    if: needs.prepare.outputs.version != ''
-    runs-on: xcode-27
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    outputs:
-      built: ${{ steps.app-id.outputs.ready }}
-    steps:
-      - name: Check the app ID
-        id: app-id
-        env:
-          BUNDLE_ID: ${{ vars.MEMENTO_IOS_BUNDLE_ID }}
-        run: |
-          if [ -n "$BUNDLE_ID" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "ready=false" >> "$GITHUB_OUTPUT"
-          echo "::notice title=No iPhone app in this release::The repository variable MEMENTO_IOS_BUNDLE_ID isn't set."
-          {
-            echo "### No iPhone app in this release"
-            echo
-            echo "The iPhone app needs its app ID in the repository variable MEMENTO_IOS_BUNDLE_ID, and it isn't"
-            echo "set. The rest of the release is published without it."
-            echo "To add it: docs/setup-prod.md, \"Releases\"."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Select Xcode 27.3
-        if: steps.app-id.outputs.ready == 'true'
-        run: |
-          [ -d /Applications/Xcode_27.3.app ] || { echo "::error::No Xcode 27.3 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
-          sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
-          xcodebuild -version
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.app-id.outputs.ready == 'true'
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
-        if: steps.app-id.outputs.ready == 'true'
-        with:
-          version: 2026.12.0
-          install: false
-          cache: false
-
-      - name: Install the build tools
-        if: steps.app-id.outputs.ready == 'true'
-        working-directory: immich
-        env:
-          MISE_EXPERIMENTAL: 1
-          MISE_GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          (cd mobile && mise install aqua:flutter/flutter java rust conda:nasm)
-          mise install node pnpm npm:@openapitools/openapi-generator-cli
-          (cd native && mise install rust)
-          version=$(python3 -I -c 'import json; print(json.load(open("open-api/openapitools.json"))["generator-cli"]["version"])')
-          url="https://maven-central.storage-download.googleapis.com/maven2/org/openapitools/openapi-generator-cli/$version/openapi-generator-cli-$version.jar"
-          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/generator.jar" "$url"
-          echo "$(curl -fsSL --retry 5 --retry-all-errors "$url.sha1")  $RUNNER_TEMP/generator.jar" | shasum -a 1 -c -
-          dirs=$(find "$HOME/.local/share/mise/installs" -type d -path '*node_modules/@openapitools/openapi-generator-cli')
-          [ -n "$dirs" ] || { echo "::error::openapi-generator-cli isn't installed"; exit 1; }
-          for dir in $dirs; do mkdir -p "$dir/versions" && cp "$RUNNER_TEMP/generator.jar" "$dir/versions/$version.jar"; done
-
-      - name: Build the app file and its SideStore feed (apps/ios/build.sh ipa)
-        if: steps.app-id.outputs.ready == 'true'
-        env:
-          BUNDLE_ID: ${{ vars.MEMENTO_IOS_BUNDLE_ID }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          REPO: ${{ github.repository }}
-          COMMIT: ${{ needs.prepare.outputs.commit }}
-        run: |
-          printf 'MEMENTO_IOS_BUNDLE_ID=%s\n' "$BUNDLE_ID" > "$RUNNER_TEMP/ios.env"
-          MEMENTO_ENV_FILE="$RUNNER_TEMP/ios.env" apps/ios/build.sh ipa
-          set -- apps/ios/dist/memento-*.ipa
-          [ $# = 1 ] && [ -f "$1" ] || { echo "::error::Expected one app file in apps/ios/dist"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/out"
-          cp "$1" "$RUNNER_TEMP/out/memento-$VERSION.ipa"
-          python3 -I apps/ios/sidestore-feed.py "$RUNNER_TEMP/out/memento-$VERSION.ipa" "$VERSION" \
-            "https://github.com/$REPO/releases/download/$VERSION/memento-$VERSION.ipa" \
-            "https://raw.githubusercontent.com/$REPO/$COMMIT/immich/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/1024.png" \
-            > "$RUNNER_TEMP/out/sidestore.json"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.app-id.outputs.ready == 'true'
-        with:
-          name: iphone
-          path: ${{ runner.temp }}/out/
-          if-no-files-found: error
-          retention-days: 7
-
   release:
     name: GitHub Release
-    needs: [prepare, website, images, server-image, android, iphone]
+    needs: [prepare, website, images, server-image, android]
     if: >-
       ${{ !cancelled() && needs.website.result == 'success' && needs.images.result == 'success'
       && needs.server-image.result == 'success' }}
@@ -426,6 +331,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -435,7 +341,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{website,android,iphone}"
+          pattern: "{website,android}"
           path: ${{ runner.temp }}/release
           merge-multiple: true
 
@@ -464,8 +370,7 @@ jobs:
           CHANGES: ${{ needs.prepare.outputs.changes }}
           APP: ${{ needs.android.result }}
           APP_SIGNED: ${{ needs.android.outputs.built }}
-          IPHONE: ${{ needs.iphone.result }}
-          IPHONE_BUILT: ${{ needs.iphone.outputs.built }}
+          IPHONE: ${{ vars.MEMENTO_IOS_BUNDLE_ID != '' }}
         run: |
           cd "$RUNNER_TEMP/release"
           if [ ! -f sidestore.json ]; then
@@ -485,14 +390,12 @@ jobs:
               echo "**No Android app in this release:** its build didn't finish (the run's \"Android app\" job)."
             fi
             echo
-            if [ "$IPHONE" = success ] && [ "$IPHONE_BUILT" = true ]; then
-              echo "**The iPhone app:** \`memento-$VERSION.ipa\` below, for SideStore or AltStore to sign with your"
-              echo "Apple ID. To get each new release in SideStore, add this source once (Sources → +):"
-              echo "\`https://github.com/$GH_REPO/releases/latest/download/sidestore.json\`"
-            elif [ "$IPHONE" = success ]; then
-              echo "**No iPhone app in this release:** the repository variable MEMENTO_IOS_BUNDLE_ID isn't set."
+            if [ "$IPHONE" = true ]; then
+              echo "**The iPhone app:** \`memento-$VERSION.ipa\` is added below when its build finishes (the"
+              echo "\"iPhone release\" workflow), for SideStore or AltStore to sign with your Apple ID. SideStore"
+              echo "source, added once (Sources → +): \`https://github.com/$GH_REPO/releases/latest/download/sidestore.json\`"
             else
-              echo "**No iPhone app in this release:** its build didn't finish (the run's \"iPhone app\" job)."
+              echo "**No iPhone app in this release:** the repository variable MEMENTO_IOS_BUNDLE_ID isn't set."
             fi
             echo
             echo "**Server images**, for linux/amd64 and linux/arm64:"
@@ -515,3 +418,6 @@ jobs:
             echo
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$IPHONE" = true ]; then
+            gh workflow run iphone-release.yml --ref main -f version="$VERSION"
+          fi

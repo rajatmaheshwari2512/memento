@@ -441,7 +441,9 @@ packages.
 
 - **The Android app**, `memento-<version>.apk`, signed with your key (the secrets below).
 - **The iPhone app**, `memento-<version>.ipa`, for SideStore or AltStore to sign with an Apple ID
-  ([setup-iphone.md](setup-iphone.md)), and `sidestore.json`, a feed of it. Added once in SideStore
+  ([setup-iphone.md](setup-iphone.md)), and `sidestore.json`, a feed of it. The release doesn't wait
+  for them: it starts the "iPhone release" workflow, which adds them when one of GitHub's Xcode 27
+  Macs is free, and until then the release carries the previous feed. Added once in SideStore
   (Sources → +), `https://github.com/<owner>/<repo>/releases/latest/download/sidestore.json` shows a
   release on a new Immich version there as an update. It needs the app ID below.
 - **The website**, `memento-website-<version>.tar.gz`.
