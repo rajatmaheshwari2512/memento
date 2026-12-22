@@ -6,6 +6,10 @@ on:
       version:
         description: The release to attach the iPhone app to, like v1.15.0
         required: true
+      attempt:
+        description: Which try this is (GitHub's Xcode 27 Macs are often all busy)
+        required: false
+        default: "1"
 
 permissions: {}
 
@@ -92,3 +96,23 @@ jobs:
           { grep -v -e ' memento-.*\.ipa$' -e ' sidestore\.json$' "$RUNNER_TEMP/sums/SHA256SUMS" || true; shasum -a 256 -- *.ipa sidestore.json; } > SHA256SUMS
           gh release upload "$VERSION" ./* --clobber
           echo "### Attached memento-$VERSION.ipa and sidestore.json to $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+  retry:
+    name: Try again when no Mac was free
+    needs: iphone
+    if: ${{ !cancelled() && needs.iphone.result == 'cancelled' && fromJSON(inputs.attempt) < 6 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    steps:
+      - name: Wait, then start this workflow again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          ATTEMPT: ${{ inputs.attempt }}
+        run: |
+          sleep 300
+          gh workflow run iphone-release.yml --ref main -f version="$VERSION" -f attempt="$((ATTEMPT + 1))"
+          echo "### No Xcode 27 Mac was free: started try $((ATTEMPT + 1)) of 6" >> "$GITHUB_STEP_SUMMARY"
