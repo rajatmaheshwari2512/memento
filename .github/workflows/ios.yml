@@ -24,16 +24,15 @@ concurrency:
 jobs:
   build:
     name: iPhone app (simulator)
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 120
     permissions:
       contents: read
     steps:
-      - name: Select Xcode 27
+      - name: Select Xcode 27.3
         run: |
-          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
-          [ -n "$xcode" ] || { echo "::error::No Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
-          sudo xcode-select -s "$xcode/Contents/Developer"
+          [ -d /Applications/Xcode_27.3.app ] || { echo "::error::No Xcode 27.3 on this runner"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s /Applications/Xcode_27.3.app/Contents/Developer
           xcodebuild -version
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
