@@ -100,7 +100,7 @@ if [ "$target" = ipa ]; then
   entitlements="$(mktemp)"
   cp ios/Runner/RunnerFreeSigning.entitlements "$entitlements"
   /usr/libexec/PlistBuddy -c "Set :com.apple.security.application-groups:0 group.$bundle_id" "$entitlements"
-  find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} \;
+  find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -exec codesign --force --sign - {} +
   for extension in "$app"/PlugIns/*.appex; do
     codesign --force --sign - --entitlements "$entitlements" "$extension"
   done

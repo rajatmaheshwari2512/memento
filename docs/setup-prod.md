@@ -440,6 +440,10 @@ after the first job (they wait while a release is building). Each fork builds it
 packages.
 
 - **The Android app**, `memento-<version>.apk`, signed with your key (the secrets below).
+- **The iPhone app**, `memento-<version>.ipa`, for SideStore or AltStore to sign with an Apple ID
+  ([setup-iphone.md](setup-iphone.md)), and `sidestore.json`, a feed of it. Added once in SideStore
+  (Sources → +), `https://github.com/<owner>/<repo>/releases/latest/download/sidestore.json` shows a
+  release on a new Immich version there as an update. It needs the app ID below.
 - **The website**, `memento-website-<version>.tar.gz`.
 - **Four server images** at `ghcr.io/<owner>/<name>:<version>`: `memento-server` (Immich's server
   with Memento's website in it), `memento-extras`, `memento-reader` (with Ask's model) and
@@ -477,6 +481,13 @@ gh secret set ANDROID_KEYSTORE_ALIAS --env release      # it asks: memento, or y
 
 (The second line's file is `ANDROID_KEYSTORE_PATH` from `.env`, or the default `~/.config/memento/android/memento.jks`; if you set one in `.env`, use its path in the command.) The app from a release must be
 signed with the same key as the app on the phones, or they refuse the update.
+
+**MANUAL, once: the iPhone app's ID, as a repository variable.** Without it, a release has no iPhone
+app. Use `MEMENTO_IOS_BUNDLE_ID` from `.env`, and never change it: a new ID is a new app.
+
+```
+gh variable set MEMENTO_IOS_BUNDLE_ID   # it asks: paste MEMENTO_IOS_BUNDLE_ID from .env
+```
 
 **Optional, once: only `main` may use the key.** Then a run from another branch never gets it:
 
