@@ -12,6 +12,9 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
   private static let maxPixels = 16_000_000
   private static let photoQuality = 0.85
   private static let timeLimitExtra: TimeInterval = 60
+  private static let wholeClipMs: Int64 = 6000
+  private static let pieceMs: Int64 = 1000
+  private static let piecePositions = [0.15, 0.5, 0.85]
 
   private static let worker = DispatchQueue(label: "selfphotos.storage-saver")
 
@@ -56,6 +59,8 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
       }
       let videoBitrate = (args["videoBitrate"] as? NSNumber)?.intValue
       let videoShortSide = (args["videoShortSide"] as? NSNumber)?.intValue
+      let videoBitrates = (args["videoBitrates"] as? [NSNumber])?.map(\.intValue)
+      let videoMinScore = (args["videoMinScore"] as? NSNumber)?.doubleValue
       Self.worker.async {
         let value: Any
         do {
@@ -67,7 +72,9 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
               output: URL(fileURLWithPath: output),
               kind: kind,
               videoBitrate: videoBitrate,
-              videoShortSide: videoShortSide
+              videoShortSide: videoShortSide,
+              videoBitrates: videoBitrates,
+              videoMinScore: videoMinScore
             )
         } catch {
           print("StorageSaver: couldn't shrink: \(error)")
@@ -106,7 +113,9 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
     output: URL,
     kind: String,
     videoBitrate: Int?,
-    videoShortSide: Int?
+    videoShortSide: Int?,
+    videoBitrates: [Int]?,
+    videoMinScore: Double?
   ) throws -> [String: Any] {
     let reason: String?
     switch kind {
@@ -117,7 +126,9 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
         input: input,
         output: output,
         bitrate: videoBitrate,
-        maxShortSide: videoShortSide
+        maxShortSide: videoShortSide,
+        steps: videoBitrates,
+        minScore: videoMinScore
       )
     case "photo":
       reason = try autoreleasepool { try shrinkPhoto(input: input, output: output) }
@@ -136,7 +147,15 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
   }
 
   // Returns why the video is kept as it is, or nil once [output] is written.
-  private func shrinkVideo(run: Int64, input: URL, output: URL, bitrate: Int, maxShortSide: Int) throws -> String? {
+  private func shrinkVideo(
+    run: Int64,
+    input: URL,
+    output: URL,
+    bitrate: Int,
+    maxShortSide: Int,
+    steps: [Int]?,
+    minScore: Double?
+  ) throws -> String? {
     let asset = AVURLAsset(url: input)
     guard let track = asset.tracks(withMediaType: .video).first else { throw StorageSaverError("No video track") }
     let facts = VideoFacts(asset: asset, track: track, fileSize: try fileSize(input))
@@ -144,21 +163,141 @@ class StorageSaverPlugin: ImmichPlugin, FlutterPlugin {
     let maxLongSide = maxShortSide * 16 / 9
     let scale = min(1, Double(maxShortSide) / Double(facts.shortSide), Double(maxLongSide) / Double(facts.longSide))
     let resize = scale < 1
-    if !resize && Double(facts.bitrate) <= Double(bitrate) / Self.maxSizeRatio { return "alreadySmall" }
+    if !resize && Double(facts.bitrate) <= Double(steps?.first ?? bitrate) / Self.maxSizeRatio { return "alreadySmall" }
 
-    let export = VideoExport(
+    let size = resize ? facts.scaled(shortSide: Int((Double(facts.shortSide) * scale).rounded())) : facts.size
+    let exportAt = { (bitrate: Int, output: URL, timeRange: CMTimeRange?) -> String? in
+      let export = VideoExport(
+        asset: asset,
+        track: track,
+        output: output,
+        bitrate: bitrate,
+        size: size,
+        frameRate: facts.frameRate,
+        hdr: facts.hdr,
+        timeRange: timeRange,
+        audio: timeRange == nil
+      )
+      return self.runExport(run: run, export, duration: timeRange.map { CMTimeGetSeconds($0.duration) } ?? facts.duration)
+    }
+    guard let steps, !steps.isEmpty, let minScore else { return exportAt(bitrate, output, nil) }
+    let useful = steps.filter { Double($0) <= Double(facts.bitrate) * Self.maxSizeRatio }
+    if useful.isEmpty { return "alreadySmall" }
+    return try shrinkChecked(
+      run: run,
       asset: asset,
-      track: track,
       output: output,
-      bitrate: bitrate,
-      size: resize ? facts.scaled(shortSide: Int((Double(facts.shortSide) * scale).rounded())) : facts.size,
-      frameRate: facts.frameRate,
-      hdr: facts.hdr
+      facts: facts,
+      steps: useful,
+      minScore: minScore,
+      exportAt: exportAt
     )
+  }
+
+  // Encodes at the lowest of [steps] whose trial pieces look close enough to the original (the worst piece decides),
+  // or at the last step. If the check can't run, it shrinks the way it did before the check.
+  private func shrinkChecked(
+    run: Int64,
+    asset: AVURLAsset,
+    output: URL,
+    facts: VideoFacts,
+    steps: [Int],
+    minScore: Double,
+    exportAt: (Int, URL, CMTimeRange?) -> String?
+  ) throws -> String? {
+    let durationMs = Int64(facts.duration * 1000)
+    let whole = durationMs <= Self.wholeClipMs
+    let pieces = whole
+      ? [Self.range(startMs: 0, lengthMs: durationMs)]
+      : Self.piecePositions.map { at in
+        let start = min(max(Int64(Double(durationMs) * at) - Self.pieceMs / 2, 0), durationMs - Self.pieceMs)
+        return Self.range(startMs: start, lengthMs: Self.pieceMs)
+      }
+    let folder = output.deletingLastPathComponent()
+    let trials = steps.indices.map { folder.appendingPathComponent("check-\($0).\(output.pathExtension)") }
+    defer { trials.forEach { try? FileManager.default.removeItem(at: $0) } }
+    let cancelled = { self.isCancelled(run) }
+    let reference: [[PictureCheck.Luma]]
+    do {
+      reference = try pieces.map {
+        try PictureCheck.frames(asset: asset, start: $0.start, end: $0.end, hdr: facts.hdr, cancelled: cancelled)
+      }
+    } catch {
+      if isCancelled(run) { return "cancelled" }
+      print("StorageSaver: couldn't read the video's frames for the check: \(error)")
+      return exportAt(steps[0], output, nil)
+    }
+    var chosen = steps.count - 1
+    for (i, step) in steps.enumerated() {
+      let score = scoreStep(
+        run: run,
+        wholeTrial: whole ? trials[i] : nil,
+        folder: folder,
+        pieces: pieces,
+        reference: reference,
+        bitrate: step,
+        hdr: facts.hdr,
+        exportAt: exportAt
+      )
+      if isCancelled(run) { return "cancelled" }
+      guard let score else {
+        try? FileManager.default.removeItem(at: trials[i])
+        return exportAt(steps[0], output, nil)
+      }
+      print("StorageSaver: check at \(step) bit/s scored \(score)")
+      if score >= minScore {
+        chosen = i
+        break
+      }
+    }
+    if whole {
+      try? FileManager.default.removeItem(at: output)
+      try FileManager.default.moveItem(at: trials[chosen], to: output)
+      return nil
+    }
+    return exportAt(steps[chosen], output, nil)
+  }
+
+  // The worst piece's score at [bitrate], or nil if a trial couldn't be made or compared.
+  private func scoreStep(
+    run: Int64,
+    wholeTrial: URL?,
+    folder: URL,
+    pieces: [CMTimeRange],
+    reference: [[PictureCheck.Luma]],
+    bitrate: Int,
+    hdr: Bool,
+    exportAt: (Int, URL, CMTimeRange?) -> String?
+  ) -> Double? {
+    var worst = Double.greatestFiniteMagnitude
+    for (k, piece) in pieces.enumerated() {
+      let trial = wholeTrial ?? folder.appendingPathComponent("piece-\(k).mov")
+      defer { if wholeTrial == nil { try? FileManager.default.removeItem(at: trial) } }
+      if exportAt(bitrate, trial, wholeTrial == nil ? piece : nil) != nil { return nil }
+      let frames: [PictureCheck.Luma]
+      do {
+        frames = try PictureCheck.frames(asset: AVURLAsset(url: trial), start: .zero, end: .positiveInfinity, hdr: hdr) {
+          self.isCancelled(run)
+        }
+      } catch {
+        print("StorageSaver: couldn't read a trial piece: \(error)")
+        return nil
+      }
+      guard let score = PictureCheck.score(reference[k], frames) else { return nil }
+      worst = min(worst, score)
+    }
+    return worst
+  }
+
+  private func runExport(run: Int64, _ export: VideoExport, duration: TimeInterval) -> String? {
     state.withLock { $0.running = (run, export) }
     defer { state.withLock { $0.running = nil } }
     if isCancelled(run) { export.cancel() }
-    return export.run(timeLimit: facts.duration * 2 + Self.timeLimitExtra)
+    return export.run(timeLimit: duration * 2 + Self.timeLimitExtra)
+  }
+
+  private static func range(startMs: Int64, lengthMs: Int64) -> CMTimeRange {
+    CMTimeRange(start: CMTime(value: startMs, timescale: 1000), duration: CMTime(value: lengthMs, timescale: 1000))
   }
 
   // Returns why the photo is kept as it is, or nil once [output] is written.
@@ -354,6 +493,8 @@ private final class VideoExport {
   private let size: CGSize
   private let frameRate: Float
   private let hdr: Bool
+  private let timeRange: CMTimeRange?
+  private let audio: Bool
   private let done = DispatchSemaphore(value: 0)
 
   private struct State {
@@ -364,7 +505,17 @@ private final class VideoExport {
 
   private let state = Mutex(State())
 
-  init(asset: AVURLAsset, track: AVAssetTrack, output: URL, bitrate: Int, size: CGSize, frameRate: Float, hdr: Bool) {
+  init(
+    asset: AVURLAsset,
+    track: AVAssetTrack,
+    output: URL,
+    bitrate: Int,
+    size: CGSize,
+    frameRate: Float,
+    hdr: Bool,
+    timeRange: CMTimeRange? = nil,
+    audio: Bool = true
+  ) {
     self.asset = asset
     self.track = track
     self.output = output
@@ -372,6 +523,8 @@ private final class VideoExport {
     self.size = size
     self.frameRate = frameRate
     self.hdr = hdr
+    self.timeRange = timeRange
+    self.audio = audio
   }
 
   // Returns nil once [output] is written within [timeLimit] seconds, or why it wasn't.
@@ -399,6 +552,7 @@ private final class VideoExport {
     if state.withLock({ $0.finished }) { return }
     try? FileManager.default.removeItem(at: output)
     let reader = try AVAssetReader(asset: asset)
+    if let timeRange { reader.timeRange = timeRange }
     let writer = try AVAssetWriter(outputURL: output, fileType: output.pathExtension.lowercased() == "mp4" ? .mp4 : .mov)
     writer.metadata = metadata()
 
@@ -415,7 +569,7 @@ private final class VideoExport {
     let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
     videoInput.transform = track.preferredTransform
     videoInput.expectsMediaDataInRealTime = false
-    let pairs = try [(videoOutput, videoInput)] + audioPair(writer: writer)
+    let pairs = try [(videoOutput, videoInput)] + (audio ? audioPair(writer: writer) : [])
 
     for (readerOutput, writerInput) in pairs {
       guard reader.canAdd(readerOutput), writer.canAdd(writerInput) else { throw StorageSaverError("Can't add a track") }
@@ -430,7 +584,7 @@ private final class VideoExport {
     if cancelled { return }
     guard reader.startReading() else { throw reader.error ?? StorageSaverError("Couldn't read the video") }
     guard writer.startWriting() else { throw writer.error ?? StorageSaverError("Couldn't write the video") }
-    writer.startSession(atSourceTime: .zero)
+    writer.startSession(atSourceTime: timeRange?.start ?? .zero)
 
     let group = DispatchGroup()
     for (index, (readerOutput, writerInput)) in pairs.enumerated() {
