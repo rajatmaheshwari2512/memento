@@ -446,8 +446,8 @@ packages.
   Macs is free (it tries again for about 2 hours when none is), and until then the release carries
   the previous feed. If every try fails, run it again from the Actions tab with the release's
   version. Added once in SideStore
-  (Sources → +), `https://github.com/<owner>/<repo>/releases/latest/download/sidestore.json` shows a
-  release on a new Immich version there as an update. It needs the app ID below.
+  (Sources → +), `https://github.com/<owner>/<repo>/releases/latest/download/sidestore.json` shows each
+  new release there as an update. It needs the app ID below.
 - **The website**, `memento-website-<version>.tar.gz`.
 - **Four server images** at `ghcr.io/<owner>/<name>:<version>`: `memento-server` (Immich's server
   with Memento's website in it), `memento-extras`, `memento-reader` (with Ask's model) and

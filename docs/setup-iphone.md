@@ -99,13 +99,13 @@ A paid Apple Developer account ($99 a year) has none of these limits.
 no cable to your Mac. It needs `MEMENTO_IOS_BUNDLE_ID` in `.env`, but no Apple ID or team. SideStore
 or AltStore on the iPhone signs it with that person's Apple ID and renews it every 7 days. The file
 carries an ad-hoc signature only to declare the App Group the Share menu entry and widget use, and
-a build number that rises with every commit.
+a version that rises with every commit (Immich's major and minor version, then the commit count,
+like 4.0.240), so those stores see each release as an update. The app still compares Immich's own
+version with the server's.
 
 Each release also has this file and `sidestore.json`, a feed of it (setup-prod.md, "Releases"). In
 SideStore, add `https://github.com/<owner>/<repo>/releases/latest/download/sidestore.json` once
-(Sources → +) and install Memento from it. SideStore offers an update only when the app's version
-rises, and the app carries Immich's version: a release on a new Immich version shows up as an update
-to tap; a release on the same Immich version is installed by hand (My Apps → +, the release's file).
+(Sources → +) and install Memento from it: each new release then shows up as an update to tap.
 
 ## How iPhone differs from Android
 

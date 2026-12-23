@@ -50,6 +50,11 @@ if [ "$target" = ipa ] && [ -z "$bundle_id" ]; then
 fi
 if [ "$target" = ipa ]; then
   version="$(sed -n 's/^immich_version: *//p' "$repo/host/roles/immich/defaults/main.yml")"
+  code_version="v$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$src/server/package.json" | head -n 1)"
+  if [ -z "$version" ] || [ "$version" != "$code_version" ]; then
+    echo "immich/ is Immich $code_version, but immich_version in host/roles/immich/defaults/main.yml is '$version'." >&2
+    exit 1
+  fi
   commit="$(git -C "$repo" rev-parse --short HEAD)"
   if [ -n "$(git -C "$repo" status --porcelain -- immich/mobile/lib immich/mobile/ios immich/mobile/pubspec.yaml)" ]; then
     commit="$commit-uncommitted"
@@ -88,7 +93,8 @@ fi
 
 if [ "$target" = ipa ]; then
   echo "== Building the app file (SideStore or AltStore signs it with your Apple ID)"
-  mise exec -- flutter build ios --release --no-codesign
+  immich="${version#v}"
+  mise exec -- flutter build ios --release --no-codesign --dart-define=MEMENTO_IMMICH_VERSION="$immich"
   mkdir -p "$here/dist"
   out="$here/dist/memento-$version-$commit.ipa"
   set -- build/ios/iphoneos/*.app
@@ -96,6 +102,7 @@ if [ "$target" = ipa ]; then
   build_number="$(git -C "$repo" rev-list --count HEAD)"
   for plist in "$app/Info.plist" "$app"/PlugIns/*.appex/Info.plist; do
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${immich%.*}.$build_number" "$plist"
   done
   entitlements="$(mktemp)"
   cp ios/Runner/RunnerFreeSigning.entitlements "$entitlements"

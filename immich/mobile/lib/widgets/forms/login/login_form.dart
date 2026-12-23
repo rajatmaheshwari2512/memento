@@ -27,6 +27,7 @@ import 'package:immich_mobile/providers/view_intent/view_intent_handler.provider
 import 'package:immich_mobile/providers/websocket.provider.dart';
 import 'package:immich_mobile/repositories/permission.repository.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_mobile/selfphotos/app_version.dart'; // SelfPhotos
 import 'package:immich_mobile/services/api.service.dart';
 import 'package:immich_mobile/utils/error_handler.dart';
 import 'package:immich_mobile/utils/provider_utils.dart';
@@ -40,7 +41,6 @@ import 'package:immich_mobile/widgets/common/immich_toast.dart';
 import 'package:immich_ui/immich_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:openapi/api.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 class LoginForm extends HookConsumerWidget {
   LoginForm({super.key});
@@ -86,8 +86,7 @@ class LoginForm extends HookConsumerWidget {
 
     Future<void> checkVersionMismatch() async {
       try {
-        final packageInfo = await PackageInfo.fromPlatform();
-        final appSemVer = SemVer.fromString(packageInfo.version);
+        final appSemVer = SemVer.fromString(await appImmichVersion()); // SelfPhotos
         final serverSemVer = serverInfo.serverVersion;
         warningMessage.value = getVersionCompatibilityMessage(serverVersion: serverSemVer, appVersion: appSemVer);
       } catch (error) {

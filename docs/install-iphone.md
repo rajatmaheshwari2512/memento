@@ -27,8 +27,7 @@ One-time setup, about 15 minutes. You need: a computer (Mac, Windows or Linux), 
 12. Settings → General → Background App Refresh → SideStore on. Keep the phone on Wi-Fi at night.
 
 *Updates*
-- A release on a new Immich version shows up in SideStore → My Apps → tap Update.
-- Any other release: download `memento-<version>.ipa` from the repo's Releases page, then SideStore → My Apps → + → pick it.
+- New releases show up in SideStore → My Apps → tap Update.
 
 *If something goes wrong*
 - Memento won't open: SideStore → Refresh All.

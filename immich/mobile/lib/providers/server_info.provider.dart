@@ -7,10 +7,10 @@ import 'package:immich_mobile/models/server_info/server_disk_info.model.dart';
 import 'package:immich_mobile/models/server_info/server_features.model.dart';
 import 'package:immich_mobile/models/server_info/server_info.model.dart';
 import 'package:immich_mobile/models/server_info/server_version.model.dart';
+import 'package:immich_mobile/selfphotos/app_version.dart'; // SelfPhotos
 import 'package:immich_mobile/services/server_info.service.dart';
 import 'package:immich_mobile/utils/semver.dart';
 import 'package:logging/logging.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 class ServerInfoNotifier extends StateNotifier<ServerInfo> {
   ServerInfoNotifier(this._serverInfoService)
@@ -62,8 +62,7 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
   Future<void> _checkServerVersionMismatch(ServerVersion serverVersion, {ServerVersion? latestVersion}) async {
     state = state.copyWith(serverVersion: serverVersion, latestVersion: latestVersion ?? state.latestVersion);
 
-    final packageInfo = await PackageInfo.fromPlatform();
-    final SemVer clientVersion = SemVer.fromString(packageInfo.version);
+    final SemVer clientVersion = SemVer.fromString(await appImmichVersion()); // SelfPhotos
 
     if (serverVersion < clientVersion || (latestVersion != null && serverVersion < latestVersion)) {
       state = state.copyWith(versionStatus: VersionStatus.serverOutOfDate);
