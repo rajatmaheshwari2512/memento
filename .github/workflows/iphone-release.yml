@@ -100,7 +100,7 @@ jobs:
   retry:
     name: Try again when no Mac was free
     needs: iphone
-    if: ${{ !cancelled() && needs.iphone.result == 'cancelled' && fromJSON(inputs.attempt) < 6 }}
+    if: ${{ always() && needs.iphone.result == 'cancelled' && fromJSON(inputs.attempt) < 6 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -112,7 +112,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.version }}
           ATTEMPT: ${{ inputs.attempt }}
+          RUN_ID: ${{ github.run_id }}
         run: |
+          steps=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "iPhone app") | .steps | length')
+          if [ "$steps" != 0 ]; then
+            echo "The iPhone job started (it wasn't a missing Mac), so this doesn't try again."
+            exit 0
+          fi
           sleep 300
           gh workflow run iphone-release.yml --ref main -f version="$VERSION" -f attempt="$((ATTEMPT + 1))"
           echo "### No Xcode 27 Mac was free: started try $((ATTEMPT + 1)) of 6" >> "$GITHUB_STEP_SUMMARY"
