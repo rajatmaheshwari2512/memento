@@ -163,7 +163,7 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     if (!resize && facts.bitrate <= (steps?.firstOrNull() ?: bitrate) / MAX_SIZE_RATIO) return "alreadySmall"
 
     val shortSide = if (resize) (facts.shortSide * scale).roundToInt() / 2 * 2 else facts.shortSide
-    if (steps.isNullOrEmpty() || minScore == null || facts.hdr) {
+    if (steps.isNullOrEmpty() || minScore == null || (facts.hdr && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)) {
       return export(run, VideoExport(context!!, input, output, bitrate, null, resize, shortSide, null), facts.durationMs)
     }
     val useful = steps.filter { it <= facts.bitrate * MAX_SIZE_RATIO }
@@ -184,7 +184,7 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     val trials = steps.indices.map { File(output.parentFile, "check-$it.mp4") }
     try {
       val reference = try {
-        pieces.map { (start, length) -> PictureCheck.frames({ it.setDataSource(input.path) }, start * 1000, (start + length) * 1000, cancelled) }
+        pieces.map { (start, length) -> PictureCheck.frames({ it.setDataSource(input.path) }, start * 1000, (start + length) * 1000, facts.hdr, cancelled) }
       } catch (e: Exception) {
         if (isCancelled(run)) return "cancelled"
         Log.w(TAG, "Couldn't read the video's frames for the check", e)
@@ -192,7 +192,7 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
       }
       var chosen = steps.lastIndex
       for (i in steps.indices) {
-        val score = scoreStep(run, input, if (whole) trials[i] else null, output.parentFile!!, pieces, reference, steps[i], resize, shortSide)
+        val score = scoreStep(run, input, if (whole) trials[i] else null, output.parentFile!!, pieces, reference, steps[i], resize, shortSide, facts.hdr)
         if (isCancelled(run)) return "cancelled"
         if (score == null) {
           trials[i].delete()
@@ -217,7 +217,7 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   // The worst piece's score at [bitrate], or null if a trial couldn't be made or compared.
   private fun scoreStep(
     run: Long, input: File, wholeTrial: File?, folder: File, pieces: List<Pair<Long, Long>>, reference: List<List<PictureCheck.Luma>>,
-    bitrate: Int, resize: Boolean, shortSide: Int,
+    bitrate: Int, resize: Boolean, shortSide: Int, hdr: Boolean,
   ): Double? {
     var worst = Double.MAX_VALUE
     for ((k, piece) in pieces.withIndex()) {
@@ -227,7 +227,7 @@ class StorageSaverPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
       try {
         export(run, VideoExport(context!!, input, trial, bitrate, CBR, resize, shortSide, clip), length)?.let { return null }
         val frames = try {
-          PictureCheck.frames({ it.setDataSource(trial.path) }, 0, Long.MAX_VALUE) { isCancelled(run) }
+          PictureCheck.frames({ it.setDataSource(trial.path) }, 0, Long.MAX_VALUE, hdr) { isCancelled(run) }
         } catch (e: Exception) {
           Log.w(TAG, "Couldn't read a trial piece", e)
           return null
@@ -419,8 +419,7 @@ private class VideoFacts(
           frameRate = frameRate,
           bitrate = if (durationMs > 0) file.length() * 8 * 1000 / durationMs else Long.MAX_VALUE,
           durationMs = durationMs,
-          hdr = format.containsKey(MediaFormat.KEY_COLOR_TRANSFER) &&
-            format.getInteger(MediaFormat.KEY_COLOR_TRANSFER) in setOf(MediaFormat.COLOR_TRANSFER_ST2084, MediaFormat.COLOR_TRANSFER_HLG),
+          hdr = PictureCheck.isHdr(format),
         )
       } finally {
         extractor.release()

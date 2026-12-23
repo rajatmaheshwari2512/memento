@@ -6,7 +6,9 @@ import android.media.ImageReader
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.os.Build
 import android.os.SystemClock
+import kotlin.math.abs
 
 object PictureCheck {
   private const val WIDTH = 480
@@ -17,7 +19,7 @@ object PictureCheck {
   class Luma(val w: Int, val h: Int, val y: ByteArray)
 
   // Every tenth frame shown in [startUs, endUs), decoded by the hardware decoder and kept as brightness at 480 pixels wide.
-  fun frames(source: (MediaExtractor) -> Unit, startUs: Long, endUs: Long, cancelled: () -> Boolean): List<Luma> {
+  fun frames(source: (MediaExtractor) -> Unit, startUs: Long, endUs: Long, hdr: Boolean, cancelled: () -> Boolean): List<Luma> {
     val extractor = MediaExtractor()
     var decoder: MediaCodec? = null
     var reader: ImageReader? = null
@@ -26,7 +28,8 @@ object PictureCheck {
       val track = (0 until extractor.trackCount).first { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
       extractor.selectTrack(track)
       val format = extractor.getTrackFormat(track)
-      reader = ImageReader.newInstance(format.getInteger(MediaFormat.KEY_WIDTH), format.getInteger(MediaFormat.KEY_HEIGHT), ImageFormat.YUV_420_888, 3)
+      val imageFormat = if (hdr && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ImageFormat.YCBCR_P010 else ImageFormat.YUV_420_888
+      reader = ImageReader.newInstance(format.getInteger(MediaFormat.KEY_WIDTH), format.getInteger(MediaFormat.KEY_HEIGHT), imageFormat, 3)
       decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
       decoder.configure(format, reader.surface, null, 0)
       decoder.start()
@@ -74,13 +77,17 @@ object PictureCheck {
     }
   }
 
-  // The average likeness of matching frames (1 is identical), or null if there's nothing to compare or the frames aren't the same shape.
+  // The average likeness of matching frames (1 is identical), or null if there's nothing to compare or the frames aren't the same shape (a resize can round the height by a pixel or two).
   fun score(reference: List<Luma>, trial: List<Luma>): Double? {
     val count = minOf(reference.size, trial.size)
     if (count == 0) return null
-    if (reference[0].w != trial[0].w || reference[0].h != trial[0].h) return null
+    if (reference[0].w != trial[0].w || abs(reference[0].h - trial[0].h) > 2) return null
     return (0 until count).map { ssim(reference[it], trial[it]) }.average()
   }
+
+  fun isHdr(format: MediaFormat): Boolean =
+    format.containsKey(MediaFormat.KEY_COLOR_TRANSFER) &&
+      format.getInteger(MediaFormat.KEY_COLOR_TRANSFER) in setOf(MediaFormat.COLOR_TRANSFER_ST2084, MediaFormat.COLOR_TRANSFER_HLG)
 
   private fun nextImage(reader: ImageReader): Image? {
     val until = SystemClock.elapsedRealtime() + IMAGE_WAIT_MS
@@ -98,7 +105,8 @@ object PictureCheck {
     val height = image.height
     val rowStride = plane.rowStride
     val h = Math.round(WIDTH.toFloat() * height / width)
-    val columns = IntArray(WIDTH) { ((it * width) / WIDTH) * plane.pixelStride }
+    val highByte = if (image.format == ImageFormat.YCBCR_P010) 1 else 0
+    val columns = IntArray(WIDTH) { ((it * width) / WIDTH) * plane.pixelStride + highByte }
     val row = ByteArray(rowStride)
     val out = ByteArray(WIDTH * h)
     for (y in 0 until h) {
