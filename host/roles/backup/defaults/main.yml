@@ -12,6 +12,11 @@ backup_jobs:
     source: /opt/immich/library
     dest_path: immich
     encrypt_names: base32
+    bundles: true
+
+# Bundled jobs upload new files as ~1 GB encrypted tar bundles: Deep Archive charges per object, so
+# this costs about one upload fee per GB instead of one per photo.
+backup_bundle_mb: 1024
 
 backup_weekly_day: 7
 

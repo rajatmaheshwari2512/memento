@@ -47,7 +47,8 @@ backup_jobs:
     encrypt_names: base32
     weekly_only: backups
     weekly_as: latest.sql.gz
-    skip_folders: [encoded-video]
+    skip_folders: [encoded-video, upload]
+    bundles: true
   - name: memento_extras
     source: /opt/memento-extras/data/backup
     dest_path: memento-extras

@@ -30,6 +30,18 @@
     dest: /etc/deep-archive-backup/backup.sh
     mode: "0700"
 
+- name: Install the bundling script
+  ansible.builtin.copy:
+    src: bundle.py
+    dest: /etc/deep-archive-backup/bundle.py
+    mode: "0700"
+
+- name: Create the folder for the bundle lists (root only)
+  ansible.builtin.file:
+    path: /var/lib/deep-archive-backup
+    state: directory
+    mode: "0700"
+
 - name: Install the backup service and timer
   ansible.builtin.template:
     src: "{{ item }}.j2"

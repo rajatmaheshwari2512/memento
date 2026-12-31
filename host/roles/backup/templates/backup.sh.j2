@@ -9,6 +9,19 @@ failed=""
 {% endif %}
 {% for folder in job.skip_folders | default([]) %}
 {% endfor %}
+{% if job.bundles | default(false) %}
+echo "{{ job.name }}: bundling new files from {{ job.source }} into glacier:{{ backup_bucket }}/{{ job.dest_path }}/bundles, encrypted"
+if ! /usr/bin/python3 /etc/deep-archive-backup/bundle.py backup \
+  --remote archive_{{ job.name }}: --source {{ job.source }} \
+  --state /var/lib/deep-archive-backup/{{ job.name }}.tsv \
+  --bundle-mb {{ backup_bundle_mb }} \
+{% for folder in left_out %}
+  --skip '{{ folder }}' \
+{% endfor %}
+  ; then
+  failed="$failed {{ job.name }}"
+fi
+{% else %}
 echo "{{ job.name }}: copying {{ job.source }} to glacier:{{ backup_bucket }}/{{ job.dest_path }}, encrypted"
 if ! /usr/bin/rclone copy {{ job.source }} archive_{{ job.name }}: \
 {% for folder in left_out %}
@@ -23,6 +36,7 @@ if ! /usr/bin/rclone copy {{ job.source }} archive_{{ job.name }}: \
   --stats 10m --stats-one-line -v; then
   failed="$failed {{ job.name }}"
 fi
+{% endif %}
 {% if job.weekly_only is defined %}
 
 if [ "$(date +%u)" = "{{ backup_weekly_day }}" ]; then

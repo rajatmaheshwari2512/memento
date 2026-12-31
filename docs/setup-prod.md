@@ -568,7 +568,8 @@ needs a reboot, which isn't automatic: `ls /var/run/reboot-required && sudo rebo
 - **The Oracle server:** free while it stays within Oracle's Always Free allowance. The server
   setup makes fits in it. The spending alert (`OCI_BUDGET_AMOUNT`) emails you if anything costs.
 - **Backups:** S3 Glacier Deep Archive is about $1 per TB a month (a tenth of a cent per GB),
-  plus a small fee per file uploaded. Replaced copies are kept 180 days, which Deep Archive bills
+  plus a small fee per file uploaded. New photos go up as encrypted bundles of about 1 GB, so that
+  fee is paid about once per GB, not once per photo. Replaced copies are kept 180 days, which Deep Archive bills
   anyway. **A restore costs more:** a fee to thaw, and AWS's download fee, around $90 per TB at
   the time of writing. Check AWS's current prices.
 - **The domain:** a yearly fee to your registrar.
@@ -694,6 +695,28 @@ export AWS_PROFILE=<your admin profile>
 Files in Deep Archive must be thawed before they can be read: about 48 hours with "Bulk" (the
 cheapest), about 12 with "Standard". Listing needs no thaw.
 
+Photos are backed up in bundles of about 1 GB. A list of which file is in which bundle is kept in
+normal S3 storage, so it can be read straight away:
+
+```
+rclone cat glacier_crypt:manifest/immich.tsv.gz | gunzip | grep '<part of its name>'
+```
+
+Each line is the file's path, size, time and where it is. If it says a bundle
+(`bundles/….tar`), thaw that bundle and unpack the file from it:
+
+```
+rclone cryptdecode --reverse glacier_crypt: 'bundles/<bundle>.tar'  # its scrambled name in the bucket
+aws s3api restore-object --bucket <bucket> --key 'immich/<scrambled name>' \
+  --restore-request '{"Days":7,"GlacierJobParameters":{"Tier":"Bulk"}}'
+aws s3api head-object --bucket <bucket> --key 'immich/<scrambled name>' --query Restore
+                                                                 # wait until it says ongoing-request="false"
+mkdir -p ~/Downloads/restore
+rclone cat glacier_crypt:'bundles/<bundle>.tar' | tar -x -C ~/Downloads/restore '<path from the list>'
+```
+
+If it says `per-file`, the file was backed up on its own (backups made before bundles), so:
+
 ```
 rclone lsf -R glacier_crypt: | grep '<part of its name>'        # find it, by its real name
 rclone cryptdecode --reverse glacier_crypt: '<path it printed>'  # its scrambled name in the bucket
@@ -734,9 +757,13 @@ This hasn't been tried end to end. Read it through first.
    a dropped connection doesn't stop it. It uses the server's own backup settings:
    ```
    cd /opt/immich && sudo docker compose down
-   sudo bash -c 'set -a; . /etc/deep-archive-backup/glacier.env; exec rclone copy archive_immich: /opt/immich/library --transfers 4 -P'
+   sudo bash -c 'set -a; . /etc/deep-archive-backup/glacier.env; exec rclone copy archive_immich: /opt/immich/library --exclude "/bundles/**" --exclude "/manifest/**" --transfers 4 -P'
+   sudo bash -c 'set -a; . /etc/deep-archive-backup/glacier.env; for b in $(rclone lsf archive_immich:bundles/ | sort); do python3 /etc/deep-archive-backup/bundle.py extract --remote archive_immich: "bundles/$b" --to /opt/immich/library > /dev/null || echo "FAILED $b"; done'
    cd /opt/immich && sudo docker compose up -d
    ```
+   The bundles are unpacked oldest first, so a file backed up again later ends up as its newest
+   copy. The server's next backup starts from the saved list of what's where, so it doesn't upload
+   the restored photos again.
 5. **MANUAL, in the browser: restore Immich's database** with Immich's own restore page. The copy
    is now in `/opt/immich/library/backups/latest.sql.gz`.
    1. Open `https://photos.example.com`. On the welcome page, click the small **Restore From
