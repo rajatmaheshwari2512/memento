@@ -12,6 +12,7 @@ bundle; a copy of it goes to S3 Standard every night so a restore can find files
 """
 
 import argparse
+import concurrent.futures
 import datetime
 import gzip
 import json
@@ -20,9 +21,10 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 
 PER_FILE = "per-file"
-RCAT_FLAGS = ["-q", "--s3-chunk-size", "256M", "--s3-upload-concurrency", "2", "--retries", "3", "--low-level-retries", "10"]
+RCAT_FLAGS = ["-q", "--s3-chunk-size", "64M", "--s3-upload-concurrency", "4", "--retries", "3", "--low-level-retries", "10"]
 
 
 def log(message):
@@ -38,7 +40,10 @@ def load_state(path):
     if os.path.exists(path):
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
             for line in f:
-                rel, size, mtime, bundle = line.rstrip("\n").split("\t")
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) != 4 or not parts[1].isdigit():
+                    continue
+                rel, size, mtime, bundle = parts
                 state[rel] = (int(size), mtime, bundle)
     return state
 
@@ -167,17 +172,25 @@ def backup(args):
         return 0
     extra = ["--s3-storage-class", args.storage_class] if args.storage_class else []
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    lock = threading.Lock()
     failed = 0
-    for i, files in enumerate(bundles, 1):
+
+    def one(i, files):
+        nonlocal failed
         name = f"bundles/{stamp}-{i:04d}.tar"
         try:
             added, written = upload_bundle(args.remote, name, args.source, files, extra)
         except Exception as e:
+            with lock:
+                failed += 1
             log(f"bundle {i}/{len(bundles)} FAILED: {e}")
-            failed += 1
-            continue
-        append_state(args.state, [(rel, size, mtime, name) for rel, size, mtime in added])
+            return
+        with lock:
+            append_state(args.state, [(rel, size, mtime, name) for rel, size, mtime in added])
         log(f"bundle {i}/{len(bundles)}: {len(added)} files, {written / 1e9:.2f} GB")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        list(pool.map(lambda job: one(*job), enumerate(bundles, 1)))
     with open(args.state, "rb") as f:
         packed = gzip.compress(f.read())
     subprocess.run(["rclone", "-q", "rcat", "--s3-storage-class", "STANDARD",
@@ -222,6 +235,7 @@ def main():
     b.add_argument("--state", required=True)
     b.add_argument("--skip", action="append", default=[])
     b.add_argument("--bundle-mb", type=int, default=1024)
+    b.add_argument("--jobs", type=int, default=3)
     b.add_argument("--storage-class", default="")
     b.add_argument("--dry-run", action="store_true")
     lo = sub.add_parser("locate")

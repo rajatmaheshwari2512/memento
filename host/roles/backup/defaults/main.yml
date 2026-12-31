@@ -17,6 +17,8 @@ backup_jobs:
 # Bundled jobs upload new files as ~1 GB encrypted tar bundles: Deep Archive charges per object, so
 # this costs about one upload fee per GB instead of one per photo.
 backup_bundle_mb: 1024
+# Bundles uploaded at once. Each one uploads 4 pieces of 64 MB at a time (~1 GB of memory at 3).
+backup_bundle_jobs: 3
 
 backup_weekly_day: 7
 

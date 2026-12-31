@@ -14,7 +14,7 @@ echo "{{ job.name }}: bundling new files from {{ job.source }} into glacier:{{ b
 if ! /usr/bin/python3 /etc/deep-archive-backup/bundle.py backup \
   --remote archive_{{ job.name }}: --source {{ job.source }} \
   --state /var/lib/deep-archive-backup/{{ job.name }}.tsv \
-  --bundle-mb {{ backup_bundle_mb }} \
+  --bundle-mb {{ backup_bundle_mb }} --jobs {{ backup_bundle_jobs }} \
 {% for folder in left_out %}
   --skip '{{ folder }}' \
 {% endfor %}
