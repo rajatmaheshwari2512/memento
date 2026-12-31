@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:background_downloader/background_downloader.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/data/data_controller.dart';
@@ -67,6 +69,15 @@ abstract final class Bootstrap {
     final endpoint = Store.tryGet(StoreKey.serverEndpoint);
     if (endpoint != null && endpoint.isNotEmpty) {
       apiService.setEndpoint(endpoint);
+    }
+
+    final accessToken = Store.tryGet(StoreKey.accessToken);
+    if (Platform.isIOS && accessToken != null && accessToken.isNotEmpty) {
+      await NetworkRepository.setHeaders(
+        ApiService.getRequestHeaders(),
+        ApiService.getServerUrls(),
+        token: accessToken,
+      );
     }
 
     // Take DataController's logging DB and register it with the logging service
