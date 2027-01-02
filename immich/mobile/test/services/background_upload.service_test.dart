@@ -462,6 +462,26 @@ void main() {
       expect(metadata.map((item) => item['key']), ['mobile-app', 'memento-time-zone']);
       expect(metadata[1]['value'], {'timeZone': 'UTC${video.createdAt.toLocal().timeZoneOffset.formatAsOffset()}'});
     });
+
+    test('sends only a video\'s time zone on Android', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final video = LocalAssetStub.image1.copyWith(type: AssetType.video, cloudId: 'cloud-id-video');
+      final mockEntity = MockAssetEntity();
+      when(() => mockEntity.isLivePhoto).thenReturn(false);
+      when(() => mockStorageRepository.getAssetEntityForAsset(video)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.getFileForAsset(video.id)).thenAnswer((_) async => File('/path/to/clip.mp4'));
+      when(() => mockAssetMediaRepository.getOriginalFilename(video.id)).thenAnswer((_) async => 'clip.mp4');
+
+      final task = await sut.getUploadTask(video);
+
+      expect(jsonDecode(task!.fields['metadata']!), [
+        {
+          'key': 'memento-time-zone',
+          'value': {'timeZone': 'UTC${video.createdAt.toLocal().timeZoneOffset.formatAsOffset()}'},
+        },
+      ]);
+    });
   });
 
   group('onUploadStatus', () {
