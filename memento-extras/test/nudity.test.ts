@@ -1,9 +1,22 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { PROMPT } from "../src/constants/nudity.constants.ts";
+import { parseScan } from "../src/schemas/nudity.schema.ts";
 import { askNudity, nudityRequest, saysYes } from "../src/services/nudity.service.ts";
 import { fakeLlama, listen } from "./helpers.ts";
+
+const dataDir = mkdtempSync(join(tmpdir(), "memento-extras-nudity-"));
+process.env.DATA_DIR = dataDir;
+process.env.GEMINI_API_KEY ??= "unused";
+process.env.MEMENTO_SECRET ??= "A".repeat(44);
+const { removeGoneChecks, saveScans } = await import("../src/services/nudity-records.service.ts");
+const repo = await import("../src/services/repositories/nudity.repository.ts");
+const { closeDatabase, database } = await import("../src/db/database.ts");
 
 const replies = new Map<string, Record<string, unknown>>();
 let llama: Server;
@@ -18,7 +31,11 @@ before(async () => {
   url = `http://127.0.0.1:${await listen(llama)}`;
 });
 
-after(() => llama.close());
+after(() => {
+  llama.close();
+  closeDatabase();
+  rmSync(dataDir, { recursive: true, force: true });
+});
 
 test("the question is the trial's: one photo, the prompt, thinking off, three tokens at most, the top 10 logprobs", () => {
   const body = nudityRequest(Buffer.from("jpeg")) as Record<string, any>;
@@ -59,4 +76,60 @@ test("kept out when the word is yes or p(yes) is over 0.5", () => {
   assert.equal(saysYes({ word: "no", pYes: 0.51 }), true);
   assert.equal(saysYes({ word: "no", pYes: 0.5 }), false);
   assert.equal(saysYes({ word: "", pYes: 0.1 }), false);
+});
+
+const OWNER = randomUUID();
+const scanLine = (id: string, fields: Record<string, unknown>) => JSON.stringify({ id, owner: OWNER, seconds: 1.2, ...fields });
+const ok = (id: string, small: number, large: number, asked = 0) =>
+  scanLine(id, { status: "ok", frames: 1, small, large, flagged: small >= 0.3 || large >= 0.3, asked });
+const row = (id: string) => database().prepare("SELECT * FROM nudity_checks WHERE asset_id = ?").get(id) as Record<string, unknown> | undefined;
+
+test("a scanner line is read only when its ids, scores and counts make sense", () => {
+  const id = randomUUID();
+  assert.deepEqual(parseScan(ok(id, 0.1, 0.35, 1)), { id, ownerId: OWNER, status: "ok", frames: 1, small: 0.1, large: 0.35, flagged: true, asked: 1 });
+  assert.deepEqual(parseScan(scanLine(id, { status: "error", error: "x".repeat(300), frames: 0 })), { id, ownerId: OWNER, status: "error", error: "x".repeat(100) });
+  assert.deepEqual(parseScan(scanLine(id, { status: "unreadable", frames: 0 })), { id, ownerId: OWNER, status: "unreadable", error: "unreadable" });
+  assert.equal(parseScan(ok("not-a-uuid", 0, 0)), null);
+  assert.equal(parseScan(JSON.stringify({ id, status: "ok", frames: 1, small: 0, large: 0, flagged: false, asked: 0 })), null);
+  assert.equal(parseScan(ok(id, 1.5, 0)), null);
+  assert.equal(parseScan(scanLine(id, { status: "ok", frames: 1.5, small: 0, large: 0, flagged: false, asked: 0 })), null);
+  assert.equal(parseScan(scanLine(id, { status: "maybe" })), null);
+  assert.equal(parseScan("{not json"), null);
+});
+
+test("scans become clear or candidate; a photo that fails 3 times is failed for good; a verdict is never overwritten by a scan", () => {
+  const [clear, flagged, broken, decided] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const file = join(dataDir, "scans.jsonl");
+  writeFileSync(file, [ok(clear, 0.1, 0.2), ok(flagged, 0.1, 0.4, 1), scanLine(broken, { status: "error", error: "no frames from the video" }), ok(decided, 0.5, 0.5, 1), "junk", ""].join("\n"));
+  assert.deepEqual(saveScans(file), { cleared: 1, candidates: 2, retry: 1, failed: 0, skipped: 1 });
+  assert.deepEqual(
+    { ...row(flagged) },
+    { ...row(flagged), state: "candidate", small_score: 0.1, large_score: 0.4, frames: 1, asked: 1, p_yes: null, tries: 0, source: "scan", models: "nudenet-3.4 320n+640m" },
+  );
+  assert.equal(row(clear)!.state, "clear");
+  assert.deepEqual([row(broken)!.state, row(broken)!.tries, row(broken)!.last_error], ["candidate", 1, "no frames from the video"]);
+
+  repo.saveVerdict(decided, { keptOut: true, pYes: 0.62, asked: 1, model: "Qwen3.5-2B-GGUF:Q4_K_M" });
+  assert.deepEqual([row(decided)!.state, row(decided)!.p_yes, row(decided)!.models], ["kept_out", 0.62, "nudenet-3.4 320n+640m; Qwen3.5-2B-GGUF:Q4_K_M"]);
+  writeFileSync(file, [ok(decided, 0, 0), scanLine(broken, { status: "unreadable" }), scanLine(broken, { status: "unreadable" })].join("\n"));
+  assert.deepEqual(saveScans(file), { cleared: 1, candidates: 0, retry: 1, failed: 1, skipped: 0 });
+  assert.equal(row(decided)!.state, "kept_out");
+  assert.deepEqual([row(broken)!.state, row(broken)!.tries], ["failed", 3]);
+  assert.equal(repo.recordNudityFailure(decided, OWNER, "x"), "kept_out");
+  repo.saveVerdict(clear, { keptOut: true, pYes: 0.9, asked: 1, model: "m" });
+  assert.equal(row(clear)!.state, "clear", "only a candidate gets a verdict");
+
+  assert.deepEqual(repo.nudityCandidates(), [{ assetId: flagged, ownerId: OWNER }]);
+  assert.deepEqual([...repo.clearedOf([clear, flagged, decided, broken, randomUUID()])], [clear]);
+  assert.deepEqual(repo.statesOf([decided, broken]), new Map([[decided, "kept_out"], [broken, "failed"]]));
+});
+
+test("clean-up: checks of photos gone from Immich are removed, unless too many are gone at once", () => {
+  const all = [...repo.nudityStates().keys()];
+  const [gone, ...kept] = all;
+  assert.deepEqual(removeGoneChecks(new Set(kept), 0), { gone: 1, removed: false });
+  assert.equal(repo.nudityStates().size, all.length);
+  assert.deepEqual(removeGoneChecks(new Set(kept), 1), { gone: 1, removed: true });
+  assert.ok(!repo.nudityStates().has(gone!));
+  assert.deepEqual(removeGoneChecks(new Set(kept), 1), { gone: 0, removed: false });
 });
