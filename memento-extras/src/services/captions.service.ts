@@ -40,6 +40,10 @@ export async function modelName(url: string): Promise<string> {
   return typeof id === "string" && id !== "" ? id.split("/").pop()! : "unknown";
 }
 
+export async function modelAnswers(url: string): Promise<boolean> {
+  return fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) }).then((r) => r.ok, () => false);
+}
+
 export async function captionPhoto(url: string, model: string, photo: PhotoToCaption, timeoutMs: number): Promise<CaptionResult> {
   const jpeg = await readFile(photo.path);
   const started = performance.now();

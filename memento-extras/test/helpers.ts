@@ -27,9 +27,10 @@ export function fakeLlama(opts: {
       if (req.url === "/health") return json(res, opts.healthy?.() === false ? 503 : 200, {});
       const body = JSON.parse(await readBody(req)) as { messages: { content: { type: string; image_url?: { url: string } }[] }[] };
       const url = body.messages[0]!.content.find((c) => c.type === "image_url")!.image_url!.url;
-      const message = opts.reply(Buffer.from(url.split(",")[1]!, "base64").toString());
-      if (message === null) return json(res, 500, { error: "down" });
-      json(res, 200, { choices: [{ message }], usage: { prompt_tokens: 300, completion_tokens: 20 } });
+      const reply = opts.reply(Buffer.from(url.split(",")[1]!, "base64").toString());
+      if (reply === null) return json(res, 500, { error: "down" });
+      const { logprobs, ...message } = reply;
+      json(res, 200, { choices: [{ message, ...(logprobs ? { logprobs } : {}) }], usage: { prompt_tokens: 300, completion_tokens: 20 } });
     })();
   });
 }

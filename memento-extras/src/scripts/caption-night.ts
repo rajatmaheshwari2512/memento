@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 import { FAILED_NIGHTS, MAX_REMOVED_SHARE, MIN_REMOVALS, NIGHT_PHOTO_TIMEOUT_MS } from "../constants/captions.constants.ts";
 import { closeDatabase } from "../db/database.ts";
 import { removeGoneCaptions } from "../services/caption-records.service.ts";
-import { captionPhoto, modelName, readPhotoList } from "../services/captions.service.ts";
+import { captionPhoto, modelAnswers, modelName, readPhotoList } from "../services/captions.service.ts";
 import { getFlags } from "../services/flags.service.ts";
 import { creationAssetIds, creationRunning } from "../services/repositories/creations.repository.ts";
 import { noiseJobRunning } from "../services/repositories/reduce-noise.repository.ts";
@@ -95,10 +95,6 @@ function finish(stopped: string, exitCode = 0): never {
 
 process.on("SIGTERM", () => finish("stopped"));
 
-async function modelAnswers(): Promise<boolean> {
-  return fetch(`${url}/health`, { signal: AbortSignal.timeout(5_000) }).then((r) => r.ok, () => false);
-}
-
 if (!on) finish("switched off");
 const model = await modelName(url).catch(() => finish("the model didn't answer", 1));
 for (const photo of queue) {
@@ -112,7 +108,7 @@ for (const photo of queue) {
     failed++;
     const kind = error instanceof Error ? ((error as { code?: string }).code ?? error.message) : "failed";
     log({ event: "caption_failed", assetId: photo.id, error: kind });
-    if (!(await modelAnswers())) finish("the model stopped answering", 1);
+    if (!(await modelAnswers(url))) finish("the model stopped answering", 1);
     recordCaptionFailure(photo.id, kind);
   }
 }
