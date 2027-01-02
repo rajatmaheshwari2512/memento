@@ -8,6 +8,6 @@ After=docker.service
 Type=oneshot
 Environment=CAPTION_DAY=1
 ExecStart={{ memento_extras_dir }}/caption-night.sh
-ExecStopPost=-/usr/bin/docker rm -f caption-model caption-night
+ExecStopPost=-/usr/bin/docker rm -f caption-model caption-night nudity-scan nudity-night
 TimeoutStartSec=1h
 Nice=19

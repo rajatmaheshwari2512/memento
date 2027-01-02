@@ -7,10 +7,12 @@ image={{ memento_extras_image_ref }}
 day=${CAPTION_DAY:-}
 if [ -n "$day" ]; then
   stop="+{{ memento_extras_captions_day_minutes }} min"
+  scan_minutes={{ memento_extras_nudity_scan_minutes_day }}
   load=$(cut -d ' ' -f 1 /proc/loadavg)
   if awk -v l="$load" 'BEGIN { exit !(l > {{ memento_extras_captions_day_max_load }}) }'; then echo "The server is busy (load $load); not this hour."; exit 0; fi
 else
   stop="{{ memento_extras_captions_stop }}"
+  scan_minutes={{ memento_extras_nudity_scan_minutes_night }}
 fi
 until=$(date -d "${CAPTION_UNTIL:-$stop}" --iso-8601=seconds)
 
@@ -25,7 +27,7 @@ exec 9> /run/memento-captions.lock
 if ! flock -n 9; then echo "Another caption run is going."; exit 0; fi
 trap cleanup EXIT
 trap 'exit 143' TERM HUP INT
-docker rm -f caption-model > /dev/null 2>&1 || true
+docker rm -f caption-model nudity-scan nudity-night > /dev/null 2>&1 || true
 
 night() {
   docker run --rm --name caption-night --network host --cpu-shares 2 --user {{ memento_extras_uid }}:{{ memento_extras_uid }} \
@@ -34,8 +36,39 @@ night() {
     "$image" node --disable-warning=ExperimentalWarning src/scripts/caption-night.ts --photos /work/photos.tsv "$@"
 }
 
+checks() {
+  network=$1
+  shift
+  docker run --rm --name nudity-night --network "$network" --cpu-shares 2 --user {{ memento_extras_uid }}:{{ memento_extras_uid }} \
+    --env-file {{ memento_extras_dir }}/memento-extras.env -e DATA_DIR=/memento \
+    -v {{ memento_extras_dir }}/data:/memento -v "$work":/work:ro -v "$work/nudity":/nudity \
+    "$image" node --disable-warning=ExperimentalWarning src/scripts/nudity-night.ts --dir /nudity --photos /work/photos.tsv "$@"
+}
+
+number() {
+  case "$1" in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac
+}
+
+scan() {
+  scan_until=$(date -d "+$scan_minutes min" --iso-8601=seconds)
+  if [ "$(date -d "$scan_until" +%s)" -gt "$(date -d "$until" +%s)" ]; then scan_until=$until; fi
+  echo "$1 photos to scan for nudity; scanning until $scan_until."
+  docker run --rm --name nudity-scan --network none --cpus 1 --cpu-shares 2 \
+    --memory {{ memento_extras_nudity_memory }} --memory-swap {{ memento_extras_nudity_memory }} \
+    --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 \
+    --user {{ memento_extras_uid }}:{{ memento_extras_uid }} \
+    -v {{ memento_extras_dir }}/models/nudenet:/models:ro -v {{ memento_extras_immich_library }}:/data:ro \
+    -v {{ memento_extras_immich_thumbs }}:/data/thumbs:ro -v "$work/nudity":/nudity \
+    {{ memento_extras_creations_image_ref }} python3 src/nudity.py \
+    --models /models --todo /nudity/todo.tsv --out /nudity/scans.jsonl --frames /nudity/frames --until "$scan_until" \
+    || echo "The nudity scan failed." >&2
+  if [ -f "$work/nudity/scans.jsonl" ]; then
+    if checks none --save-scans; then rm -f "$work/nudity/scans.jsonl"; else echo "Saving the nudity scan failed." >&2; fi
+  fi
+}
+
 docker exec {{ memento_extras_immich_db_container }} psql -U postgres -d immich -At -F "$(printf '\t')" -c '
-  select distinct on (a.id) a.id, a."ownerId", a.type, f.path, a."createdAt"
+  select distinct on (a.id) a.id, a."ownerId", a.type, f.path, a."createdAt", a."originalPath", coalesce(a.duration, 0)
   from asset a join asset_file f on f."assetId" = a.id and f.type = '"'preview'"'
   where a."deletedAt" is null and a.visibility in ('"'timeline', 'archive'"')
   order by a.id, f."isEdited" desc' > "$work/photos.tsv.new"
@@ -48,14 +81,33 @@ done
 
 if [ -z "$day" ]; then
   night --clean-up --existing /work/existing.txt || echo "The clean-up failed; captioning anyway." >&2
+  checks none --clean-up --existing /work/existing.txt || echo "The nudity clean-up failed." >&2
 fi
 
+todo=$(checks none --to-scan ${day:+--yield}) || todo=failed
+case "$todo" in
+  off | 0) ;;
+  busy) echo "A render is running; not this hour."; exit 0 ;;
+  '' | *[!0-9]*) echo "The nudity check couldn't list the photos to scan." >&2 ;;
+  *) if [ "$(date +%s)" -lt "$(date -d "$until" +%s)" ]; then scan "$todo"; fi ;;
+esac
+
 waiting=$(night --count ${day:+--yield})
-if [ "$waiting" = off ]; then echo "Switched off in Memento Features."; exit 0; fi
-if [ "$waiting" = busy ]; then echo "A render is running; not this hour."; exit 0; fi
-if [ "$waiting" = 0 ]; then echo "Every photo has a caption."; exit 0; fi
-if [ "$(date +%s)" -ge "$(date -d "$until" +%s)" ]; then echo "Past the stop time ($until); $waiting photos wait."; exit 0; fi
-echo "$waiting photos without a caption; captioning until $until."
+asks=$(checks none --count ${day:+--yield}) || asks=failed
+if [ "$waiting" = busy ] || [ "$asks" = busy ]; then echo "A render is running; not this hour."; exit 0; fi
+asking=$(number "$asks")
+captioning=$(number "$waiting")
+if [ "$asking" = 0 ]; then
+  if [ "$waiting" = off ]; then echo "Switched off in Memento Features."; exit 0; fi
+  if [ "$waiting" = 0 ]; then echo "Every photo has a caption."; exit 0; fi
+fi
+if [ "$(date +%s)" -ge "$(date -d "$until" +%s)" ]; then
+  echo "Past the stop time ($until); $captioning photos wait."
+  if [ "$asking" != 0 ]; then echo "$asking photos wait for a nudity check."; fi
+  exit 0
+fi
+if [ "$asking" != 0 ]; then echo "$asking photos to check for nudity; asking until $until."; fi
+if [ "$captioning" != 0 ]; then echo "$waiting photos without a caption; captioning until $until."; fi
 
 docker run -d --name caption-model --cpu-shares 2 \
   --memory {{ memento_extras_captions_memory }} --memory-swap {{ memento_extras_captions_memory }} \
@@ -72,4 +124,10 @@ for _ in $(seq 1 60); do
 done
 if [ "$ready" != 1 ]; then echo "The caption model didn't start." >&2; exit 1; fi
 
-night --llama http://127.0.0.1:{{ memento_extras_captions_port }} --until "$until" ${day:+--yield}
+if [ "$asking" != 0 ]; then
+  checks host --llama http://127.0.0.1:{{ memento_extras_captions_port }} --until "$until" ${day:+--yield} \
+    || echo "The nudity check stopped early." >&2
+fi
+if [ "$captioning" != 0 ]; then
+  night --llama http://127.0.0.1:{{ memento_extras_captions_port }} --until "$until" ${day:+--yield}
+fi

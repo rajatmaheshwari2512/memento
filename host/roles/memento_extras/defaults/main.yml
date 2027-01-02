@@ -51,6 +51,18 @@ memento_extras_caption_model_files:
 memento_extras_caption_model_name: Qwen3.5-2B-GGUF:Q4_K_M
 memento_extras_immich_db_container: immich_postgres
 memento_extras_immich_thumbs: "{{ immich_thumb_location | default('/opt/immich/thumbs') }}"
+memento_extras_immich_library: "{{ immich_upload_location | default('/opt/immich/library') }}"
+
+memento_extras_nudenet_files:
+  - name: 320n.onnx
+    url: https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176831997
+    sha256: c15d8273adad2d0a92f014cc69ab2d6c311a06777a55545f2c4eb46f51911f0f
+  - name: 640m.onnx
+    url: https://api.github.com/repos/notAI-tech/NudeNet/releases/assets/176832019
+    sha256: 04fe3d77980780c1f8297dc6d7f942fd5b3abe6942a188f742a85241e4f634eb
+memento_extras_nudity_memory: 1500m
+memento_extras_nudity_scan_minutes_day: 20
+memento_extras_nudity_scan_minutes_night: 120
 
 memento_extras_reader_url: https://huggingface.co/mahesraj/memento-ask-reader/resolve
 memento_extras_reader_revision: 244f299bef1aaf02a6371fd02fa5373957fe7a02
