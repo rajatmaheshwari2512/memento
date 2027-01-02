@@ -19,10 +19,12 @@ create temporary table video_zone on commit drop as
 select
   video.id,
   video."ownerId",
+  stored.value->>'timeZone' as "storedZone",
   photo."timeZone" as "photoZone",
-  coalesce(photo."timeZone", 'Asia/Kolkata') as zone
+  coalesce(stored.value->>'timeZone', photo."timeZone", 'Asia/Kolkata') as zone
 from asset video
 join asset_exif video_exif on video_exif."assetId" = video.id
+left join asset_metadata stored on stored."assetId" = video.id and stored.key = 'memento-time-zone'
 left join lateral (
   select photo_exif."timeZone"
   from asset photo
@@ -42,14 +44,11 @@ where video.type = 'VIDEO'
   and video.visibility <> 'hidden'
   and video_exif."timeZone" = 'UTC'
   and video_exif.latitude is null
-  and not ('timeZone' = any(coalesce(video_exif."lockedProperties", '{}')))
-  and not exists (
-    select 1 from asset_metadata
-    where asset_metadata."assetId" = video.id and asset_metadata.key = 'memento-time-zone'
-  );
+  and not ('timeZone' = any(coalesce(video_exif."lockedProperties", '{}')));
 
 insert into asset_metadata ("assetId", key, value)
-select id, 'memento-time-zone', jsonb_build_object('timeZone', zone) from video_zone;
+select id, 'memento-time-zone', jsonb_build_object('timeZone', zone) from video_zone
+on conflict ("assetId", key) do nothing;
 
 update asset_job_status set "metadataExtractedAt" = null
 where "assetId" in (select id from video_zone);
@@ -59,7 +58,11 @@ select left("ownerId"::text, 8) as owner, count(*) as videos from video_zone gro
 
 \echo 'Where the time zone came from:'
 select
-  case when "photoZone" is null then 'Asia/Kolkata fallback' else 'nearby photo' end as source,
+  case
+    when "storedZone" is not null then 'already stored'
+    when "photoZone" is not null then 'nearby photo'
+    else 'Asia/Kolkata fallback'
+  end as source,
   count(*) as videos
 from video_zone group by 1 order by 1;
 
