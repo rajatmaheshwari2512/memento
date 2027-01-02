@@ -864,7 +864,7 @@ photo is checked once, and a photo not yet checked stays out.
   other photo is dropped, and a Sunday card leaves such photos out.
 - **Immich's memories** (on this day, birthdays, and Memento's own memories, which are Immich
   memories too) are cleaned each hour at 5 past: a photo kept out or failed is taken out of a new
-  memory at once, and an unchecked photo in the last hour before the memory shows. It uses the
+  memory at once, and an unchecked photo in the 2 hours before the memory shows. It uses the
   same database change Immich makes when a photo leaves a memory, so the apps are told through
   Immich's own sync and an emptied memory disappears. Before changing anything, it checks that
   Immich's memory tables and triggers are as expected and that every removal was recorded for the
