@@ -204,6 +204,15 @@
                 bind:checked={edit.creations.enabled}
                 isEdited={edit.creations.enabled !== saved.creations.enabled}
               />
+
+              <hr />
+
+              <SettingSwitch
+                title="Keep nudity out of memories"
+                subtitle="New memories, Memento's and Immich's, leave out photos and videos with nudity, for everyone. A photo stays out until it's checked."
+                bind:checked={edit.nudityFilter.enabled}
+                isEdited={edit.nudityFilter.enabled !== saved.nudityFilter.enabled}
+              />
             </div>
           </SettingAccordion>
 

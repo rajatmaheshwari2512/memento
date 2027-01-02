@@ -83,6 +83,7 @@ export type MementoFlags = {
   adjust: { enabled: boolean };
   themedMemories: { enabled: boolean; topics: boolean; peopleAndCalendar: boolean };
   creations: { enabled: boolean };
+  nudityFilter: { enabled: boolean };
   reduceNoise: { enabled: boolean };
   storageSaver: { enabled: boolean };
 };
