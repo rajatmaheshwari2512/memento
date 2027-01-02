@@ -1,11 +1,51 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import {
   IMPORT_BATCH, NUDENET_MODELS, TRIAL_CHECKED_AT, TRIAL_MIN_ROWS, TRIAL_MIN_SCORE, TRIAL_QWEN, YES_ABOVE,
 } from "../constants/nudity.constants.ts";
 import { parseScan } from "../schemas/nudity.schema.ts";
+import { creationAssetIds } from "./repositories/creations.repository.ts";
 import { deleteNudityChecks, insertTrialChecks, nudityStates, recordNudityFailure, saveScan } from "./repositories/nudity.repository.ts";
-import type { GoneChecks, ScansSaved, TrialAnswer, TrialCheck, TrialImport, TrialModelRow } from "../types/nudity.types.ts";
+import type { GoneChecks, ScanItem, ScansSaved, TrialAnswer, TrialCheck, TrialImport, TrialModelRow } from "../types/nudity.types.ts";
 import { isUuid } from "../utils/http-error.ts";
+
+export function readMemoryAssetIds(file: string): Set<string> {
+  if (!existsSync(file)) return new Set();
+  return new Set(readFileSync(file, "utf8").split("\n").map((l) => l.split("\t")[1]?.trim()).filter((id) => isUuid(id)));
+}
+
+export function toScan(photosFile: string, framesDir: string, urgent: Set<string>): ScanItem[] {
+  const states = nudityStates();
+  const creations = creationAssetIds();
+  const items: Array<ScanItem & { uploadedAt: string }> = [];
+  for (const line of readFileSync(photosFile, "utf8").split("\n")) {
+    const [id, ownerId, type, preview, uploadedAt, original, ms] = line.trim().split("\t");
+    if (!id || !ownerId || !type || !preview || original === undefined || creations.has(id)) continue;
+    const state = states.get(id);
+    if (state !== undefined && (state !== "candidate" || existsSync(join(framesDir, id)))) continue;
+    items.push({ id, ownerId, type: type.toLowerCase(), preview, original, ms: ms ?? "0", uploadedAt: uploadedAt ?? "" });
+  }
+  items.sort((a, b) => Number(urgent.has(b.id)) - Number(urgent.has(a.id)) || b.uploadedAt.localeCompare(a.uploadedAt));
+  return items.map(({ uploadedAt: _, ...item }) => item);
+}
+
+export function framesOf(framesDir: string, assetId: string): string[] {
+  const folder = join(framesDir, assetId);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder).filter((f) => /^\d+\.jpg$/.test(f)).sort((a, b) => parseInt(a) - parseInt(b)).map((f) => join(folder, f));
+}
+
+export function removeFrames(framesDir: string, assetId: string): void {
+  rmSync(join(framesDir, assetId), { recursive: true, force: true });
+}
+
+export function tidyFrames(framesDir: string): number {
+  if (!existsSync(framesDir)) return 0;
+  const states = nudityStates();
+  const stale = readdirSync(framesDir).filter((id) => states.get(id) !== "candidate");
+  for (const id of stale) removeFrames(framesDir, id);
+  return stale.length;
+}
 
 export function saveScans(file: string): ScansSaved {
   const saved: ScansSaved = { cleared: 0, candidates: 0, retry: 0, failed: 0, skipped: 0 };

@@ -14,6 +14,8 @@ export const ASK_TIMEOUT_MS = 5 * 60_000;
 
 export const NUDENET_MODELS = "nudenet-3.4 320n+640m";
 
+export const WORK_FILES = { todo: "todo.tsv", scans: "scans.jsonl", frames: "frames", memoryAssets: "memory-assets.tsv" } as const;
+
 export const TRIAL_QWEN = "Qwen3.5-2B-Q4_K_M";
 
 export const TRIAL_MIN_SCORE = 0.3;

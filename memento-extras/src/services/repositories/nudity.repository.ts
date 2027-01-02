@@ -74,7 +74,7 @@ export function saveVerdict(assetId: string, verdict: Verdict): void {
 }
 
 export function nudityCandidates(): NudityCandidate[] {
-  const rows = database().prepare("SELECT asset_id, owner_id FROM nudity_checks WHERE state = 'candidate' ORDER BY checked_at")
+  const rows = database().prepare("SELECT asset_id, owner_id FROM nudity_checks WHERE state = 'candidate' ORDER BY checked_at, rowid")
     .all() as Array<{ asset_id: string; owner_id: string }>;
   return rows.map((r) => ({ assetId: r.asset_id, ownerId: r.owner_id }));
 }
