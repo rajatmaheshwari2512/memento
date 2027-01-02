@@ -1272,6 +1272,7 @@ describe(MetadataService.name, () => {
       it.each([
         { name: 'no uploaded time zone', mock: () => mocks.asset.getMetadataByKey.mockResolvedValue(void 0) },
         { name: 'an invalid uploaded time zone', mock: () => mockTimeZone('Not/AZone') },
+        { name: "the server's own zone as the uploaded time zone", mock: () => mockTimeZone('local') },
       ])('should keep UTC for a video with $name', async ({ mock }) => {
         const asset = AssetFactory.create({ type: AssetType.Video });
         mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
@@ -1288,6 +1289,29 @@ describe(MetadataService.name, () => {
         expect(mocks.asset.update).toHaveBeenCalledWith(
           expect.objectContaining({ localDateTime: new Date(createDate) }),
         );
+      });
+
+      it('should not apply the uploaded time zone to a video without a date', async () => {
+        const fileCreatedAt = new Date('2021-01-01T00:00:00.000Z');
+        const asset = AssetFactory.create({ type: AssetType.Video, fileCreatedAt });
+        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+        mocks.storage.stat.mockResolvedValue({
+          size: 123_456,
+          mtime: fileCreatedAt,
+          mtimeMs: fileCreatedAt.valueOf(),
+          birthtimeMs: fileCreatedAt.valueOf(),
+        } as Stats);
+        mockReadTags({ zone: 'UTC', zoneSource: 'defaultVideosToUTC' });
+        mockTimeZone('UTC+05:30');
+
+        await sut.handleMetadataExtraction({ id: asset.id });
+
+        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+          expect.objectContaining({
+            exif: expect.objectContaining({ timeZone: 'UTC', dateTimeOriginal: fileCreatedAt }),
+          }),
+        );
+        expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ localDateTime: fileCreatedAt }));
       });
 
       it('should not read the uploaded time zone for a video with its own time zone', async () => {

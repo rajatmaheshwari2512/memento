@@ -1013,7 +1013,7 @@ export class MetadataService extends BaseService {
     }
 
     const zone = Info.normalizeZone(timeZone);
-    return zone.isValid ? zone.name : null;
+    return zone.isValid && zone.type !== 'system' ? zone.name : null;
   }
 
   private getDates(
@@ -1034,7 +1034,7 @@ export class MetadataService extends BaseService {
     }
 
     // timezone
-    let timeZone = uploadedTimeZone ?? exifTags.zone ?? null;
+    let timeZone = (dateTime ? uploadedTimeZone : null) ?? exifTags.zone ?? null;
     if (timeZone === null && (dateTime?.rawValue?.endsWith('Z') || dateTime?.rawValue?.endsWith('+00:00'))) {
       // exiftool-vendored returns "no timezone" information even though "+00:00" might be set explicitly
       // https://github.com/photostructure/exiftool-vendored.js/issues/203
