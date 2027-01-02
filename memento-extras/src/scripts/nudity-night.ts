@@ -7,25 +7,19 @@
 //   node src/scripts/nudity-night.ts --dir /nudity --list-sql
 //   node src/scripts/nudity-night.ts --dir /nudity --removals [--dry-run]
 
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { MAX_REMOVED_SHARE, MIN_REMOVALS } from "../constants/captions.constants.ts";
 import { ASK_TIMEOUT_MS, MEMORY_GUARD_SQL, MEMORY_LIST_SQL, REMOVALS_LEFT_EXIT, WORK_FILES } from "../constants/nudity.constants.ts";
-import { closeDatabase } from "../db/database.ts";
 import { modelAnswers, modelName } from "../services/captions.service.ts";
-import { getFlags } from "../services/flags.service.ts";
-import {
-  framesOf, readMemoryAssetIds, removeFrames, removeGoneChecks, saveScans, tidyFrames, toScan,
-} from "../services/nudity-records.service.ts";
-import { askNudity, memoryRemovals, readMemoryAssets, removalScript, saysYes } from "../services/nudity.service.ts";
-import { creationAssetIds, creationRunning } from "../services/repositories/creations.repository.ts";
+import { done, existingIds, fail, removalLimit, renderRunning } from "../services/night-run.service.ts";
+import { framesOf, removeFrames, removeGoneChecks, saveScans, tidyFrames, toScan } from "../services/nudity-records.service.ts";
+import { askNudity, memoryRemovals, nudityFilterOn, readMemoryAssets, removalScript, saysYes } from "../services/nudity.service.ts";
+import { creationAssetIds } from "../services/repositories/creations.repository.ts";
 import {
   nudityCandidates, nudityOnSince, nudityStates, recordNudityFailure, saveVerdict, statesOf,
 } from "../services/repositories/nudity.repository.ts";
-import { noiseJobRunning } from "../services/repositories/reduce-noise.repository.ts";
-import { isUuid } from "../utils/http-error.ts";
 import { log } from "../utils/http.ts";
 
 const { values: args } = parseArgs({
@@ -48,24 +42,14 @@ const { values: args } = parseArgs({
   },
 });
 
-function fail(message: string): never {
-  console.error(message);
-  process.exit(2);
-}
-
-function done(exitCode = 0): never {
-  closeDatabase();
-  process.exit(exitCode);
-}
-
 if (!args.dir) fail("Usage: node src/scripts/nudity-night.ts --dir <folder> (--to-scan | --save-scans | --count | --llama <url> --until <time> | --clean-up)");
 const dir = args.dir;
 const frames = join(dir, WORK_FILES.frames);
-const switchedOn = () => getFlags().nudityFilter.enabled;
-const busy = () => args.yield && (creationRunning() || noiseJobRunning());
+const busy = () => args.yield && renderRunning();
+const memoryAssetIds = () => new Set(readMemoryAssets(join(dir, WORK_FILES.memoryAssets)).map((r) => r.assetId));
 
 function waiting() {
-  const urgent = readMemoryAssetIds(join(dir, WORK_FILES.memoryAssets));
+  const urgent = memoryAssetIds();
   return nudityCandidates()
     .filter((c) => framesOf(frames, c.assetId).length > 0)
     .sort((a, b) => Number(urgent.has(b.assetId)) - Number(urgent.has(a.assetId)));
@@ -73,13 +57,13 @@ function waiting() {
 
 if (args["to-scan"]) {
   if (!args.photos) fail("--to-scan needs --photos <tsv>");
-  if (!switchedOn()) {
+  if (!nudityFilterOn()) {
     tidyFrames(frames, false);
     console.log("off");
   } else if (busy()) console.log("busy");
   else {
     tidyFrames(frames);
-    const items = toScan(args.photos, frames, readMemoryAssetIds(join(dir, WORK_FILES.memoryAssets)));
+    const items = toScan(args.photos, frames, memoryAssetIds());
     const todo = join(dir, WORK_FILES.todo);
     rmSync(todo, { force: true });
     writeFileSync(todo, items.map((i) => [i.id, i.ownerId, i.type, i.preview, i.original, i.ms].join("\t") + "\n").join(""), { mode: 0o600, flag: "wx" });
@@ -94,12 +78,12 @@ if (args["save-scans"]) {
 }
 
 if (args.count) {
-  console.log(!switchedOn() ? "off" : busy() ? "busy" : waiting().length);
+  console.log(!nudityFilterOn() ? "off" : busy() ? "busy" : waiting().length);
   done();
 }
 
 function removingSince(): string | null {
-  if (!switchedOn()) return null;
+  if (!nudityFilterOn()) return null;
   const since = nudityOnSince();
   if (!since) console.error("The nudity filter is on but has no start time; nothing is taken out of Immich's memories.");
   return since;
@@ -135,11 +119,8 @@ if (args.removals) {
 
 if (args["clean-up"]) {
   if (!args.existing) fail("--clean-up needs --existing <file>");
-  const existing = new Set(readFileSync(args.existing, "utf8").split("\n").map((l) => l.trim()).filter((l) => isUuid(l)));
-  const max = args["max-removals"] !== undefined
-    ? Number(args["max-removals"])
-    : Math.max(MIN_REMOVALS, Math.ceil(nudityStates().size * MAX_REMOVED_SHARE));
-  if (!Number.isInteger(max) || max < 0) fail("--max-removals must be a whole number");
+  const existing = existingIds(args.existing);
+  const max = removalLimit(args["max-removals"], () => nudityStates().size);
   if (existing.size === 0) {
     log({ event: "nudity_cleanup", gone: 0, removed: false, skipped: "the photo list is empty" });
   } else {
@@ -156,7 +137,7 @@ if (!url || Number.isNaN(until)) fail("--llama and --until (a time, e.g. 2027-01
 
 const started = performance.now();
 const counts = { keptOut: 0, cleared: 0, failed: 0 };
-const on = switchedOn();
+const on = nudityFilterOn();
 const queue = on ? waiting() : [];
 
 function finish(stopped: string, exitCode = 0): never {
@@ -164,8 +145,7 @@ function finish(stopped: string, exitCode = 0): never {
   log({
     event: "nudity_night", checked, ...counts, waiting: queue.length - checked, stopped, minutes: Math.round((performance.now() - started) / 60_000),
   });
-  closeDatabase();
-  process.exit(exitCode);
+  done(exitCode);
 }
 
 process.on("SIGTERM", () => finish("stopped"));
@@ -174,7 +154,7 @@ if (!on) finish("switched off");
 const model = await modelName(url).catch(() => finish("the model didn't answer", 1));
 for (const { assetId, ownerId } of queue) {
   if (Date.now() >= until) finish(args.yield ? "time's up" : "morning");
-  if (!switchedOn()) finish("switched off");
+  if (!nudityFilterOn()) finish("switched off");
   if (busy()) finish("a render started");
   try {
     let pYes = 0;

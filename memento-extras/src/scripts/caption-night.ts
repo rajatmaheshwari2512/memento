@@ -2,20 +2,17 @@
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --count
 //   node src/scripts/caption-night.ts --photos /work/photos.tsv --llama http://127.0.0.1:8090 --until <time> [--yield]
 
-import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { FAILED_NIGHTS, MAX_REMOVED_SHARE, MIN_REMOVALS, NIGHT_PHOTO_TIMEOUT_MS } from "../constants/captions.constants.ts";
-import { closeDatabase } from "../db/database.ts";
+import { FAILED_NIGHTS, NIGHT_PHOTO_TIMEOUT_MS } from "../constants/captions.constants.ts";
 import { removeGoneCaptions } from "../services/caption-records.service.ts";
 import { captionPhoto, modelAnswers, modelName, readPhotoList } from "../services/captions.service.ts";
 import { getFlags } from "../services/flags.service.ts";
-import { creationAssetIds, creationRunning } from "../services/repositories/creations.repository.ts";
-import { noiseJobRunning } from "../services/repositories/reduce-noise.repository.ts";
+import { done, existingIds, fail, removalLimit, renderRunning } from "../services/night-run.service.ts";
+import { creationAssetIds } from "../services/repositories/creations.repository.ts";
 import {
   captionedAssetIds, captionFailures, recordCaptionFailure, saveCaption,
 } from "../services/repositories/captions.repository.ts";
 import type { PhotoToCaption } from "../types/captions.types.ts";
-import { isUuid } from "../utils/http-error.ts";
 import { log } from "../utils/http.ts";
 
 const { values: args } = parseArgs({
@@ -30,11 +27,6 @@ const { values: args } = parseArgs({
     yield: { type: "boolean", default: false },
   },
 });
-
-function fail(message: string): never {
-  console.error(message);
-  process.exit(2);
-}
 
 if (!args.photos) fail("Usage: node src/scripts/caption-night.ts --photos <tsv> (--count | --llama <url> --until <time>)");
 
@@ -52,25 +44,20 @@ function waiting(): PhotoToCaption[] {
 
 if (args["clean-up"]) {
   if (!args.existing) fail("--clean-up needs --existing <file>");
-  const existing = new Set(readFileSync(args.existing, "utf8").split("\n").map((l) => l.trim()).filter((l) => isUuid(l)));
-  const max = args["max-removals"] !== undefined
-    ? Number(args["max-removals"])
-    : Math.max(MIN_REMOVALS, Math.ceil(captionedAssetIds().size * MAX_REMOVED_SHARE));
-  if (!Number.isInteger(max) || max < 0) fail("--max-removals must be a whole number");
+  const existing = existingIds(args.existing);
+  const max = removalLimit(args["max-removals"], () => captionedAssetIds().size);
   if (existing.size === 0) {
     log({ event: "captions_cleanup", gone: 0, removed: false, skipped: "the photo list is empty" });
   } else {
     const { gone, removed } = removeGoneCaptions(existing, max);
     log({ event: "captions_cleanup", gone, removed, ...(gone > max ? { skipped: `more than ${max} to remove; check the photo list` } : {}) });
   }
-  closeDatabase();
-  process.exit(0);
+  done();
 }
 
 if (args.count) {
-  console.log(!switchedOn() ? "off" : args.yield && (creationRunning() || noiseJobRunning()) ? "busy" : waiting().length);
-  closeDatabase();
-  process.exit(0);
+  console.log(!switchedOn() ? "off" : args.yield && renderRunning() ? "busy" : waiting().length);
+  done();
 }
 
 const url = args.llama?.replace(/\/+$/, "");
@@ -89,8 +76,7 @@ function finish(stopped: string, exitCode = 0): never {
     event: "captions_night", captioned, failed, waiting: queue.length - captioned, stopped,
     photosPerHour: hours > 0 ? Math.round(captioned / hours) : 0, minutes: Math.round(hours * 60),
   });
-  closeDatabase();
-  process.exit(exitCode);
+  done(exitCode);
 }
 
 process.on("SIGTERM", () => finish("stopped"));
@@ -100,7 +86,7 @@ const model = await modelName(url).catch(() => finish("the model didn't answer",
 for (const photo of queue) {
   if (Date.now() >= until) finish(args.yield ? "time's up" : "morning");
   if (!switchedOn()) finish("switched off");
-  if (args.yield && (creationRunning() || noiseJobRunning())) finish("a render started");
+  if (args.yield && renderRunning()) finish("a render started");
   try {
     saveCaption(await captionPhoto(url, model, photo, NIGHT_PHOTO_TIMEOUT_MS));
     captioned++;

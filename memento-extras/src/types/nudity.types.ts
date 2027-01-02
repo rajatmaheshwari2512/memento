@@ -25,7 +25,7 @@ export type MemoryAsset = { memoryId: string; assetId: string; createdAt: number
 
 export type MemoryRemovals = { listed: number; removing: MemoryAsset[]; left: number };
 
-export type ScanItem ={ id: string; ownerId: string; type: string; preview: string; original: string; ms: string };
+export type ScanItem = { id: string; ownerId: string; type: string; preview: string; original: string; ms: string };
 
 export type TrialCheck = {
   assetId: string; ownerId: string; state: "clear" | "kept_out"; small: number; large: number; frames: number;

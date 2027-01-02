@@ -9,11 +9,6 @@ import { deleteNudityChecks, insertTrialChecks, nudityStates, recordNudityFailur
 import type { GoneChecks, NudityState, ScanItem, ScansSaved, TrialAnswer, TrialCheck, TrialImport, TrialModelRow } from "../types/nudity.types.ts";
 import { isUuid } from "../utils/http-error.ts";
 
-export function readMemoryAssetIds(file: string): Set<string> {
-  if (!existsSync(file)) return new Set();
-  return new Set(readFileSync(file, "utf8").split("\n").map((l) => l.split("\t")[1]?.trim()).filter((id) => isUuid(id)));
-}
-
 export function toScan(photosFile: string, framesDir: string, urgent: Set<string>): ScanItem[] {
   const states = nudityStates();
   const creations = creationAssetIds();
