@@ -7,3 +7,10 @@
     - caption-night.timer
     - caption-day.timer
   ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Restart the memory filter timer
+  ansible.builtin.systemd_service:
+    name: memory-filter.timer
+    state: restarted
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"

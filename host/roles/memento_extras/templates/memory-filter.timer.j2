@@ -1,0 +1,9 @@
+# Managed by Ansible (host/roles/memento_extras). Changes made on the server are overwritten.
+[Unit]
+Description=Nudity filter for Immich's memories, each hour (Memento)
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+
+[Install]
+WantedBy=timers.target

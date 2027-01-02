@@ -1,0 +1,12 @@
+# Managed by Ansible (host/roles/memento_extras). Changes made on the server are overwritten.
+[Unit]
+Description=Take kept-out photos out of Immich's new memories (Memento)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ memento_extras_dir }}/memory-filter.sh
+ExecStopPost=-/usr/bin/docker rm -f memory-filter
+TimeoutStartSec=10min
+Nice=19

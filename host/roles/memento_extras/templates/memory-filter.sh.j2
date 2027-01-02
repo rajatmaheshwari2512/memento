@@ -1,0 +1,41 @@
+#!/bin/sh
+# Managed by Ansible (host/roles/memento_extras). Changes made on the server are overwritten.
+set -eu
+
+work={{ memento_extras_dir }}/night/nudity
+image={{ memento_extras_image_ref }}
+
+checks() {
+  docker run --rm --name memory-filter --network none --cpu-shares 2 --user {{ memento_extras_uid }}:{{ memento_extras_uid }} \
+    --env-file {{ memento_extras_dir }}/memento-extras.env -e DATA_DIR=/memento \
+    -v {{ memento_extras_dir }}/data:/memento -v "$work":/nudity \
+    "$image" node --disable-warning=ExperimentalWarning src/scripts/nudity-night.ts --dir /nudity "$@"
+}
+
+immich_sql() {
+  docker exec -i {{ memento_extras_immich_db_container }} psql -U postgres -d immich -qAt -v ON_ERROR_STOP=1 "$@"
+}
+
+docker rm -f memory-filter > /dev/null 2>&1 || true
+switch=$(checks --switch)
+if [ "$switch" != on ]; then echo "The nudity filter is switched off."; exit 0; fi
+
+list=$(checks --list-sql)
+if ! printf '%s\n' "$list" | immich_sql -F "$(printf '\t')" > "$work/memory-assets.tsv.new"; then
+  rm -f "$work/memory-assets.tsv.new"
+  echo "Immich's memories couldn't be listed; nothing was taken out." >&2
+  exit 1
+fi
+chown {{ memento_extras_uid }}:{{ memento_extras_uid }} "$work/memory-assets.tsv.new"
+chmod 0600 "$work/memory-assets.tsv.new"
+mv "$work/memory-assets.tsv.new" "$work/memory-assets.tsv"
+
+checks --removals ${MEMORY_FILTER_DRY_RUN:+--dry-run}
+if [ -f "$work/removals.sql" ]; then
+  if ! immich_sql < "$work/removals.sql"; then
+    rm -f "$work/removals.sql"
+    echo "Taking photos out of Immich's memories failed; nothing was changed." >&2
+    exit 1
+  fi
+  rm -f "$work/removals.sql"
+fi
