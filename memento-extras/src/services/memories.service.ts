@@ -13,7 +13,7 @@ import {
   candidatesForDays, candidatesForIds, candidatesForPerson, loadAllCounts, loadPairs, loadRecent, loadSpotlightPeople, standoutIds,
 } from "./memory-library.service.ts";
 import { chooseMoment, pickPerYear, pickPhotos, pickThenAndNow, score, thenAndNowPhotos, usable, yearsOf } from "./memory-picks.service.ts";
-import { keepChecked } from "./nudity.service.ts";
+import { splitChecked } from "./nudity.service.ts";
 import { type QualityBudget, runBudget, qualityFor } from "./memory-quality.service.ts";
 import {
   calendarPlans, duePlans, labelFor, memoryDates, momentEvents, pastBigDayDue, peoplePlans, personDays, type Span, spotlightDue, togetherPlans, togetherSlot, topicDue,
@@ -177,13 +177,13 @@ function pick(plan: Plan, all: Candidate[], options: Omit<PickOptions, "count" |
 async function choose(
   cred: Credential, userId: string, plan: Plan, topics: Map<string, string[]>, avoid: Set<string>, never: Set<string>, budget: QualityBudget, context: Context,
 ) {
-  const library = keepChecked(await candidatesFor(cred, userId, plan, topics, context));
+  const { kept: library, unchecked } = splitChecked(await candidatesFor(cred, userId, plan, topics, context));
   const all = library.filter((c) => !c.stacked);
   const focusPersonId = "person" in plan ? plan.person.id : undefined;
   const prefer = plan.theme === "festival" ? new Set(mentioningAssetIds(userId, plan.festival.words, FESTIVAL.maxMentions)) : undefined;
   const quality: Map<string, Quality> = all.length > 0 && !inQuietHours() ? await qualityFor(cred, all, { avoid, never, focusPersonId, prefer }, budget) : new Map();
   const chosen = all.length > 0 ? pick(plan, all, { avoid, never, focusPersonId, prefer, quality }) : [];
-  return { library, all, quality, chosen, focusPersonId };
+  return { library, all, quality, chosen, focusPersonId, unchecked };
 }
 
 async function makeThemedMemories(userId: string, cred: Credential, day: string, summary: RunSummary): Promise<void> {
@@ -215,7 +215,11 @@ async function makeThemedMemories(userId: string, cred: Credential, day: string,
     if (!plan || made >= MAX_NEW_PER_DAY) break;
     if (inRotation(plan) && made > 0) break;
     const due = dueOf(userId, plan, day);
-    const { library, all, quality, chosen, focusPersonId } = await choose(cred, userId, plan, topics, avoid, never, budget, context);
+    const { library, all, quality, chosen, focusPersonId, unchecked } = await choose(cred, userId, plan, topics, avoid, never, budget, context);
+    if (chosen.length === 0 && unchecked > 0) {
+      summary.skipped.push({ theme: plan.theme, reason: "photos not checked for nudity yet" });
+      continue;
+    }
     if (chosen.length === 0) {
       insertSkipped(due);
       summary.skipped.push({ theme: plan.theme, reason: "too few good photos" });

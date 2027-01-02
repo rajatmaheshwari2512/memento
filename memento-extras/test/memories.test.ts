@@ -1110,6 +1110,29 @@ test("keep nudity out of cards: on, a creation made from a photo not checked cle
   sql("UPDATE creation_cards SET status = 'created', memory_id = ? WHERE id = ?", card.memory_id!, card.id);
 });
 
+test("keep nudity out: a theme short of photos only because some aren't checked yet is tried again; short because they're kept out, it is skipped", async () => {
+  const newRows = (after: number) => sqlAll(`SELECT theme, status FROM themed_memories WHERE id > ${after}`);
+  const last = (sqlAll("SELECT coalesce(max(id), 0) AS id FROM themed_memories") as Array<{ id: number }>)[0]!.id;
+  await night("2026-11-10");
+  sql("DELETE FROM themed_memories WHERE theme_key = 'day:2024-03-09'");
+  sql("DELETE FROM nudity_checks");
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: true } } })).status, 200);
+  const waiting = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual([waiting.body.made, waiting.body.skipped], [[], [{ theme: "big_day", reason: "photos not checked for nudity yet" }]]);
+  assert.deepEqual(newRows(last), [], "not recorded, so tried again");
+
+  for (const id of assets.keys()) {
+    sql("INSERT OR REPLACE INTO nudity_checks (asset_id, owner_id, state, models, source, checked_at) VALUES (?, ?, 'kept_out', 'm', 'scan', 't')", id, A.id);
+  }
+  await night("2026-11-10");
+  const keptOut = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
+  assert.deepEqual(keptOut.body.skipped, [{ theme: "big_day", reason: "too few good photos" }]);
+  assert.deepEqual(newRows(last), [{ theme: "big_day", status: "skipped" }]);
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: false } } })).status, 200);
+  sql(`DELETE FROM themed_memories WHERE id > ${last}`);
+  sql("DELETE FROM nudity_checks");
+});
+
 test("turning off deletes the key in Immich; memories and labels stay", async () => {
   const off = await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { enabled: false } });
   assert.deepEqual([off.body.enabled, off.body.creations], [false, false]);

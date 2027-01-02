@@ -3,7 +3,7 @@ import {
   ASK, MAX_REMOVALS_PER_RUN, MEMORY_GUARD_SQL, MEMORY_REMOVE_SQL, PENDING_REMOVE_BEFORE_SHOW_MS, PROMPT, YES_ABOVE,
 } from "../constants/nudity.constants.ts";
 import { getFlags } from "./flags.service.ts";
-import { clearedOf } from "./repositories/nudity.repository.ts";
+import { statesOf } from "./repositories/nudity.repository.ts";
 import type { MemoryAsset, MemoryRemovals, NudityAnswer, NudityReply, NudityState, TopLogprob } from "../types/nudity.types.ts";
 import { isUuid } from "../utils/http-error.ts";
 
@@ -11,10 +11,15 @@ export function nudityFilterOn(): boolean {
   return getFlags().nudityFilter.enabled;
 }
 
+export function splitChecked<T extends { id: string }>(items: T[]): { kept: T[]; unchecked: number } {
+  if (items.length === 0 || !nudityFilterOn()) return { kept: items, unchecked: 0 };
+  const states = statesOf(items.map((i) => i.id));
+  const state = (i: T) => states.get(i.id);
+  return { kept: items.filter((i) => state(i) === "clear"), unchecked: items.filter((i) => state(i) === undefined || state(i) === "candidate").length };
+}
+
 export function keepChecked<T extends { id: string }>(items: T[]): T[] {
-  if (items.length === 0 || !nudityFilterOn()) return items;
-  const clear = clearedOf(items.map((i) => i.id));
-  return items.filter((i) => clear.has(i.id));
+  return splitChecked(items).kept;
 }
 
 export function nudityRequest(jpeg: Buffer): Record<string, unknown> {
