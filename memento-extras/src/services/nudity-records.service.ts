@@ -6,7 +6,7 @@ import {
 import { parseScan } from "../schemas/nudity.schema.ts";
 import { creationAssetIds } from "./repositories/creations.repository.ts";
 import { deleteNudityChecks, insertTrialChecks, nudityStates, recordNudityFailure, saveScan } from "./repositories/nudity.repository.ts";
-import type { GoneChecks, ScanItem, ScansSaved, TrialAnswer, TrialCheck, TrialImport, TrialModelRow } from "../types/nudity.types.ts";
+import type { GoneChecks, NudityState, ScanItem, ScansSaved, TrialAnswer, TrialCheck, TrialImport, TrialModelRow } from "../types/nudity.types.ts";
 import { isUuid } from "../utils/http-error.ts";
 
 export function readMemoryAssetIds(file: string): Set<string> {
@@ -39,9 +39,9 @@ export function removeFrames(framesDir: string, assetId: string): void {
   rmSync(join(framesDir, assetId), { recursive: true, force: true });
 }
 
-export function tidyFrames(framesDir: string): number {
+export function tidyFrames(framesDir: string, keepCandidates = true): number {
   if (!existsSync(framesDir)) return 0;
-  const states = nudityStates();
+  const states = keepCandidates ? nudityStates() : new Map<string, NudityState>();
   const stale = readdirSync(framesDir).filter((id) => states.get(id) !== "candidate");
   for (const id of stale) removeFrames(framesDir, id);
   return stale.length;

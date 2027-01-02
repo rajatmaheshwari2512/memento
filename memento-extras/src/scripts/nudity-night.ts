@@ -73,8 +73,10 @@ function waiting() {
 
 if (args["to-scan"]) {
   if (!args.photos) fail("--to-scan needs --photos <tsv>");
-  if (!switchedOn()) console.log("off");
-  else if (busy()) console.log("busy");
+  if (!switchedOn()) {
+    tidyFrames(frames, false);
+    console.log("off");
+  } else if (busy()) console.log("busy");
   else {
     tidyFrames(frames);
     const items = toScan(args.photos, frames, readMemoryAssetIds(join(dir, WORK_FILES.memoryAssets)));

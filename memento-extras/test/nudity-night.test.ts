@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +40,12 @@ const putFrames = (i: Item, ...contents: string[]) => {
   mkdirSync(join(frames, i.id), { recursive: true });
   contents.forEach((c, n) => writeFileSync(join(frames, i.id, `${n}.jpg`), c));
 };
+const putAllFrames = () => {
+  putFrames(askYes, "no 0.2", "yes 0.4", "no 0.1");
+  putFrames(askNo, "no 0.3", "no 0.45");
+  putFrames(askBroken, "nologprobs");
+  putFrames(clear, "left behind");
+};
 
 let healthy = true;
 const seen: string[] = [];
@@ -56,10 +62,7 @@ before(async () => {
   scan(clear, false);
   for (const i of [lostFrames, askYes, askNo, askBroken]) scan(i, true);
   for (let n = 0; n < 3; n++) repo.recordNudityFailure(failed.id, OWNER, "no frames from the video");
-  putFrames(askYes, "no 0.2", "yes 0.4", "no 0.1");
-  putFrames(askNo, "no 0.3", "no 0.45");
-  putFrames(askBroken, "nologprobs");
-  putFrames(clear, "left behind");
+  putAllFrames();
   const now = new Date().toISOString();
   const memory = database().prepare(
     "INSERT INTO themed_memories (user_id, theme, theme_key, status, made_on, created_at) VALUES (?, 'trip', 'trip:x', 'created', '2026-12-24', ?) RETURNING id",
@@ -117,8 +120,10 @@ async function setSwitch(enabled: boolean): Promise<void> {
   closeDatabase();
 }
 
-test("switched off (the default): nothing to scan, nothing to ask, and the model is never called", async () => {
+test("switched off (the default): nothing to scan, nothing to ask, the model is never called, and every frame is tidied away, candidates' too", async () => {
   assert.equal((await checks("--photos", photos, "--to-scan")).stdout.trim(), "off");
+  assert.deepEqual(readdirSync(frames), []);
+  putAllFrames();
   assert.equal((await checks("--count")).stdout.trim(), "off");
   assert.ok(!existsSync(join(dir, "todo.tsv")));
   const off = await ask();
