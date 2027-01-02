@@ -266,7 +266,7 @@ void main() {
       final video = LocalAssetStub.image2.copyWith(type: AssetType.video);
       final mockEntity = MockAssetEntity();
       when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockEntity.subtype).thenReturn(0);
+      when(() => mockEntity.subtype).thenReturn(0); // SelfPhotos
       for (final asset in [photo, video]) {
         when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
         when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);

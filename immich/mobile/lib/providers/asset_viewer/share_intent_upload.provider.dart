@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/models/upload/share_intent_attachment.model.dart';
@@ -57,14 +56,14 @@ class ShareIntentUploadStateNotifier extends StateNotifier<List<ShareIntentAttac
     state = [];
   }
 
-  Future<void> uploadAll(List<File> files) async {
-    for (final file in files) {
-      final fileId = p.hash(file.path).toString();
+  Future<void> uploadAll(List<ShareIntentAttachment> attachments) async {
+    for (final attachment in attachments) {
+      final fileId = p.hash(attachment.path).toString();
       _updateStatus(fileId, UploadStatus.running);
     }
 
     await _foregroundUploadService.uploadShareIntent(
-      files,
+      [for (final attachment in attachments) (file: attachment.file, isVideo: attachment.isVideo)],
       onProgress: (fileId, bytes, totalBytes) {
         final progress = totalBytes > 0 ? bytes / totalBytes : 0.0;
         _updateProgress(fileId, progress);

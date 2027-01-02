@@ -174,7 +174,7 @@ class ForegroundUploadService {
 
   /// Upload files from shared intent
   Future<void> uploadShareIntent(
-    List<File> files, {
+    List<({File file, bool isVideo})> files, {
     Completer<void>? cancelToken,
     void Function(String fileId, int bytes, int totalBytes)? onProgress,
     void Function(String fileId, String remoteAssetId)? onSuccess,
@@ -183,14 +183,15 @@ class ForegroundUploadService {
     if (files.isEmpty) {
       return;
     }
-    await _executeWithWorkerPool<File>(
+    await _executeWithWorkerPool<({File file, bool isVideo})>(
       items: files,
       cancelToken: cancelToken,
-      processItem: (file) async {
-        final fileId = p.hash(file.path).toString();
+      processItem: (item) async {
+        final fileId = p.hash(item.file.path).toString();
 
         final result = await _uploadSingleFile(
-          file,
+          item.file,
+          isVideo: item.isVideo,
           fileId: fileId,
           cancelToken: cancelToken,
           onProgress: (bytes, totalBytes) => onProgress?.call(fileId, bytes, totalBytes),
@@ -482,6 +483,7 @@ class ForegroundUploadService {
 
   Future<UploadResult> _uploadSingleFile(
     File file, {
+    required bool isVideo,
     required String fileId,
     required Completer<void>? cancelToken,
     void Function(int bytes, int totalBytes)? onProgress,
@@ -498,6 +500,7 @@ class ForegroundUploadService {
         'fileModifiedAt': fileModifiedAt.toUtc().toIso8601String(),
         'isFavorite': 'false',
         'duration': '0',
+        if (isVideo) 'metadata': jsonEncode([timeZoneMetadataAt(fileCreatedAt)]),
       };
 
       return await _uploadRepository.uploadFile(
