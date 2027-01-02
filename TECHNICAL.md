@@ -120,6 +120,7 @@ job has to be polite.
 | Question reader memory | 768 MB cap, about 320 MB used | Measured on the server. |
 | Creations container | 1 GB, 1.5 processors, one job at a time | Measured: the biggest recap peaked at 493 MB at these limits. |
 | Caption model | 3 GB cap, lowest processor priority | Measured: 2.0 GB loaded, 2.2 GB at peak. |
+| Nudity scan | 1.5 GB cap, 1 processor, lowest priority, no network; 20 minutes in a day run, 2 hours a night | Judgment: the trial scanned whole libraries at the same memory and processor caps. |
 | Free memory at night | about 8–9.5 GB | Measured. |
 
 Heavy jobs follow a timetable so they never fight for the two processors:
@@ -132,6 +133,7 @@ Heavy jobs follow a timetable so they never fight for the two processors:
 | 04:00 | The backup to Deep Archive. |
 | 07:05 | The day's themed memories, one person at a time. On Sundays, each person's weekly creations are queued. Renders wait until this run is done. |
 | Each hour, 08:00 to 23:00 | Day captions, only when the server is quiet, for up to 50 minutes. They stop when a render starts. |
+| Each hour, at 5 past | With "Keep nudity out of memories" on: kept-out photos are taken out of Immich's new memories (section 9). |
 
 ### The database
 
@@ -179,6 +181,7 @@ the buttons, and the service refuses the request. Older apps therefore cannot ge
 | | More memory themes | **off** |
 | | People and calendar memories | **off** |
 | | Make collages, recap videos, animations and cinematic photos | on |
+| | Keep nudity out of memories | **off** |
 | Captions | Caption new photos at night | on |
 | Editing | Enable Adjust | on |
 | Videos | Reduce noise for videos | on |
@@ -834,6 +837,50 @@ in milliseconds. The steps:
 | Minimum gap | 90 s | Judgment. |
 | Picking cost | a person with 10,000 photos in under 0.3 s and about 150 MB; 10 such people in 15 to 27 s | Measured. |
 | Quality checks | 178 photos in 7 s on the real server | Measured. |
+
+### Nudity filter (the "Keep nudity out of memories" switch, off by default)
+
+With the switch on, no new memory, Memento's or Immich's, shows a photo or video with nudity
+(exposed breasts, genitals or buttocks), for every account. Swimwear and underwear are fine. Each
+photo is checked once, and a photo not yet checked stays out.
+
+- **Two steps.** NudeNet, two small open object detectors (a fast one and a larger one), looks at
+  Immich's preview and, for a video, up to 12 frames of the original (one per 5 seconds, at least 4).
+  It flags a photo when either detector is at least 0.3 sure of an exposed breast, genitals,
+  buttocks or anus. NudeNet alone flags shirtless men, receipts and the moon, so a flagged photo is
+  then shown to the caption model with one question: "Does this photo show nudity…? Answer with one
+  word: yes or no." For a video it sees up to 3 flagged frames (or the best one). A "yes", or a
+  probability of yes above 0.5 on any frame, keeps it out; otherwise it is clear.
+- **Where it runs.** Inside the night and day caption runs, before captions: the scan runs in the
+  creations image with no network, read-only access to the photos, and the limits in section 1; the
+  question uses the caption model already loaded for captions. NudeNet's code is not used: the
+  scanner is Memento's own reading of its published models, which Ansible downloads with
+  checksums onto the server and never puts in an image.
+- **What is kept.** One verdict per photo in Memento's database (never an Immich tag): clear,
+  candidate (flagged, not asked yet), kept out, or failed (3 failed tries; it stays out for good).
+  The question's frames wait in a folder outside the database and its backup, and are deleted once
+  the photo has a verdict. Verdicts of photos deleted from Immich are removed at night.
+- **Memento's memories and creations** use only photos checked clear. A queued creation with any
+  other photo is dropped, and a Sunday card leaves such photos out.
+- **Immich's memories** (on this day, birthdays, and Memento's own memories, which are Immich
+  memories too) are cleaned each hour at 5 past: a photo kept out or failed is taken out of a new
+  memory at once, and an unchecked photo in the last hour before the memory shows. It uses the
+  same database change Immich makes when a photo leaves a memory, so the apps are told through
+  Immich's own sync and an emptied memory disappears. Before changing anything, it checks that
+  Immich's memory tables and triggers are as expected and that every removal was recorded for the
+  apps; otherwise nothing changes and the job shows as failed. Only memories made after the switch
+  was turned on are touched, never a creation, and never more than 100 photos in one hour.
+- **Switching off** stops the checks, the filtering and the removals at once. Photos already taken
+  out of a memory stay out.
+
+| Number | Value | How it was set |
+| --- | --- | --- |
+| NudeNet flag | 0.3 on either detector | The trial's setting (January 2027, two whole libraries). |
+| Kept out | the word "yes", or p(yes) above 0.5 | The owner's choice: errs towards keeping a photo out. |
+| Frames | preview plus one per 5 s, 4 to 12; up to 3 flagged frames asked | The trial's setting. |
+| Unchecked photos in Immich's memories | taken out in the last 2 hours before the memory shows | Judgment: the last hourly run before it shows. |
+| Most photos taken out in an hour | 100; more removes nothing and is logged | Judgment: a guard against a wrong list. |
+| Failed tries before a photo stays out | 3 | Judgment, as for captions. |
 
 ---
 
