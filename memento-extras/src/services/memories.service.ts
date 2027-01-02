@@ -177,7 +177,7 @@ function pick(plan: Plan, all: Candidate[], options: Omit<PickOptions, "count" |
 async function choose(
   cred: Credential, userId: string, plan: Plan, topics: Map<string, string[]>, avoid: Set<string>, never: Set<string>, budget: QualityBudget, context: Context,
 ) {
-  const { kept: library, unchecked } = splitChecked(await candidatesFor(cred, userId, plan, topics, context));
+  const { kept: library, unchecked } = splitChecked(await candidatesFor(cred, userId, plan, topics, context), never);
   const all = library.filter((c) => !c.stacked);
   const focusPersonId = "person" in plan ? plan.person.id : undefined;
   const prefer = plan.theme === "festival" ? new Set(mentioningAssetIds(userId, plan.festival.words, FESTIVAL.maxMentions)) : undefined;

@@ -1116,12 +1116,21 @@ test("keep nudity out: a theme short of photos only because some aren't checked 
   await night("2026-11-10");
   sql("DELETE FROM themed_memories WHERE theme_key = 'day:2024-03-09'");
   sql("DELETE FROM nudity_checks");
+  const collage = asset("2019-05-04T12:00");
+  const now = new Date().toISOString();
+  sql(
+    `INSERT INTO creation_jobs (user_id, themed_memory_id, kind, inputs, state, rank, next_at, created_at, updated_at, asset_id)
+     SELECT ?, id, 'collage', '{}', 'done', 0, ?, ?, ?, ? FROM themed_memories
+     WHERE user_id = ? AND id NOT IN (SELECT themed_memory_id FROM creation_jobs WHERE kind = 'collage') LIMIT 1`,
+    A.id, now, now, now, collage, A.id,
+  );
   assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: true } } })).status, 200);
   const waiting = await call("POST", "/memories/run", { cookie: COOKIE.A, json: {} });
   assert.deepEqual([waiting.body.made, waiting.body.skipped], [[], [{ theme: "big_day", reason: "photos not checked for nudity yet" }]]);
   assert.deepEqual(newRows(last), [], "not recorded, so tried again");
 
-  for (const id of assets.keys()) {
+  const creations = new Set(jobs().map((j) => j.asset_id));
+  for (const id of [...assets.keys()].filter((id) => !creations.has(id))) {
     sql("INSERT OR REPLACE INTO nudity_checks (asset_id, owner_id, state, models, source, checked_at) VALUES (?, ?, 'kept_out', 'm', 'scan', 't')", id, A.id);
   }
   await night("2026-11-10");
@@ -1131,6 +1140,8 @@ test("keep nudity out: a theme short of photos only because some aren't checked 
   assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: false } } })).status, 200);
   sql(`DELETE FROM themed_memories WHERE id > ${last}`);
   sql("DELETE FROM nudity_checks");
+  sql("DELETE FROM creation_jobs WHERE asset_id = ?", collage);
+  assets.delete(collage);
 });
 
 test("turning off deletes the key in Immich; memories and labels stay", async () => {

@@ -11,11 +11,12 @@ export function nudityFilterOn(): boolean {
   return getFlags().nudityFilter.enabled;
 }
 
-export function splitChecked<T extends { id: string }>(items: T[]): { kept: T[]; unchecked: number } {
+export function splitChecked<T extends { id: string }>(items: T[], neverChecked = new Set<string>()): { kept: T[]; unchecked: number } {
   if (items.length === 0 || !nudityFilterOn()) return { kept: items, unchecked: 0 };
   const states = statesOf(items.map((i) => i.id));
   const state = (i: T) => states.get(i.id);
-  return { kept: items.filter((i) => state(i) === "clear"), unchecked: items.filter((i) => state(i) === undefined || state(i) === "candidate").length };
+  const waiting = (i: T) => !neverChecked.has(i.id) && (state(i) === undefined || state(i) === "candidate");
+  return { kept: items.filter((i) => state(i) === "clear"), unchecked: items.filter(waiting).length };
 }
 
 export function keepChecked<T extends { id: string }>(items: T[]): T[] {
