@@ -44,7 +44,9 @@ where video.type = 'VIDEO'
   and video.visibility <> 'hidden'
   and video_exif."timeZone" = 'UTC'
   and video_exif.latitude is null
-  and not ('timeZone' = any(coalesce(video_exif."lockedProperties", '{}')));
+  and not ('timeZone' = any(coalesce(video_exif."lockedProperties", '{}')))
+  and lower(video."originalFileName") !~ '\.(avi|3gp)$'
+  and video_exif."dateTimeOriginal" - video."fileModifiedAt" not between interval '5 hours' and interval '6 hours';
 
 insert into asset_metadata ("assetId", key, value)
 select id, 'memento-time-zone', jsonb_build_object('timeZone', zone) from video_zone
