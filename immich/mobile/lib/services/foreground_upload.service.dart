@@ -23,7 +23,6 @@ import 'package:immich_mobile/repositories/upload.repository.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver.service.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver_native.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver_upload.dart';
-import 'package:immich_mobile/selfphotos/time_zone_metadata.dart';
 import 'package:logging/logging.dart';
 import 'package:openapi/api.dart';
 import 'package:path/path.dart' as p;
@@ -174,7 +173,7 @@ class ForegroundUploadService {
 
   /// Upload files from shared intent
   Future<void> uploadShareIntent(
-    List<({File file, bool isVideo})> files, {
+    List<File> files, {
     Completer<void>? cancelToken,
     void Function(String fileId, int bytes, int totalBytes)? onProgress,
     void Function(String fileId, String remoteAssetId)? onSuccess,
@@ -183,15 +182,14 @@ class ForegroundUploadService {
     if (files.isEmpty) {
       return;
     }
-    await _executeWithWorkerPool<({File file, bool isVideo})>(
+    await _executeWithWorkerPool<File>(
       items: files,
       cancelToken: cancelToken,
-      processItem: (item) async {
-        final fileId = p.hash(item.file.path).toString();
+      processItem: (file) async {
+        final fileId = p.hash(file.path).toString();
 
         final result = await _uploadSingleFile(
-          item.file,
-          isVideo: item.isVideo,
+          file,
           fileId: fileId,
           cancelToken: cancelToken,
           onProgress: (bytes, totalBytes) => onProgress?.call(fileId, bytes, totalBytes),
@@ -382,19 +380,9 @@ class ForegroundUploadService {
         fields['livePhotoVideoId'] = livePhotoVideoId;
       }
 
-      final storageSaverCopy = isPortraitPhoto(entity)
-          ? null
-          : await storageSaverUpload.prepare(asset, file, storageSaver);
-      if (storageSaverUpload.isCancelled) {
-        return;
-      }
-      final uploadFileName = storageSaverCopy?.fileName(originalFileName) ?? originalFileName;
-
-      final metadata = [
-        if (storageSaverCopy != null)
-          storageSaverCopy.metadata
-        // Add cloudId metadata only to the still image, not the motion video, becasue when the sync id happens, the motion video can get associated with the wrong still image.
-        else if (CurrentPlatform.isIOS && asset.cloudId != null)
+      // Add cloudId metadata only to the still image, not the motion video, becasue when the sync id happens, the motion video can get associated with the wrong still image.
+      if (CurrentPlatform.isIOS && asset.cloudId != null) {
+        fields['metadata'] = jsonEncode([
           RemoteAssetMetadataItem(
             key: RemoteAssetMetadataKey.mobileApp,
             value: RemoteAssetMobileAppMetadata(
@@ -405,10 +393,18 @@ class ForegroundUploadService {
               longitude: asset.longitude?.toString(),
             ),
           ),
-        ?timeZoneMetadata(asset),
-      ];
-      if (metadata.isNotEmpty) {
-        fields['metadata'] = jsonEncode(metadata);
+        ]);
+      }
+
+      final storageSaverCopy = isPortraitPhoto(entity)
+          ? null
+          : await storageSaverUpload.prepare(asset, file, storageSaver);
+      if (storageSaverUpload.isCancelled) {
+        return;
+      }
+      final uploadFileName = storageSaverCopy?.fileName(originalFileName) ?? originalFileName;
+      if (storageSaverCopy != null) {
+        fields['metadata'] = storageSaverCopy.metadata;
       }
 
       final onProgress = callbacks.onProgress;
@@ -483,7 +479,6 @@ class ForegroundUploadService {
 
   Future<UploadResult> _uploadSingleFile(
     File file, {
-    required bool isVideo,
     required String fileId,
     required Completer<void>? cancelToken,
     void Function(int bytes, int totalBytes)? onProgress,
@@ -500,7 +495,6 @@ class ForegroundUploadService {
         'fileModifiedAt': fileModifiedAt.toUtc().toIso8601String(),
         'isFavorite': 'false',
         'duration': '0',
-        if (isVideo) 'metadata': jsonEncode([timeZoneMetadataAt(fileCreatedAt)]),
       };
 
       return await _uploadRepository.uploadFile(

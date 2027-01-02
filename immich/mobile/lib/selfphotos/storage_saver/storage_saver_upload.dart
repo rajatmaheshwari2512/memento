@@ -85,10 +85,12 @@ class StorageSaverCopy {
 
   String fileName(String originalFileName) => p.setExtension(originalFileName, p.extension(file.path));
 
-  RemoteAssetMetadataItem get metadata => RemoteAssetMetadataItem(
-    key: RemoteAssetMetadataKey.storageSaver,
-    value: RemoteAssetStorageSaverMetadata(originalChecksum: originalChecksum, quality: quality.name),
-  );
+  String get metadata => jsonEncode([
+    RemoteAssetMetadataItem(
+      key: RemoteAssetMetadataKey.storageSaver,
+      value: RemoteAssetStorageSaverMetadata(originalChecksum: originalChecksum, quality: quality.name),
+    ),
+  ]);
 }
 
 class StorageSaverUpload {

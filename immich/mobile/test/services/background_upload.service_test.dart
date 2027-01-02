@@ -13,7 +13,6 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/extensions/duration_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver.service.dart';
@@ -444,43 +443,6 @@ void main() {
       expect(metadata, hasLength(1));
       expect(metadata[0]['key'], equals('mobile-app'));
       expect(metadata[0]['value']['iCloudId'], equals('cloud-id-livephoto'));
-    });
-
-    test('sends a video\'s time zone after its cloudId metadata', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final video = LocalAssetStub.image1.copyWith(type: AssetType.video, cloudId: 'cloud-id-video');
-      final mockEntity = MockAssetEntity();
-      when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockStorageRepository.getAssetEntityForAsset(video)).thenAnswer((_) async => mockEntity);
-      when(() => mockStorageRepository.getFileForAsset(video.id)).thenAnswer((_) async => File('/path/to/clip.mov'));
-      when(() => mockAssetMediaRepository.getOriginalFilename(video.id)).thenAnswer((_) async => 'clip.mov');
-
-      final task = await sut.getUploadTask(video);
-
-      final metadata = jsonDecode(task!.fields['metadata']!) as List;
-      expect(metadata.map((item) => item['key']), ['mobile-app', 'memento-time-zone']);
-      expect(metadata[1]['value'], {'timeZone': 'UTC${video.createdAt.toLocal().timeZoneOffset.formatAsOffset()}'});
-    });
-
-    test('sends only a video\'s time zone on Android', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final video = LocalAssetStub.image1.copyWith(type: AssetType.video, cloudId: 'cloud-id-video');
-      final mockEntity = MockAssetEntity();
-      when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockStorageRepository.getAssetEntityForAsset(video)).thenAnswer((_) async => mockEntity);
-      when(() => mockStorageRepository.getFileForAsset(video.id)).thenAnswer((_) async => File('/path/to/clip.mp4'));
-      when(() => mockAssetMediaRepository.getOriginalFilename(video.id)).thenAnswer((_) async => 'clip.mp4');
-
-      final task = await sut.getUploadTask(video);
-
-      expect(jsonDecode(task!.fields['metadata']!), [
-        {
-          'key': 'memento-time-zone',
-          'value': {'timeZone': 'UTC${video.createdAt.toLocal().timeZoneOffset.formatAsOffset()}'},
-        },
-      ]);
     });
   });
 

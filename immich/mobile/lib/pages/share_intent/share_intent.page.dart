@@ -38,7 +38,8 @@ class ShareIntentPage extends ConsumerWidget {
     }
 
     Future<void> upload() async {
-      await ref.read(shareIntentUploadProvider.notifier).uploadAll(candidates);
+      final files = candidates.map((candidate) => candidate.file).toList();
+      await ref.read(shareIntentUploadProvider.notifier).uploadAll(files);
     }
 
     bool isSelected(ShareIntentAttachment attachment) {

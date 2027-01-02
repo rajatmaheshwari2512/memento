@@ -30,6 +30,7 @@ abstract class ShareIntentAttachment with _$ShareIntentAttachment {
 
   bool get isImage => type == ShareIntentAttachmentType.image;
 
+  // ignore: unused-code
   bool get isVideo => type == ShareIntentAttachmentType.video;
 
   String get fileSize => formatHumanReadableBytes(fileLength, 2);

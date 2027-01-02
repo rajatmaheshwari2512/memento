@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
@@ -7,11 +6,9 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
-import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/extensions/duration_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
@@ -259,32 +256,6 @@ void main() {
       verify(() => mockAssetService.getLocalAsset(asset.id)).called(1);
       verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote-2', 'sha')).called(1);
       verifyNoMoreInteractions(mockAssetService);
-    });
-
-    test('sends the phone\'s time zone with a video but not with a photo', () async {
-      final photo = LocalAssetStub.image1;
-      final video = LocalAssetStub.image2.copyWith(type: AssetType.video);
-      final mockEntity = MockAssetEntity();
-      when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockEntity.subtype).thenReturn(0); // SelfPhotos
-      for (final asset in [photo, video]) {
-        when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
-        when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
-        when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => File('/path/to/file.mp4'));
-        when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'file.mp4');
-      }
-      final captured = captureFields();
-
-      await sut.uploadSingleAsset(photo, null, callbacks: const UploadCallbacks());
-      await sut.uploadSingleAsset(video, null, callbacks: const UploadCallbacks());
-
-      expect(captured[0].containsKey('metadata'), isFalse);
-      expect(jsonDecode(captured[1]['metadata']!), [
-        {
-          'key': 'memento-time-zone',
-          'value': {'timeZone': 'UTC${video.createdAt.toLocal().timeZoneOffset.formatAsOffset()}'},
-        },
-      ]);
     });
 
     test('does not upload a photo the server already has', () async {

@@ -12,7 +12,6 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/extensions/duration_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
@@ -310,7 +309,7 @@ void main() {
       verifyZeroInteractions(mockStorageSaverNative);
     });
 
-    test('names a shrunk video after the original with the copy\'s extension, and sends its time zone', () async {
+    test('names a shrunk video after the original with the copy\'s extension', () async {
       stubAsset(video, '/path/to/clip.mov', 'clip.mov');
       stubShrink(() => shrunk);
       final uploads = captureUploads();
@@ -327,10 +326,6 @@ void main() {
         {
           'key': 'memento-storage-saver',
           'value': {'originalChecksum': 'original-sha', 'quality': 'saverHigh'},
-        },
-        {
-          'key': 'memento-time-zone',
-          'value': {'timeZone': 'UTC${video.createdAt.toLocal().timeZoneOffset.formatAsOffset()}'},
         },
       ]);
       verify(
