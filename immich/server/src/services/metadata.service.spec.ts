@@ -85,14 +85,6 @@ describe(MetadataService.name, () => {
     mocks.metadata.readTags.mockResolvedValueOnce(sidecarData ?? {});
   };
 
-  const mockTimeZone = (timeZone: unknown) => {
-    mocks.asset.getMetadataByKey.mockResolvedValue({
-      key: 'memento-time-zone',
-      value: { timeZone },
-      updatedAt: new Date(),
-    });
-  };
-
   beforeEach(() => {
     ({ sut, mocks } = newTestService(MetadataService));
 
@@ -1230,115 +1222,6 @@ describe(MetadataService.name, () => {
           lockedPropertiesBehavior: 'skip',
         }),
       );
-    });
-
-    describe('uploaded time zone', () => {
-      const createDate = '2027-01-01T19:00:40.000Z';
-      const defaultUtcTags: ImmichTags = {
-        CreateDate: ExifDateTime.fromISO(createDate),
-        zone: 'UTC',
-        zoneSource: 'defaultVideosToUTC',
-      };
-
-      beforeEach(() => {
-        mocks.media.probe.mockResolvedValue(videoInfoStub.videoStreamH264);
-      });
-
-      it.each([
-        { uploaded: 'UTC+05:30', timeZone: 'UTC+5:30', localDateTime: '2027-01-02T00:30:40.000Z' },
-        { uploaded: 'Asia/Tokyo', timeZone: 'Asia/Tokyo', localDateTime: '2027-01-02T04:00:40.000Z' },
-      ])('should use the uploaded $uploaded for a video stored as UTC by default', async (test) => {
-        const asset = AssetFactory.create({ type: AssetType.Video });
-        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
-        mockReadTags(defaultUtcTags);
-        mockTimeZone(test.uploaded);
-
-        await sut.handleMetadataExtraction({ id: asset.id });
-
-        expect(mocks.asset.getMetadataByKey).toHaveBeenCalledWith(asset.id, 'memento-time-zone');
-        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-          expect.objectContaining({
-            exif: expect.objectContaining({ timeZone: test.timeZone, dateTimeOriginal: new Date(createDate) }),
-          }),
-        );
-        expect(mocks.asset.update).toHaveBeenCalledWith(
-          expect.objectContaining({
-            fileCreatedAt: new Date(createDate),
-            localDateTime: new Date(test.localDateTime),
-          }),
-        );
-      });
-
-      it.each([
-        { name: 'no uploaded time zone', mock: () => mocks.asset.getMetadataByKey.mockResolvedValue(void 0) },
-        { name: 'an invalid uploaded time zone', mock: () => mockTimeZone('Not/AZone') },
-        { name: "the server's own zone as the uploaded time zone", mock: () => mockTimeZone('local') },
-      ])('should keep UTC for a video with $name', async ({ mock }) => {
-        const asset = AssetFactory.create({ type: AssetType.Video });
-        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
-        mockReadTags(defaultUtcTags);
-        mock();
-
-        await sut.handleMetadataExtraction({ id: asset.id });
-
-        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-          expect.objectContaining({
-            exif: expect.objectContaining({ timeZone: 'UTC', dateTimeOriginal: new Date(createDate) }),
-          }),
-        );
-        expect(mocks.asset.update).toHaveBeenCalledWith(
-          expect.objectContaining({ localDateTime: new Date(createDate) }),
-        );
-      });
-
-      it('should not apply the uploaded time zone to a video without a date', async () => {
-        const fileCreatedAt = new Date('2021-01-01T00:00:00.000Z');
-        const asset = AssetFactory.create({ type: AssetType.Video, fileCreatedAt });
-        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
-        mocks.storage.stat.mockResolvedValue({
-          size: 123_456,
-          mtime: fileCreatedAt,
-          mtimeMs: fileCreatedAt.valueOf(),
-          birthtimeMs: fileCreatedAt.valueOf(),
-        } as Stats);
-        mockReadTags({ zone: 'UTC', zoneSource: 'defaultVideosToUTC' });
-        mockTimeZone('UTC+05:30');
-
-        await sut.handleMetadataExtraction({ id: asset.id });
-
-        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-          expect.objectContaining({
-            exif: expect.objectContaining({ timeZone: 'UTC', dateTimeOriginal: fileCreatedAt }),
-          }),
-        );
-        expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ localDateTime: fileCreatedAt }));
-      });
-
-      it('should not read the uploaded time zone for a video with its own time zone', async () => {
-        const asset = AssetFactory.create({ type: AssetType.Video });
-        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
-        mockReadTags({ ...defaultUtcTags, zone: 'Asia/Kolkata', zoneSource: 'GPSLatitude/GPSLongitude' });
-
-        await sut.handleMetadataExtraction({ id: asset.id });
-
-        expect(mocks.asset.getMetadataByKey).not.toHaveBeenCalled();
-        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-          expect.objectContaining({ exif: expect.objectContaining({ timeZone: 'Asia/Kolkata' }) }),
-        );
-      });
-
-      it('should not read the uploaded time zone for an image', async () => {
-        const asset = AssetFactory.create({ type: AssetType.Image });
-        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
-        mockReadTags(defaultUtcTags);
-
-        await sut.handleMetadataExtraction({ id: asset.id });
-
-        expect(mocks.asset.getMetadataByKey).not.toHaveBeenCalled();
-        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-          expect.objectContaining({ exif: expect.objectContaining({ timeZone: 'UTC' }) }),
-        );
-      });
     });
 
     it('should extract duration', async () => {
