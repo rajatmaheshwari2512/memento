@@ -23,6 +23,7 @@ import 'package:immich_mobile/repositories/upload.repository.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver.service.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver_native.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver_upload.dart';
+import 'package:immich_mobile/selfphotos/time_zone_metadata.dart';
 import 'package:logging/logging.dart';
 import 'package:openapi/api.dart';
 import 'package:path/path.dart' as p;
@@ -380,9 +381,19 @@ class ForegroundUploadService {
         fields['livePhotoVideoId'] = livePhotoVideoId;
       }
 
-      // Add cloudId metadata only to the still image, not the motion video, becasue when the sync id happens, the motion video can get associated with the wrong still image.
-      if (CurrentPlatform.isIOS && asset.cloudId != null) {
-        fields['metadata'] = jsonEncode([
+      final storageSaverCopy = isPortraitPhoto(entity)
+          ? null
+          : await storageSaverUpload.prepare(asset, file, storageSaver);
+      if (storageSaverUpload.isCancelled) {
+        return;
+      }
+      final uploadFileName = storageSaverCopy?.fileName(originalFileName) ?? originalFileName;
+
+      final metadata = [
+        if (storageSaverCopy != null)
+          storageSaverCopy.metadata
+        // Add cloudId metadata only to the still image, not the motion video, becasue when the sync id happens, the motion video can get associated with the wrong still image.
+        else if (CurrentPlatform.isIOS && asset.cloudId != null)
           RemoteAssetMetadataItem(
             key: RemoteAssetMetadataKey.mobileApp,
             value: RemoteAssetMobileAppMetadata(
@@ -393,18 +404,10 @@ class ForegroundUploadService {
               longitude: asset.longitude?.toString(),
             ),
           ),
-        ]);
-      }
-
-      final storageSaverCopy = isPortraitPhoto(entity)
-          ? null
-          : await storageSaverUpload.prepare(asset, file, storageSaver);
-      if (storageSaverUpload.isCancelled) {
-        return;
-      }
-      final uploadFileName = storageSaverCopy?.fileName(originalFileName) ?? originalFileName;
-      if (storageSaverCopy != null) {
-        fields['metadata'] = storageSaverCopy.metadata;
+        ?timeZoneMetadata(asset),
+      ];
+      if (metadata.isNotEmpty) {
+        fields['metadata'] = jsonEncode(metadata);
       }
 
       final onProgress = callbacks.onProgress;

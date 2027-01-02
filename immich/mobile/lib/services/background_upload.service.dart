@@ -23,6 +23,7 @@ import 'package:immich_mobile/providers/infrastructure/storage.provider.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
 import 'package:immich_mobile/selfphotos/storage_saver/storage_saver.service.dart';
+import 'package:immich_mobile/selfphotos/time_zone_metadata.dart';
 import 'package:immich_mobile/services/api.service.dart';
 import 'package:immich_mobile/utils/debug_print.dart';
 import 'package:logging/logging.dart';
@@ -362,6 +363,7 @@ class BackgroundUploadService {
       adjustmentTime: entity.isLivePhoto ? null : asset.adjustmentTime?.toIso8601String(),
       latitude: entity.isLivePhoto ? null : asset.latitude?.toString(),
       longitude: entity.isLivePhoto ? null : asset.longitude?.toString(),
+      timeZone: timeZoneMetadata(asset),
     );
   }
 
@@ -433,11 +435,26 @@ class BackgroundUploadService {
     String? adjustmentTime,
     String? latitude,
     String? longitude,
+    RemoteAssetMetadataItem? timeZone,
   }) async {
     final serverEndpoint = Store.get(StoreKey.serverEndpoint);
     final url = Uri.parse('$serverEndpoint/assets').toString();
     final headers = ApiService.getRequestHeaders();
     final (baseDirectory, directory, filename) = await Task.split(filePath: file.path);
+    final assetMetadata = [
+      if (CurrentPlatform.isIOS && cloudId != null)
+        RemoteAssetMetadataItem(
+          key: RemoteAssetMetadataKey.mobileApp,
+          value: RemoteAssetMobileAppMetadata(
+            cloudId: cloudId,
+            createdAt: createdAt.toIso8601String(),
+            adjustmentTime: adjustmentTime,
+            latitude: latitude,
+            longitude: longitude,
+          ),
+        ),
+      ?timeZone,
+    ];
     final fieldsMap = {
       'filename': originalFileName ?? filename,
       'fileCreatedAt': createdAt.toUtc().toIso8601String(),
@@ -445,19 +462,7 @@ class BackgroundUploadService {
       'isFavorite': isFavorite?.toString() ?? 'false',
       'duration': '0',
       ...?fields,
-      if (CurrentPlatform.isIOS && cloudId != null)
-        'metadata': jsonEncode([
-          RemoteAssetMetadataItem(
-            key: RemoteAssetMetadataKey.mobileApp,
-            value: RemoteAssetMobileAppMetadata(
-              cloudId: cloudId,
-              createdAt: createdAt.toIso8601String(),
-              adjustmentTime: adjustmentTime,
-              latitude: latitude,
-              longitude: longitude,
-            ),
-          ),
-        ]),
+      if (assetMetadata.isNotEmpty) 'metadata': jsonEncode(assetMetadata),
     };
 
     return UploadTask(

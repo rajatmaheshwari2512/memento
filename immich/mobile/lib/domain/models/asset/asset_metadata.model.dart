@@ -7,7 +7,8 @@ part 'asset_metadata.model.freezed.dart';
 
 enum RemoteAssetMetadataKey {
   mobileApp("mobile-app"),
-  storageSaver("memento-storage-saver");
+  storageSaver("memento-storage-saver"),
+  timeZone("memento-time-zone");
 
   final String key;
 
@@ -62,4 +63,14 @@ abstract class RemoteAssetStorageSaverMetadata extends RemoteAssetMetadataValue 
 
   @override
   Map<String, dynamic> toJson() => {'originalChecksum': originalChecksum, 'quality': quality};
+}
+
+@freezed
+abstract class RemoteAssetTimeZoneMetadata extends RemoteAssetMetadataValue with _$RemoteAssetTimeZoneMetadata {
+  const factory RemoteAssetTimeZoneMetadata({required String timeZone}) = _RemoteAssetTimeZoneMetadata;
+
+  const RemoteAssetTimeZoneMetadata._();
+
+  @override
+  Map<String, dynamic> toJson() => {'timeZone': timeZone};
 }
