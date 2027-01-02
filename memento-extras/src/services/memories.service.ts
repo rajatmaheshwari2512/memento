@@ -13,6 +13,7 @@ import {
   candidatesForDays, candidatesForIds, candidatesForPerson, loadAllCounts, loadPairs, loadRecent, loadSpotlightPeople, standoutIds,
 } from "./memory-library.service.ts";
 import { chooseMoment, pickPerYear, pickPhotos, pickThenAndNow, score, thenAndNowPhotos, usable, yearsOf } from "./memory-picks.service.ts";
+import { keepChecked } from "./nudity.service.ts";
 import { type QualityBudget, runBudget, qualityFor } from "./memory-quality.service.ts";
 import {
   calendarPlans, duePlans, labelFor, memoryDates, momentEvents, pastBigDayDue, peoplePlans, personDays, type Span, spotlightDue, togetherPlans, togetherSlot, topicDue,
@@ -176,7 +177,7 @@ function pick(plan: Plan, all: Candidate[], options: Omit<PickOptions, "count" |
 async function choose(
   cred: Credential, userId: string, plan: Plan, topics: Map<string, string[]>, avoid: Set<string>, never: Set<string>, budget: QualityBudget, context: Context,
 ) {
-  const library = await candidatesFor(cred, userId, plan, topics, context);
+  const library = keepChecked(await candidatesFor(cred, userId, plan, topics, context));
   const all = library.filter((c) => !c.stacked);
   const focusPersonId = "person" in plan ? plan.person.id : undefined;
   const prefer = plan.theme === "festival" ? new Set(mentioningAssetIds(userId, plan.festival.words, FESTIVAL.maxMentions)) : undefined;

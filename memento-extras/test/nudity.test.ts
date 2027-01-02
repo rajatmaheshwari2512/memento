@@ -7,13 +7,13 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { PROMPT } from "../src/constants/nudity.constants.ts";
 import { parseScan } from "../src/schemas/nudity.schema.ts";
-import { askNudity, nudityRequest, saysYes } from "../src/services/nudity.service.ts";
 import { fakeLlama, listen } from "./helpers.ts";
 
 const dataDir = mkdtempSync(join(tmpdir(), "memento-extras-nudity-"));
 process.env.DATA_DIR = dataDir;
 process.env.GEMINI_API_KEY ??= "unused";
 process.env.MEMENTO_SECRET ??= "A".repeat(44);
+const { askNudity, nudityRequest, saysYes } = await import("../src/services/nudity.service.ts");
 const { removeGoneChecks, saveScans } = await import("../src/services/nudity-records.service.ts");
 const repo = await import("../src/services/repositories/nudity.repository.ts");
 const { closeDatabase, database } = await import("../src/db/database.ts");

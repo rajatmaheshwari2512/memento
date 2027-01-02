@@ -1046,6 +1046,39 @@ test("revisit the moment with no favourite or 5-star left: the best photo of an 
   assert.deepEqual(moment.picked, [withMom], `from ${day.length + 1} photos of 4 May 2019, the one with someone named`);
 });
 
+test("keep nudity out: off, any photo can be picked; on, only photos checked clear, never kept-out or unchecked ones; a queued creation with such a photo is dropped", async () => {
+  const may4 = [...assets.values()].filter((a) => local(a).startsWith("2019-05-04")).map((a) => a.id);
+  const withMom = may4.find((id) => assets.get(id)!.people.includes(MOM))!;
+  const check = (id: string, state: string) => sql(
+    "INSERT OR REPLACE INTO nudity_checks (asset_id, owner_id, state, models, source, checked_at) VALUES (?, ?, ?, 'm', 'scan', 't')", id, A.id, state,
+  );
+  check(withMom, "kept_out");
+  const moment = async () => (await preview("2021-07-01")).find((l) => l.theme === "moment");
+  assert.deepEqual((await moment()).picked, [withMom], "switched off, a kept-out photo can still be picked");
+
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: true } } })).status, 200);
+  assert.deepEqual((await moment()).picked, [], "nothing checked clear, nothing picked");
+  for (const id of may4.filter((id) => id !== withMom)) check(id, "clear");
+  check(may4.find((id) => id !== withMom)!, "candidate");
+  const picked = (await moment()).picked as string[];
+  assert.equal(picked.length, 1);
+  assert.ok(picked[0] !== withMom && picked[0] !== may4.find((id) => id !== withMom), "neither the kept-out nor the unchecked one");
+  check(withMom, "clear");
+  assert.deepEqual((await moment()).picked, [withMom]);
+
+  const job = collageJob();
+  assert.ok(JSON.parse(job.inputs).items.length > 0);
+  assert.equal((await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { creations: true } })).body.creations, true);
+  const before = renders.length;
+  sql("UPDATE creation_jobs SET state = 'queued', attempts = 0, asset_id = NULL, rendered_at = NULL, last_error = NULL, next_at = ? WHERE id = ?", new Date().toISOString(), job.id);
+  await night("2026-11-04");
+  await until("dropped", () => jobs().find((j) => j.id === job.id)!.state === "dropped");
+  assert.equal(jobs().find((j) => j.id === job.id)!.last_error, "a photo is kept out");
+  assert.equal(renders.length, before);
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: false } } })).status, 200);
+  assert.equal((await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { creations: false } })).body.creations, false);
+});
+
 test("turning off deletes the key in Immich; memories and labels stay", async () => {
   const off = await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { enabled: false } });
   assert.deepEqual([off.body.enabled, off.body.creations], [false, false]);

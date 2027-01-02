@@ -1,5 +1,17 @@
 import { ASK, PROMPT, YES_ABOVE } from "../constants/nudity.constants.ts";
+import { getFlags } from "./flags.service.ts";
+import { clearedOf } from "./repositories/nudity.repository.ts";
 import type { NudityAnswer, NudityReply, TopLogprob } from "../types/nudity.types.ts";
+
+export function nudityFilterOn(): boolean {
+  return getFlags().nudityFilter.enabled;
+}
+
+export function keepChecked<T extends { id: string }>(items: T[]): T[] {
+  if (items.length === 0 || !nudityFilterOn()) return items;
+  const clear = clearedOf(items.map((i) => i.id));
+  return items.filter((i) => clear.has(i.id));
+}
 
 export function nudityRequest(jpeg: Buffer): Record<string, unknown> {
   return {

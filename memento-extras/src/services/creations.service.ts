@@ -11,11 +11,13 @@ import { videosWaiting } from "./reduce-noise.service.ts";
 import { keyProblem, readKey } from "./memory-key.service.ts";
 import { animationFrames, bestSpread, cinematicPhoto } from "./memory-picks.service.ts";
 import { memoryDates, overlaps, type Span } from "./memory-themes.service.ts";
+import { keepChecked, nudityFilterOn } from "./nudity.service.ts";
 import {
   cardAssets, cardSince, cardsToFinish, drop, liveWorkIds, markDone, markRunning, nextDue, pickWeek, propose, queuedCount, release,
   requeueRunning, retryCardLater, retryLater, setCard, usedSpans,
 } from "./repositories/creations.repository.ts";
 import { memoryUser } from "./repositories/memories.repository.ts";
+import { clearedOf } from "./repositories/nudity.repository.ts";
 import { fitsBeforeQuiet, rendersMayStart, today } from "./schedule.service.ts";
 import type { CreationKind, CreationStamp, Job, JobInputs, Quality, WaitingCard } from "../types/creations.types.ts";
 import type { Candidate, Theme } from "../types/memories.types.ts";
@@ -80,6 +82,11 @@ async function runOne(job: Job): Promise<boolean> {
     stop(job, unwanted, fields);
     return true;
   }
+  const items = nudityFilterOn() ? (JSON.parse(job.inputs) as JobInputs).items ?? [] : [];
+  if (keepChecked(items).length < items.length) {
+    stop(job, "a photo is kept out", fields);
+    return true;
+  }
   const key = readKey(job.user_id);
   if ("reason" in key) {
     stop(job, "no working key", fields);
@@ -134,7 +141,9 @@ async function finishCards(): Promise<void> {
 }
 
 async function finishCard(card: WaitingCard): Promise<void> {
-  const { creations, photos } = cardAssets(card);
+  const { creations, photos: all } = cardAssets(card);
+  const cleared = nudityFilterOn() ? clearedOf(all) : null;
+  const photos = cleared ? all.filter((id) => cleared.has(id)) : all;
   if (creations.length === 0 || memoryUser(card.user_id)?.creations !== 1) return setCard(card.id, "empty");
   if (today() > addDays(card.week, CARD_SHOW_DAYS - 1)) return setCard(card.id, "late");
   const key = readKey(card.user_id);
