@@ -3,6 +3,7 @@
 set -eu
 
 work={{ memento_extras_dir }}/night/nudity
+filter=$work/filter
 image={{ memento_extras_image_ref }}
 
 checks() {
@@ -21,25 +22,25 @@ switch=$(checks --switch)
 if [ "$switch" != on ]; then echo "The nudity filter is switched off."; exit 0; fi
 
 list=$(checks --list-sql)
-if ! printf '%s\n' "$list" | immich_sql -F "$(printf '\t')" > "$work/memory-assets.tsv.new"; then
-  rm -f "$work/memory-assets.tsv.new"
+if ! printf '%s\n' "$list" | immich_sql -F "$(printf '\t')" > "$filter/memory-assets.tsv.new"; then
+  rm -f "$filter/memory-assets.tsv.new"
   echo "Immich's memories couldn't be listed; nothing was taken out." >&2
   exit 1
 fi
-chown {{ memento_extras_uid }}:{{ memento_extras_uid }} "$work/memory-assets.tsv.new"
-chmod 0600 "$work/memory-assets.tsv.new"
-mv "$work/memory-assets.tsv.new" "$work/memory-assets.tsv"
+chown {{ memento_extras_uid }}:{{ memento_extras_uid }} "$filter/memory-assets.tsv.new"
+chmod 0600 "$filter/memory-assets.tsv.new"
+mv "$filter/memory-assets.tsv.new" "$filter/memory-assets.tsv"
 
 left=0
 checks --removals ${MEMORY_FILTER_DRY_RUN:+--dry-run} || left=$?
 if [ "$left" != 0 ] && [ "$left" != 3 ]; then exit "$left"; fi
-if [ -f "$work/removals.sql" ]; then
-  if ! immich_sql < "$work/removals.sql"; then
-    rm -f "$work/removals.sql"
+if [ -f "$filter/removals.sql" ]; then
+  if ! immich_sql < "$filter/removals.sql"; then
+    rm -f "$filter/removals.sql"
     echo "Taking photos out of Immich's memories failed; nothing was changed." >&2
     exit 1
   fi
-  rm -f "$work/removals.sql"
+  rm -f "$filter/removals.sql"
 fi
 if [ "$left" = 3 ]; then
   echo "More photos to take out than one run takes; the rest wait for the next hour." >&2

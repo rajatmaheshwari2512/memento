@@ -24,6 +24,8 @@
   loop:
     - "{{ memento_extras_dir }}/night"
     - "{{ memento_extras_dir }}/night/nudity"
+    - "{{ memento_extras_dir }}/night/nudity/scan"
+    - "{{ memento_extras_dir }}/night/nudity/filter"
 
 - name: Download the caption model
   ansible.builtin.get_url:

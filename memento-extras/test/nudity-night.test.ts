@@ -13,8 +13,11 @@ import { fakeLlama, listen } from "./helpers.ts";
 const run = promisify(execFile);
 const dataDir = mkdtempSync(join(tmpdir(), "memento-extras-nudity-night-"));
 const dir = join(dataDir, "nudity");
-const frames = join(dir, "frames");
+const scanDir = join(dir, "scan");
+const filterDir = join(dir, "filter");
+const frames = join(scanDir, "frames");
 mkdirSync(frames, { recursive: true });
+mkdirSync(filterDir);
 const env = { ...process.env, DATA_DIR: dataDir, GEMINI_API_KEY: "unused", MEMENTO_SECRET: "A".repeat(44) };
 const OWNER = randomUUID();
 
@@ -34,7 +37,7 @@ const askBroken = item("2026-11-03 10:00:00.5+00");
 const photos = join(dataDir, "photos.tsv");
 const line = (i: Item) => [i.id, OWNER, i.type, `/data/thumbs/${i.id}.jpeg`, i.uploadedAt, `/data/library/${i.id}.mp4`, i.type === "VIDEO" ? 12000 : 0].join("\t");
 writeFileSync(photos, [fresh, older, urgent, video, clear, failed, lostFrames, collage, askYes, askNo, askBroken].map(line).join("\n") + "\n");
-writeFileSync(join(dir, "memory-assets.tsv"), [randomUUID(), urgent.id, "2027-01-02T00:00:00Z", "2027-01-05T00:00:00Z"].join("\t") + "\n");
+writeFileSync(join(filterDir, "memory-assets.tsv"), [randomUUID(), urgent.id, "2027-01-02T00:00:00Z", "2027-01-05T00:00:00Z"].join("\t") + "\n");
 
 const putFrames = (i: Item, ...contents: string[]) => {
   mkdirSync(join(frames, i.id), { recursive: true });
@@ -125,7 +128,7 @@ test("switched off (the default): nothing to scan, nothing to ask, the model is 
   assert.deepEqual(readdirSync(frames), []);
   putAllFrames();
   assert.equal((await checks("--count")).stdout.trim(), "off");
-  assert.ok(!existsSync(join(dir, "todo.tsv")));
+  assert.ok(!existsSync(join(scanDir, "todo.tsv")));
   const off = await ask();
   assert.equal(off.summary.stopped, "switched off");
   assert.deepEqual(seen, []);
@@ -134,7 +137,7 @@ test("switched off (the default): nothing to scan, nothing to ask, the model is 
 
 test("the scan list: unchecked photos and candidates whose frames are gone; Immich memory photos first, then the newest; never creations or decided photos", async () => {
   assert.equal((await checks("--photos", photos, "--to-scan")).stdout.trim(), "5");
-  const todo = readFileSync(join(dir, "todo.tsv"), "utf8").trim().split("\n").map((l) => l.split("\t"));
+  const todo = readFileSync(join(scanDir, "todo.tsv"), "utf8").trim().split("\n").map((l) => l.split("\t"));
   assert.deepEqual(todo.map((r) => r[0]), [urgent.id, fresh.id, lostFrames.id, video.id, older.id]);
   assert.deepEqual(todo[3], [video.id, OWNER, "video", `/data/thumbs/${video.id}.jpeg`, `/data/library/${video.id}.mp4`, "12000"]);
   assert.ok(!existsSync(join(frames, clear.id)), "frames of a decided photo are tidied away");
@@ -160,7 +163,7 @@ test("--yield: a render running makes the day's steps answer busy", async () => 
 
 test("the scanner's results are saved: clear, candidate, or one more failed try", async () => {
   const result = (i: Item, fields: Record<string, unknown>) => JSON.stringify({ id: i.id, owner: OWNER, seconds: 1, ...fields });
-  writeFileSync(join(dir, "scans.jsonl"), [
+  writeFileSync(join(scanDir, "scans.jsonl"), [
     result(fresh, { status: "ok", frames: 1, small: 0.05, large: 0.1, flagged: false, asked: 0 }),
     result(older, { status: "unreadable", frames: 0 }),
     result(urgent, { status: "ok", frames: 1, small: 0.2, large: 0.35, flagged: true, asked: 1 }),
@@ -220,7 +223,7 @@ test("clean-up: checks of photos gone from Immich are removed; a broken list rem
 });
 
 test("Immich's memories: the list query and a removal script while switched on; nothing at all while off or without a start time", async () => {
-  const script = join(dir, "removals.sql");
+  const script = join(filterDir, "removals.sql");
   assert.equal((await checks("--switch")).stdout.trim(), "on");
   const sql = (await checks("--list-sql")).stdout;
   assert.match(sql, /^DO \$\$\n.*RAISE EXCEPTION.*END \$\$;\nSELECT m\.id, ma\."assetId".*FROM memory m JOIN memory_asset ma/s);
@@ -229,7 +232,7 @@ test("Immich's memories: the list query and a removal script while switched on; 
   const unchecked = randomUUID();
   const soon = new Date(Date.now() + 3_600_000).toISOString();
   const made = new Date(Date.now() + 1_000).toISOString();
-  writeFileSync(join(dir, "memory-assets.tsv"), [
+  writeFileSync(join(filterDir, "memory-assets.tsv"), [
     [memory, askYes.id, made, soon], [memory, askNo.id, made, soon], [memory, unchecked, made, soon], [memory, collage.id, made, soon],
     [randomUUID(), askYes.id, "2026-12-01T00:00:00.000Z", soon],
   ].map((r) => r.join("\t")).join("\n") + "\n");
@@ -241,12 +244,12 @@ test("Immich's memories: the list query and a removal script while switched on; 
   await checks("--removals");
   assert.match(readFileSync(script, "utf8"), /COMMIT;\n$/);
 
-  writeFileSync(join(dir, "memory-assets.tsv"), Array.from({ length: 101 }, () => [randomUUID(), askYes.id, made, soon].join("\t")).join("\n") + "\n");
+  writeFileSync(join(filterDir, "memory-assets.tsv"), Array.from({ length: 101 }, () => [randomUUID(), askYes.id, made, soon].join("\t")).join("\n") + "\n");
   const capped = await checks("--removals").then(() => ({ code: 0, stdout: "" }), (e: { code: number; stdout: string }) => e);
   assert.deepEqual([capped.code, lastLog(capped.stdout).removing, lastLog(capped.stdout).left], [3, 100, 1]);
   assert.equal(readFileSync(script, "utf8").split("\n").filter((l) => l.endsWith(`\t${askYes.id}`)).length, 100, "the capped set is still taken out");
 
-  writeFileSync(join(dir, "memory-assets.tsv"), [memory, askNo.id, made, soon].join("\t") + "\n");
+  writeFileSync(join(filterDir, "memory-assets.tsv"), [memory, askNo.id, made, soon].join("\t") + "\n");
   assert.equal(lastLog((await checks("--removals")).stdout).removing, 0);
   assert.ok(!existsSync(script), "nothing to take out, no script");
 

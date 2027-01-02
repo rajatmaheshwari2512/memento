@@ -17,7 +17,7 @@ export const SCAN_STOPPED = "the scanner stopped during this photo";
 export const NUDENET_MODELS = "nudenet-3.4 320n+640m";
 
 export const WORK_FILES = {
-  todo: "todo.tsv", scans: "scans.jsonl", frames: "frames", memoryAssets: "memory-assets.tsv", removals: "removals.sql",
+  todo: "scan/todo.tsv", scans: "scan/scans.jsonl", frames: "scan/frames", memoryAssets: "filter/memory-assets.tsv", removals: "filter/removals.sql",
 } as const;
 
 export const PENDING_REMOVE_BEFORE_SHOW_MS = 2 * 3_600_000;

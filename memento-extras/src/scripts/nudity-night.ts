@@ -80,7 +80,9 @@ if (args["to-scan"]) {
   else {
     tidyFrames(frames);
     const items = toScan(args.photos, frames, readMemoryAssetIds(join(dir, WORK_FILES.memoryAssets)));
-    writeFileSync(join(dir, WORK_FILES.todo), items.map((i) => [i.id, i.ownerId, i.type, i.preview, i.original, i.ms].join("\t") + "\n").join(""), { mode: 0o600 });
+    const todo = join(dir, WORK_FILES.todo);
+    rmSync(todo, { force: true });
+    writeFileSync(todo, items.map((i) => [i.id, i.ownerId, i.type, i.preview, i.original, i.ms].join("\t") + "\n").join(""), { mode: 0o600, flag: "wx" });
     console.log(items.length);
   }
   done();
