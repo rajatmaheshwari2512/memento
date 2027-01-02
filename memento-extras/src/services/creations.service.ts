@@ -141,9 +141,11 @@ async function finishCards(): Promise<void> {
 }
 
 async function finishCard(card: WaitingCard): Promise<void> {
-  const { creations, photos: all } = cardAssets(card);
-  const cleared = nudityFilterOn() ? clearedOf(all) : null;
-  const photos = cleared ? all.filter((id) => cleared.has(id)) : all;
+  const assets = cardAssets(card);
+  const made = assets.creations.map((c) => ({ assetId: c.assetId, inputIds: ((JSON.parse(c.inputs) as JobInputs).items ?? []).map((i) => i.id) }));
+  const cleared = nudityFilterOn() ? clearedOf([...assets.photos, ...made.flatMap((c) => c.inputIds)]) : null;
+  const photos = cleared ? assets.photos.filter((id) => cleared.has(id)) : assets.photos;
+  const creations = made.filter((c) => !cleared || c.inputIds.every((id) => cleared.has(id))).map((c) => c.assetId);
   if (creations.length === 0 || memoryUser(card.user_id)?.creations !== 1) return setCard(card.id, "empty");
   if (today() > addDays(card.week, CARD_SHOW_DAYS - 1)) return setCard(card.id, "late");
   const key = readKey(card.user_id);

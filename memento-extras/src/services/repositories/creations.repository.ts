@@ -125,14 +125,14 @@ export function retryCardLater(id: number, at: string): void {
   database().prepare("UPDATE creation_cards SET attempts = attempts + 1, next_at = ?, updated_at = ? WHERE id = ?").run(at, new Date().toISOString(), id);
 }
 
-export function cardAssets(card: CardRow): { creations: string[]; photos: string[] } {
+export function cardAssets(card: CardRow): { creations: Array<{ assetId: string; inputs: string }>; photos: string[] } {
   const db = database();
   const creations = db.prepare(
-    `SELECT asset_id FROM creation_jobs WHERE card_id = ? AND state = 'done' AND asset_id IS NOT NULL
+    `SELECT asset_id, inputs FROM creation_jobs WHERE card_id = ? AND state = 'done' AND asset_id IS NOT NULL
      ORDER BY CASE kind WHEN 'collage' THEN 0 WHEN 'recap' THEN 1 ELSE 2 END, id`,
-  ).all(card.id) as Array<{ asset_id: string }>;
+  ).all(card.id) as Array<{ asset_id: string; inputs: string }>;
   const photos = db.prepare("SELECT asset_id FROM themed_memory_assets WHERE themed_memory_id = ?").all(card.themed_memory_id) as Array<{ asset_id: string }>;
-  return { creations: creations.map((r) => r.asset_id), photos: photos.map((r) => r.asset_id) };
+  return { creations: creations.map((r) => ({ assetId: r.asset_id, inputs: r.inputs })), photos: photos.map((r) => r.asset_id) };
 }
 
 export function setCard(id: number, status: "created" | "empty" | "late" | "failed", memoryId: string | null = null): void {

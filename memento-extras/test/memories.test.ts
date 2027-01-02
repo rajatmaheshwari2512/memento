@@ -1079,6 +1079,37 @@ test("keep nudity out: off, any photo can be picked; on, only photos checked cle
   assert.equal((await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { creations: false } })).body.creations, false);
 });
 
+test("keep nudity out of cards: on, a creation made from a photo not checked clear is left off the card; off, every creation is on it", async () => {
+  const card = cards()[0]!;
+  const made = jobs().filter((j) => (j as unknown as { card_id: number | null }).card_id === card.id && j.state === "done");
+  const inputs = (j: { inputs: string }) => (JSON.parse(j.inputs).items as Array<{ id: string }>).map((i) => i.id);
+  const photos = (sqlAll(`SELECT a.asset_id FROM themed_memory_assets a JOIN creation_cards c ON c.themed_memory_id = a.themed_memory_id WHERE c.id = ${card.id}`) as Array<{ asset_id: string }>)
+    .map((r) => r.asset_id);
+  const unchecked = inputs(made[0]!)[0]!;
+  for (const id of new Set([...photos, ...made.flatMap(inputs)])) {
+    sql("INSERT OR REPLACE INTO nudity_checks (asset_id, owner_id, state, models, source, checked_at) VALUES (?, ?, 'clear', 'm', 'scan', 't')", id, A.id);
+  }
+  sql("DELETE FROM nudity_checks WHERE asset_id = ?", unchecked);
+  const kept = made.filter((j) => !inputs(j).includes(unchecked)).map((j) => j.asset_id);
+  assert.ok(made.length >= 2 && kept.length < made.length);
+
+  await night(card.week);
+  assert.equal((await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { creations: true } })).body.creations, true);
+  const remake = async () => {
+    sql("UPDATE creation_cards SET status = 'waiting', memory_id = NULL, attempts = 0, next_at = NULL WHERE id = ?", card.id);
+    await until("the card made", () => cards().find((c) => c.id === card.id)!.status === "created");
+    return memoryOf(cards().find((c) => c.id === card.id)!.memory_id!).body.assetIds as string[];
+  };
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: true } } })).status, 200);
+  const on = await remake();
+  assert.deepEqual(on.slice(0, kept.length), kept);
+  assert.deepEqual(on.slice(kept.length).toSorted(), photos.filter((id) => id !== unchecked).toSorted());
+  assert.equal((await call("PUT", "/flags", { cookie: COOKIE.A, json: { nudityFilter: { enabled: false } } })).status, 200);
+  assert.deepEqual((await remake()).slice(0, made.length), made.map((j) => j.asset_id));
+  assert.equal((await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { creations: false } })).body.creations, false);
+  sql("UPDATE creation_cards SET status = 'created', memory_id = ? WHERE id = ?", card.memory_id!, card.id);
+});
+
 test("turning off deletes the key in Immich; memories and labels stay", async () => {
   const off = await call("PUT", "/memories/settings", { cookie: COOKIE.A, json: { enabled: false } });
   assert.deepEqual([off.body.enabled, off.body.creations], [false, false]);
