@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { ContainerDirectoryItem, ExifDateTime, Tags } from 'exiftool-vendored';
+import { ContainerDirectoryItem, ExifDateTime, Tags, defaultVideosToUTC } from 'exiftool-vendored';
 import { Insertable } from 'kysely';
 import { isUndefined, omitBy, pick } from 'lodash-es';
-import { DateTime, Duration } from 'luxon';
+import { DateTime, Duration, Info } from 'luxon';
 import { Stats } from 'node:fs';
 import { constants } from 'node:fs/promises';
 import { join, parse } from 'node:path';
@@ -11,6 +11,7 @@ import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import {
   AssetFileType,
+  AssetMetadataKey,
   AssetType,
   AssetVisibility,
   ChecksumAlgorithm,
@@ -246,7 +247,7 @@ export class MetadataService extends BaseService {
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
 
-    const dates = this.getDates(asset, exifTags, stats);
+    const dates = this.getDates(asset, exifTags, stats, await this.getUploadedTimeZone(asset, exifTags));
 
     const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
@@ -1000,10 +1001,26 @@ export class MetadataService extends BaseService {
     }
   }
 
+  private async getUploadedTimeZone(asset: { id: string; type: AssetType }, exifTags: ImmichTags) {
+    if (asset.type !== AssetType.Video || exifTags.zoneSource !== defaultVideosToUTC) {
+      return null;
+    }
+
+    const metadata = await this.assetRepository.getMetadataByKey(asset.id, AssetMetadataKey.MementoTimeZone);
+    const timeZone = metadata?.value.timeZone;
+    if (typeof timeZone !== 'string') {
+      return null;
+    }
+
+    const zone = Info.normalizeZone(timeZone);
+    return zone.isValid ? zone.name : null;
+  }
+
   private getDates(
     asset: { id: string; originalPath: string; fileCreatedAt: Date },
     exifTags: ImmichTags,
     stats: Stats,
+    uploadedTimeZone: string | null = null,
   ) {
     const result = firstDateTime(exifTags);
     const tag = result?.tag;
@@ -1017,7 +1034,7 @@ export class MetadataService extends BaseService {
     }
 
     // timezone
-    let timeZone = exifTags.zone ?? null;
+    let timeZone = uploadedTimeZone ?? exifTags.zone ?? null;
     if (timeZone === null && (dateTime?.rawValue?.endsWith('Z') || dateTime?.rawValue?.endsWith('+00:00'))) {
       // exiftool-vendored returns "no timezone" information even though "+00:00" might be set explicitly
       // https://github.com/photostructure/exiftool-vendored.js/issues/203

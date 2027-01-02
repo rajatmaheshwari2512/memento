@@ -423,6 +423,7 @@ export const UserMetadataKeySchema = z
 
 export enum AssetMetadataKey {
   MobileApp = 'mobile-app',
+  MementoTimeZone = 'memento-time-zone',
 }
 
 export enum UserAvatarColor {
