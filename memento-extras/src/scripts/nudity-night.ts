@@ -191,7 +191,7 @@ for (const { assetId, ownerId } of queue) {
     else counts.cleared++;
   } catch (error) {
     const kind = error instanceof Error ? ((error as { code?: string }).code ?? error.message) : "failed";
-    log({ event: "nudity_check_failed", assetId, error: kind });
+    log({ event: "nudity_check_failed", error: kind });
     if (!(await modelAnswers(url))) finish("the model stopped answering", 1);
     counts.failed++;
     if (recordNudityFailure(assetId, ownerId, kind) === "failed") removeFrames(frames, assetId);

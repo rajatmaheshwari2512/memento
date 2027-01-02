@@ -185,7 +185,8 @@ test("Qwen is asked frame by frame until a yes: yes or p(yes) over 0.5 keeps it 
   const first = await ask();
   assert.deepEqual(seen, ["no 0.2", "yes 0.4", "no 0.3", "no 0.45", "nologprobs"]);
   assert.deepEqual([first.summary.checked, first.summary.keptOut, first.summary.cleared, first.summary.failed, first.summary.stopped], [3, 1, 1, 1, "all done"]);
-  assert.match(first.stdout, /"event":"nudity_check_failed".*"error":"no logprobs in the reply"/);
+  assert.match(first.stdout, /"event":"nudity_check_failed","error":"no logprobs in the reply"/);
+  for (const i of [askYes, askNo, askBroken]) assert.ok(!first.stdout.includes(i.id), "no photo ids in the log");
   const all = rows();
   assert.deepEqual([all.get(askYes.id)!.state, all.get(askYes.id)!.asked, all.get(askYes.id)!.p_yes], ["kept_out", 2, 0.4]);
   assert.deepEqual([all.get(askNo.id)!.state, all.get(askNo.id)!.asked, all.get(askNo.id)!.p_yes], ["clear", 2, 0.45]);
