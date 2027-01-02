@@ -290,4 +290,34 @@ export const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    name: "16: nudity checks",
+    run(db) {
+      db.exec(`
+        -- Each photo's nudity check (nudity-night.ts). No row: not checked yet.
+        CREATE TABLE nudity_checks (
+          asset_id    TEXT PRIMARY KEY,
+          owner_id    TEXT NOT NULL,
+          state       TEXT NOT NULL CHECK (state IN ('clear', 'candidate', 'kept_out', 'failed')),
+          small_score REAL,
+          large_score REAL,
+          frames      INTEGER,
+          p_yes       REAL,
+          asked       INTEGER,
+          tries       INTEGER NOT NULL DEFAULT 0,
+          last_error  TEXT,
+          models      TEXT NOT NULL,
+          source      TEXT NOT NULL CHECK (source IN ('trial', 'scan')),
+          checked_at  TEXT NOT NULL
+        );
+        CREATE INDEX nudity_checks_state ON nudity_checks (state);
+
+        -- When the nudity filter was last switched on (flags.service.ts). No row: off.
+        CREATE TABLE nudity_switch (
+          id       INTEGER PRIMARY KEY CHECK (id = 1),
+          on_since TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

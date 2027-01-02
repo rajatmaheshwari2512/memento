@@ -16,22 +16,24 @@ const { migrate } = await import("../src/db/database.ts");
 const version = (db: DatabaseSync) => (db.prepare("PRAGMA user_version").get() as any).user_version;
 const schema = (db: DatabaseSync) => db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY name").all().map((r) => ({ ...r }));
 
-test("a fresh database is migrated to version 15", () => {
+test("a fresh database is migrated to version 16", () => {
   const db = new DatabaseSync(":memory:");
   migrate(db, MIGRATIONS);
   assert.equal(BASELINE_VERSION, 12);
-  assert.equal(version(db), 15);
+  assert.equal(version(db), 16);
   assert.ok(schema(db).some((o) => o.name === "captions_fts"));
   assert.ok(schema(db).some((o) => o.name === "backup_settings"));
+  assert.ok(schema(db).some((o) => o.name === "nudity_checks"));
+  assert.ok(schema(db).some((o) => o.name === "nudity_switch"));
 });
 
-test("a database already at version 15 is left exactly as it is", () => {
+test("a database already at version 16 is left exactly as it is", () => {
   const db = new DatabaseSync(":memory:");
   migrate(db, MIGRATIONS);
   db.exec("INSERT INTO flags VALUES ('a.b', 'true', 't', 'admin')");
   const before = schema(db);
   migrate(db, MIGRATIONS);
-  assert.equal(version(db), 15);
+  assert.equal(version(db), 16);
   assert.deepEqual(schema(db), before);
   assert.equal((db.prepare("SELECT count(*) AS n FROM flags").get() as any).n, 1);
 });
@@ -63,7 +65,7 @@ test("a version-12 database with data is updated, and every row stays", () => {
   const noiseBefore = without("noise_jobs", "step");
   assert.equal(rows("noise_jobs")[0]!.step, "cleaning");
   migrate(db, MIGRATIONS);
-  assert.equal(version(db), 15);
+  assert.equal(version(db), 16);
   assert.deepEqual(Object.fromEntries(tables.map((t) => [t, rows(t)])), before);
   assert.deepEqual(rows("noise_jobs"), noiseBefore);
   assert.equal(rows("creation_cards").length, 3);
@@ -80,6 +82,37 @@ test("a version-12 database with data is updated, and every row stays", () => {
   db.exec("PRAGMA foreign_keys = ON; DELETE FROM themed_memories WHERE id = 1;");
   assert.equal(rows("creation_cards").length, 0, "cards still follow their memory");
   assert.equal(rows("creation_jobs").length, 0, "creations still follow their memory");
+});
+
+test("a version-15 database with data is updated to 16, every row stays, and the nudity tables start empty", () => {
+  const db = new DatabaseSync(":memory:");
+  migrate(db, MIGRATIONS.slice(0, 4));
+  assert.equal(version(db), 15);
+  db.exec(`
+    INSERT INTO flags VALUES ('captions.enabled', 'false', 't', 'admin');
+    INSERT INTO captions (id, asset_id, owner_id, caption, model, created_at) VALUES (5, 'a1', 'u1', 'A dog.', 'm', 't');
+    INSERT INTO caption_tags VALUES (5, 'Pet');
+    INSERT INTO memory_users (user_id, created_at, updated_at) VALUES ('u1', 't', 't');
+    INSERT INTO themed_memories (id, user_id, theme, theme_key, status, made_on, created_at) VALUES (1, 'u1', 'topic', 'topic:food:2026-11-29', 'created', '2026-11-29', 't');
+    INSERT INTO themed_memory_assets VALUES (1, 'a1');
+    INSERT INTO asset_quality VALUES ('a1', 20.5, 120, 3, 250, 't');
+    INSERT INTO backup_settings VALUES ('u1', 'saver', 't');
+  `);
+  const rows = (table: string) => db.prepare(`SELECT * FROM ${table}`).all().map((r) => ({ ...r }));
+  const tables = ["flags", "captions", "caption_tags", "memory_users", "themed_memories", "themed_memory_assets", "asset_quality", "backup_settings"];
+  const before = Object.fromEntries(tables.map((t) => [t, rows(t)]));
+  migrate(db, MIGRATIONS);
+  assert.equal(version(db), 16);
+  assert.deepEqual(Object.fromEntries(tables.map((t) => [t, rows(t)])), before);
+  assert.deepEqual([rows("nudity_checks"), rows("nudity_switch")], [[], []]);
+  const check = "INSERT INTO nudity_checks (asset_id, owner_id, state, models, source, checked_at) VALUES";
+  db.exec(`${check} ('a1', 'u1', 'kept_out', 'm', 'trial', 't')`);
+  assert.equal(rows("nudity_checks")[0]!.tries, 0);
+  assert.throws(() => db.exec(`${check} ('a2', 'u1', 'maybe', 'm', 'scan', 't')`), /CHECK/);
+  assert.throws(() => db.exec(`${check} ('a3', 'u1', 'clear', 'm', 'guess', 't')`), /CHECK/);
+  assert.throws(() => db.exec(`${check} ('a1', 'u1', 'clear', 'm', 'scan', 't')`), /UNIQUE|PRIMARY/);
+  db.exec("INSERT INTO nudity_switch VALUES (1, 't')");
+  assert.throws(() => db.exec("INSERT INTO nudity_switch VALUES (2, 't')"), /CHECK/);
 });
 
 test("a database at versions 1 to 11 is refused, and left alone", () => {
@@ -103,20 +136,21 @@ test("steps after the baseline are numbered from 13 and applied in order, once",
   assert.equal(MIGRATIONS[1]!.name, "13: backup quality");
   assert.equal(MIGRATIONS[2]!.name, "14: drop the unused noise step");
   assert.equal(MIGRATIONS[3]!.name, "15: more themed memory themes");
+  assert.equal(MIGRATIONS[4]!.name, "16: nudity checks");
   const steps = [
     ...MIGRATIONS,
-    { name: "16: a", run: (d: DatabaseSync) => d.exec("CREATE TABLE a (x)") },
-    { name: "17: b", run: (d: DatabaseSync) => d.exec("CREATE TABLE b (x)") },
+    { name: "17: a", run: (d: DatabaseSync) => d.exec("CREATE TABLE a (x)") },
+    { name: "18: b", run: (d: DatabaseSync) => d.exec("CREATE TABLE b (x)") },
   ];
   const old = new DatabaseSync(":memory:");
   migrate(old, MIGRATIONS);
   migrate(old, steps);
-  assert.equal(version(old), 17);
+  assert.equal(version(old), 18);
   migrate(old, steps);
-  assert.equal(version(old), 17);
+  assert.equal(version(old), 18);
   const fresh = new DatabaseSync(":memory:");
   migrate(fresh, steps);
-  assert.equal(version(fresh), 17);
+  assert.equal(version(fresh), 18);
   assert.deepEqual(schema(fresh), schema(old));
 });
 
