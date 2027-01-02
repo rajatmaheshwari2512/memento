@@ -156,3 +156,25 @@ def test_labels_come_from_the_model_and_a_model_with_other_labels_is_refused(mon
     monkeypatch.setattr(FakeSession, "names", str(dict(enumerate(swapped))))
     with pytest.raises(ValueError, match="labels"):
         nudity.Detector("320n.onnx")
+
+class FakeDetector:
+    def score(self, rgb):
+        return 0.1
+
+
+VIDEO = {"id": "11111111-2222-4333-8444-555555555555", "owner": "66666666-7777-4888-8999-aaaaaaaaaaaa", "type": "video",
+         "preview": "", "original": "/data/library/clip.mp4", "ms": "20000"}
+
+
+@pytest.mark.parametrize("readable, status", [({2.5, 7.5, 12.5, 17.5}, "ok"), ({2.5, 17.5}, "ok"), ({12.5}, "error"), (set(), "error")])
+def test_a_video_counts_as_checked_only_when_at_least_half_its_frames_decode(monkeypatch, tmp_path, readable, status):
+    tried = []
+
+    def decode(path, deadline, at=None):
+        tried.append(at)
+        return np.zeros((4, 4, 3), np.uint8) if at in readable else None
+
+    monkeypatch.setattr(nudity, "decode", decode)
+    result = nudity.scan(VIDEO, {"320n": FakeDetector(), "640m": FakeDetector()}, tmp_path)
+    assert tried == [2.5, 7.5, 12.5, 17.5]
+    assert (result["status"], result["frames"]) == (status, len(readable))

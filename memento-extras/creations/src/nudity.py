@@ -226,15 +226,16 @@ def scan(item: dict[str, str], detectors: dict[str, Detector], frames_dir: Path)
     if preview is not None:
         images.append((preview, item["preview"], None))
     if item["type"] == "video":
+        times = frame_times(int(item["ms"]) if item["ms"].isdigit() else 0)
         frames = 0
-        for at in frame_times(int(item["ms"]) if item["ms"].isdigit() else 0):
+        for at in times:
             frame = decode(item["original"], deadline, at)
             if frame is None:
-                break
+                continue
             images.append((frame, item["original"], at))
             frames += 1
-        if frames == 0:
-            return {"status": "error", "error": "no frames from the video", "frames": len(images)}
+        if frames == 0 or frames * 2 < len(times):
+            return {"status": "error", "error": "too few frames from the video", "frames": len(images)}
     if not images:
         return {"status": "unreadable", "frames": 0}
     scores = []
