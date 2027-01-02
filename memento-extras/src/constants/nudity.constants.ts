@@ -66,6 +66,6 @@ export const TRIAL_MIN_SCORE = 0.3;
 
 export const TRIAL_CHECKED_AT = "2027-01-02T03:37:00Z";
 
-export const TRIAL_MIN_ROWS = 100_000;
+export const TRIAL_MIN_ROWS = 1_000;
 
 export const IMPORT_BATCH = 5_000;

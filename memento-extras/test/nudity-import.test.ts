@@ -85,13 +85,13 @@ test("files in the wrong format, or too few NudeNet rows, are refused before any
   writeFileSync(bad, nn(randomUUID(), A, "image", 1, "ok", 0, 0).join("\n") + "\nnot\ta\tresult\n");
   assert.throws(() => importTrialVerdicts([bad], [qwen], 1), /bad\.tsv, line 3: not in the trial's format/);
   assert.throws(() => importTrialVerdicts([nudenet], [nudenet], 1), /nudenet\.tsv, line 1: not in the trial's format/);
-  assert.throws(() => importTrialVerdicts([nudenet], [qwen], 100_000), /only 20 NudeNet rows/);
+  assert.throws(() => importTrialVerdicts([nudenet], [qwen], 1_000), /only 20 NudeNet rows/);
 
   const env = { ...process.env, DATA_DIR: dataDir };
   const script = ["--disable-warning=ExperimentalWarning", "src/scripts/import-nudity.ts", "--nudenet", nudenet, "--qwen", qwen];
   const refused = await run(process.execPath, script, { env, cwd: join(import.meta.dirname, "..") }).then(() => null, (e: { code: number; stderr: string }) => e);
   assert.equal(refused?.code, 1);
-  assert.match(refused!.stderr, /fewer than 100000/);
+  assert.match(refused!.stderr, /fewer than 1000/);
   const { stdout } = await run(process.execPath, [...script, "--min-rows", "10"], { env, cwd: join(import.meta.dirname, "..") });
   assert.deepEqual(JSON.parse(stdout).imported, 0);
 });
