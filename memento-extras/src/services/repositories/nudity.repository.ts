@@ -1,6 +1,6 @@
 import { FAILED_TRIES, NUDENET_MODELS } from "../../constants/nudity.constants.ts";
 import { atomically, database } from "../../db/database.ts";
-import type { NudityCandidate, NudityState, Scan, Verdict } from "../../types/nudity.types.ts";
+import type { NudityCandidate, NudityState, Scan, TrialCheck, Verdict } from "../../types/nudity.types.ts";
 
 export function recordNuditySwitch(on: boolean): void {
   if (on) {
@@ -77,6 +77,20 @@ export function nudityCandidates(): NudityCandidate[] {
   const rows = database().prepare("SELECT asset_id, owner_id FROM nudity_checks WHERE state = 'candidate' ORDER BY checked_at")
     .all() as Array<{ asset_id: string; owner_id: string }>;
   return rows.map((r) => ({ assetId: r.asset_id, ownerId: r.owner_id }));
+}
+
+export function insertTrialChecks(checks: TrialCheck[], checkedAt: string): number {
+  return atomically(() => {
+    const insert = database().prepare(`
+      INSERT INTO nudity_checks (asset_id, owner_id, state, small_score, large_score, frames, p_yes, asked, models, source, checked_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'trial', ?)
+      ON CONFLICT (asset_id) DO NOTHING
+    `);
+    return checks.reduce(
+      (n, c) => n + Number(insert.run(c.assetId, c.ownerId, c.state, c.small, c.large, c.frames, c.pYes, c.asked, c.models, checkedAt).changes),
+      0,
+    );
+  });
 }
 
 export function deleteNudityChecks(assetIds: string[]): void {

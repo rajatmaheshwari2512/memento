@@ -19,3 +19,16 @@ export type NudityCandidate = { assetId: string; ownerId: string };
 export type ScansSaved = { cleared: number; candidates: number; retry: number; failed: number; skipped: number };
 
 export type GoneChecks = { gone: number; removed: boolean };
+
+export type TrialCheck = {
+  assetId: string; ownerId: string; state: "clear" | "kept_out"; small: number; large: number; frames: number;
+  pYes: number | null; asked: number | null; models: string;
+};
+
+export type TrialModelRow = { ok: boolean; frames: number; best: number };
+
+export type TrialAnswer = { words: string[]; pYes: number | null; asked: number };
+
+export type TrialImport = {
+  imported: number; already: number; owners: Record<string, { notFlagged: number; qwenNo: number; keptOut: number; pending: number }>;
+};

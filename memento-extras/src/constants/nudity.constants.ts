@@ -13,3 +13,13 @@ export const FAILED_TRIES = 3;
 export const ASK_TIMEOUT_MS = 5 * 60_000;
 
 export const NUDENET_MODELS = "nudenet-3.4 320n+640m";
+
+export const TRIAL_QWEN = "Qwen3.5-2B-Q4_K_M";
+
+export const TRIAL_MIN_SCORE = 0.3;
+
+export const TRIAL_CHECKED_AT = "2027-01-02T03:37:00Z";
+
+export const TRIAL_MIN_ROWS = 100_000;
+
+export const IMPORT_BATCH = 5_000;
