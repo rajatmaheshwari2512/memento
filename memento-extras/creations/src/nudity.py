@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-from depth import HEADER
+from depth import parse_ppm
 
 MODELS = ("320n", "640m")
 NAMES = (
@@ -68,14 +68,6 @@ def frame_times(ms: int) -> list[float]:
     return [seconds * (i + 0.5) / n for i in range(n)]
 
 
-def read_ppm(data: bytes) -> np.ndarray:
-    m = HEADER.match(data)
-    if not m:
-        raise ValueError("not an 8-bit PPM")
-    w, h = int(m[1]), int(m[2])
-    return np.frombuffer(data, np.uint8, w * h * 3, m.end()).reshape(h, w, 3)
-
-
 def run(args: list[str], deadline: Deadline) -> bytes:
     out = subprocess.run(
         ["nice", "-n", "19", *args], capture_output=True, check=False, timeout=min(COMMAND_SECONDS, deadline.left())
@@ -100,7 +92,7 @@ def decode(path: str, deadline: Deadline, at: float | None = None) -> np.ndarray
     except (OSError, subprocess.TimeoutExpired):
         deadline.left()
         return None
-    return read_ppm(data) if data else None
+    return parse_ppm(data) if data else None
 
 
 def taps(src: int, dst: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

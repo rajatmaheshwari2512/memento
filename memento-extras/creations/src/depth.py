@@ -11,16 +11,20 @@ STD = np.array([0.229, 0.224, 0.225], np.float32)
 HEADER = re.compile(rb"P6\s+(?:#[^\n]*\n\s*)*(\d+)\s+(?:#[^\n]*\n\s*)*(\d+)\s+(?:#[^\n]*\n\s*)*255\s")
 
 
-def read_ppm(path: str) -> np.ndarray:
-    with open(path, "rb") as f:
-        data = f.read()
+def parse_ppm(data: bytes, fits=lambda w, h: True) -> np.ndarray:
     m = HEADER.match(data)
     if not m:
         raise ValueError("not an 8-bit PPM")
     w, h = int(m[1]), int(m[2])
-    if not (14 <= w <= 1022 and 14 <= h <= 1022 and w % 14 == 0 and h % 14 == 0):
+    if not fits(w, h):
         raise ValueError("unexpected size")
     return np.frombuffer(data, np.uint8, w * h * 3, m.end()).reshape(h, w, 3)
+
+
+def read_ppm(path: str) -> np.ndarray:
+    with open(path, "rb") as f:
+        data = f.read()
+    return parse_ppm(data, lambda w, h: 14 <= w <= 1022 and 14 <= h <= 1022 and w % 14 == 0 and h % 14 == 0)
 
 
 def main(model: str, src: str, dst: str) -> None:
