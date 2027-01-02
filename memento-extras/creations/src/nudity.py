@@ -114,29 +114,35 @@ def taps(src: int, dst: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return s, np.minimum(s + 1, src - 1), f
 
 
+def pick(image: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+    h, w = image.shape[:2]
+    out = np.zeros((len(rows), len(cols), image.shape[2]), image.dtype)
+    inside_rows, inside_cols = rows < h, cols < w
+    out[np.ix_(inside_rows, inside_cols)] = image[np.ix_(rows[inside_rows], cols[inside_cols])]
+    return out
+
+
 def resize(image: np.ndarray, size: int) -> np.ndarray:
-    side = image.shape[0]
+    side = max(image.shape[:2])
     x0, x1, fx = taps(side, size)
+    near, far = ((pick(image, r, x0), pick(image, r, x1)) for r in (x0, x1))
     if side >= 3 * size or side == 2 * size:
         one = 1 << COEF_BITS
         a0, a1 = np.rint((1 - fx) * one).astype(np.int64), np.rint(fx * one).astype(np.int64)
-        src = image.astype(np.int64)
-        rows = src[:, x0] * a0[None, :, None] + src[:, x1] * a1[None, :, None]
-        top = ((rows[x0] >> 4) * a0[:, None, None]) >> 16
-        bottom = ((rows[x1] >> 4) * a1[:, None, None]) >> 16
+        top, bottom = (p0.astype(np.int64) * a0[None, :, None] + p1.astype(np.int64) * a1[None, :, None] for p0, p1 in (near, far))
+        top = ((top >> 4) * a0[:, None, None]) >> 16
+        bottom = ((bottom >> 4) * a1[:, None, None]) >> 16
         return np.clip((top + bottom + 2) >> 2, 0, 255).astype(np.uint8)
-    src = image.astype(np.float32)
-    rows = np.floor(src[:, x0] * (1 - fx)[None, :, None] + src[:, x1] * fx[None, :, None] + 0.5)
-    out = np.floor(rows[x0] * (1 - fx)[:, None, None] + rows[x1] * fx[:, None, None] + 0.5)
+    top, bottom = (
+        np.floor(p0.astype(np.float32) * (1 - fx)[None, :, None] + p1.astype(np.float32) * fx[None, :, None] + 0.5)
+        for p0, p1 in (near, far)
+    )
+    out = np.floor(top * (1 - fx)[:, None, None] + bottom * fx[:, None, None] + 0.5)
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
 def model_input(rgb: np.ndarray, size: int) -> np.ndarray:
-    h, w = rgb.shape[:2]
-    side = max(h, w)
-    square = np.zeros((side, side, 3), np.uint8)
-    square[:h, :w] = rgb
-    bgr = resize(square, size)[:, :, ::-1]
+    bgr = resize(rgb, size)[:, :, ::-1]
     return np.ascontiguousarray(bgr.transpose(2, 0, 1)[None].astype(np.float32) / 255)
 
 

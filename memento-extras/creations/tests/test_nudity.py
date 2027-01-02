@@ -43,6 +43,35 @@ def test_resize_to_half_averages_each_2_by_2_block_rounding_up():
     assert nudity.resize(image, 2)[:, :, 1].tolist() == [[3, 5], [11, 13]]
 
 
+def padded_resize(rgb, size):
+    h, w = rgb.shape[:2]
+    side = max(h, w)
+    image = np.zeros((side, side, 3), np.uint8)
+    image[:h, :w] = rgb
+    x0, x1, fx = nudity.taps(side, size)
+    if side >= 3 * size or side == 2 * size:
+        one = 1 << nudity.COEF_BITS
+        a0, a1 = np.rint((1 - fx) * one).astype(np.int64), np.rint(fx * one).astype(np.int64)
+        src = image.astype(np.int64)
+        rows = src[:, x0] * a0[None, :, None] + src[:, x1] * a1[None, :, None]
+        top = ((rows[x0] >> 4) * a0[:, None, None]) >> 16
+        bottom = ((rows[x1] >> 4) * a1[:, None, None]) >> 16
+        return np.clip((top + bottom + 2) >> 2, 0, 255).astype(np.uint8)
+    src = image.astype(np.float32)
+    rows = np.floor(src[:, x0] * (1 - fx)[None, :, None] + src[:, x1] * fx[None, :, None] + 0.5)
+    out = np.floor(rows[x0] * (1 - fx)[:, None, None] + rows[x1] * fx[:, None, None] + 0.5)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+@pytest.mark.parametrize("h, w, size", [
+    (36, 7, 12), (9, 37, 12), (24, 11, 12), (13, 24, 12), (24, 24, 12), (17, 29, 12), (30, 5, 12), (6, 6, 12),
+    (97, 388, 32), (388, 97, 32), (64, 23, 32), (181, 61, 64),
+])
+def test_resize_reads_only_the_rows_it_needs_and_matches_padding_to_a_square(h, w, size):
+    rgb = np.random.default_rng(h * w + size).integers(0, 256, (h, w, 3), dtype=np.uint8)
+    assert np.array_equal(nudity.resize(rgb, size), padded_resize(rgb, size))
+
+
 def test_model_input_pads_right_and_bottom_in_black_and_feeds_blue_first():
     rgb = np.zeros((2, 4, 3), np.uint8)
     rgb[:, :, 0], rgb[:, :, 2] = 255, 51
