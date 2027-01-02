@@ -852,7 +852,8 @@ photo is checked once, and a photo not yet checked stays out.
   word: yes or no." For a video it sees up to 3 flagged frames (or the best one). A "yes", or a
   probability of yes above 0.5 on any frame, keeps it out; otherwise it is clear.
 - **Where it runs.** Inside the night and day caption runs, before captions: the scan runs in the
-  creations image with no network, read-only access to the photos, and the limits in section 1; the
+  creations image with no network, read-only access to the photos, write access only to its own
+  folder (nothing the host's scripts run or hand to Immich's database), and the limits in section 1; the
   question uses the caption model already loaded for captions. NudeNet's code is not used: the
   scanner is Memento's own reading of its published models, which Ansible downloads with
   checksums onto the server and never puts in an image.
@@ -869,7 +870,8 @@ photo is checked once, and a photo not yet checked stays out.
   Immich's own sync and an emptied memory disappears. Before changing anything, it checks that
   Immich's memory tables and triggers are as expected and that every removal was recorded for the
   apps; otherwise nothing changes and the job shows as failed. Only memories made after the switch
-  was turned on are touched, never a creation, and never more than 100 photos in one hour.
+  was turned on are touched, never a creation, and never more than 100 photos in one hour: kept-out
+  photos first, and if more are waiting the job shows as failed and the rest go the next hour.
 - **Switching off** stops the checks, the filtering and the removals at once. Photos already taken
   out of a memory stay out.
 
@@ -879,7 +881,7 @@ photo is checked once, and a photo not yet checked stays out.
 | Kept out | the word "yes", or p(yes) above 0.5 | The owner's choice: errs towards keeping a photo out. |
 | Frames | preview plus one per 5 s, 4 to 12; up to 3 flagged frames asked | The trial's setting. |
 | Unchecked photos in Immich's memories | taken out in the last 2 hours before the memory shows | Judgment: the last hourly run before it shows. |
-| Most photos taken out in an hour | 100; more removes nothing and is logged | Judgment: a guard against a wrong list. |
+| Most photos taken out in an hour | 100, kept-out ones first; the rest wait and the job shows as failed | Judgment: a guard against a wrong list. |
 | Failed tries before a photo stays out | 3 | Judgment, as for captions. |
 
 ---
