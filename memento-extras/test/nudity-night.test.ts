@@ -212,3 +212,42 @@ test("clean-up: checks of photos gone from Immich are removed; a broken list rem
   const cleaned = await cleanUp();
   assert.deepEqual([cleaned.gone, cleaned.removed, rows().has(clear.id)], [1, true, false]);
 });
+
+test("Immich's memories: the list query and a removal script while switched on; nothing at all while off or without a start time", async () => {
+  const script = join(dir, "removals.sql");
+  assert.equal((await checks("--switch")).stdout.trim(), "on");
+  const sql = (await checks("--list-sql")).stdout;
+  assert.match(sql, /^DO \$\$\n.*RAISE EXCEPTION.*END \$\$;\nSELECT m\.id, ma\."assetId".*FROM memory m JOIN memory_asset ma/s);
+
+  const memory = randomUUID();
+  const unchecked = randomUUID();
+  const soon = new Date(Date.now() + 3_600_000).toISOString();
+  const made = new Date(Date.now() + 1_000).toISOString();
+  writeFileSync(join(dir, "memory-assets.tsv"), [
+    [memory, askYes.id, made, soon], [memory, askNo.id, made, soon], [memory, unchecked, made, soon], [memory, collage.id, made, soon],
+    [randomUUID(), askYes.id, "2026-12-01T00:00:00.000Z", soon],
+  ].map((r) => r.join("\t")).join("\n") + "\n");
+  const dry = lastLog((await checks("--removals", "--dry-run")).stdout);
+  assert.deepEqual([dry.event, dry.listed, dry.removing, dry.memories, dry.dryRun], ["nudity_memories", 5, 2, 1, true]);
+  const text = readFileSync(script, "utf8");
+  assert.ok(text.includes(`${memory}\t${askYes.id}\n${memory}\t${unchecked}\n\\.\n`));
+  assert.match(text, /ROLLBACK;\n$/);
+  await checks("--removals");
+  assert.match(readFileSync(script, "utf8"), /COMMIT;\n$/);
+
+  writeFileSync(join(dir, "memory-assets.tsv"), [memory, askNo.id, made, soon].join("\t") + "\n");
+  assert.equal(lastLog((await checks("--removals")).stdout).removing, 0);
+  assert.ok(!existsSync(script), "nothing to take out, no script");
+
+  const db = new DatabaseSync(join(dataDir, "data.db"));
+  db.exec("DELETE FROM nudity_switch");
+  db.close();
+  const noStart = await checks("--switch");
+  assert.deepEqual([noStart.stdout.trim(), /no start time/.test(noStart.stderr)], ["off", true]);
+  assert.equal((await checks("--list-sql")).stdout, "");
+  await setSwitch(false);
+  assert.equal((await checks("--switch")).stdout.trim(), "off");
+  assert.equal((await checks("--list-sql")).stdout, "");
+  assert.equal(lastLog((await checks("--removals")).stdout).skipped, "switched off");
+  assert.ok(!existsSync(script));
+});

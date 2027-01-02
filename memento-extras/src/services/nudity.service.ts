@@ -1,7 +1,11 @@
-import { ASK, PROMPT, YES_ABOVE } from "../constants/nudity.constants.ts";
+import { existsSync, readFileSync } from "node:fs";
+import {
+  ASK, MAX_REMOVALS_PER_RUN, MEMORY_GUARD_SQL, MEMORY_REMOVE_SQL, PENDING_REMOVE_BEFORE_SHOW_MS, PROMPT, YES_ABOVE,
+} from "../constants/nudity.constants.ts";
 import { getFlags } from "./flags.service.ts";
 import { clearedOf } from "./repositories/nudity.repository.ts";
-import type { NudityAnswer, NudityReply, TopLogprob } from "../types/nudity.types.ts";
+import type { MemoryAsset, MemoryRemovals, NudityAnswer, NudityReply, NudityState, TopLogprob } from "../types/nudity.types.ts";
+import { isUuid } from "../utils/http-error.ts";
 
 export function nudityFilterOn(): boolean {
   return getFlags().nudityFilter.enabled;
@@ -59,4 +63,46 @@ export async function askNudity(url: string, jpeg: Buffer, timeoutMs: number): P
 
 export function saysYes(answer: NudityAnswer): boolean {
   return answer.word === "yes" || answer.pYes > YES_ABOVE;
+}
+
+export function readMemoryAssets(file: string): MemoryAsset[] {
+  const rows: MemoryAsset[] = [];
+  if (!existsSync(file)) return rows;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const [memoryId, assetId, createdAt, showAt] = line.split("\t").map((s) => s.trim());
+    const created = Date.parse(createdAt ?? "");
+    if (!isUuid(memoryId) || !isUuid(assetId) || Number.isNaN(created)) continue;
+    rows.push({ memoryId, assetId, createdAt: created, showAt: showAt ? Date.parse(showAt) : 0 });
+  }
+  return rows;
+}
+
+export function memoryRemovals(
+  rows: MemoryAsset[], now: number, onSince: string, states: Map<string, NudityState>, creations: Set<string>,
+): MemoryRemovals {
+  const since = Date.parse(onSince);
+  const removing = rows.filter((r) => {
+    if (r.createdAt < since || creations.has(r.assetId)) return false;
+    const state = states.get(r.assetId);
+    if (state === "kept_out" || state === "failed") return true;
+    return state !== "clear" && !(r.showAt > now + PENDING_REMOVE_BEFORE_SHOW_MS);
+  });
+  if (removing.length > MAX_REMOVALS_PER_RUN) {
+    return { listed: rows.length, removing: [], skipped: `more than ${MAX_REMOVALS_PER_RUN} to take out; check the memory list` };
+  }
+  return { listed: rows.length, removing };
+}
+
+export function removalScript(removing: MemoryAsset[], dryRun: boolean): string {
+  return [
+    "BEGIN;",
+    MEMORY_GUARD_SQL,
+    'CREATE TEMP TABLE memento_remove ("memoryId" uuid, "assetId" uuid) ON COMMIT DROP;',
+    "COPY memento_remove FROM STDIN;",
+    ...removing.filter((r) => isUuid(r.memoryId) && isUuid(r.assetId)).map((r) => `${r.memoryId}\t${r.assetId}`),
+    "\\.",
+    MEMORY_REMOVE_SQL,
+    dryRun ? "ROLLBACK;" : "COMMIT;",
+    "",
+  ].join("\n");
 }

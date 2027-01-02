@@ -13,7 +13,7 @@ const dataDir = mkdtempSync(join(tmpdir(), "memento-extras-nudity-"));
 process.env.DATA_DIR = dataDir;
 process.env.GEMINI_API_KEY ??= "unused";
 process.env.MEMENTO_SECRET ??= "A".repeat(44);
-const { askNudity, nudityRequest, saysYes } = await import("../src/services/nudity.service.ts");
+const { askNudity, memoryRemovals, nudityRequest, readMemoryAssets, removalScript, saysYes } = await import("../src/services/nudity.service.ts");
 const { removeGoneChecks, saveScans } = await import("../src/services/nudity-records.service.ts");
 const repo = await import("../src/services/repositories/nudity.repository.ts");
 const { closeDatabase, database } = await import("../src/db/database.ts");
@@ -132,4 +132,53 @@ test("clean-up: checks of photos gone from Immich are removed, unless too many a
   assert.deepEqual(removeGoneChecks(new Set(kept), 1), { gone: 1, removed: true });
   assert.ok(!repo.nudityStates().has(gone!));
   assert.deepEqual(removeGoneChecks(new Set(kept), 1), { gone: 0, removed: false });
+});
+
+test("Immich memory photos taken out: only in memories made since the switch was turned on, never creations or clear photos; unchecked ones only just before they show", () => {
+  const now = Date.parse("2027-01-10T12:00:00Z");
+  const onSince = "2027-01-05T18:30:00.000Z";
+  const memory = randomUUID();
+  const at = (iso: string) => Date.parse(iso);
+  const row = (state: string | null, fields: Partial<{ createdAt: number; showAt: number; creation: boolean }> = {}) => ({
+    memoryId: memory, assetId: randomUUID(), createdAt: fields.createdAt ?? at("2027-01-10T00:00:05Z"), showAt: fields.showAt ?? at("2027-01-13T00:00:00Z"),
+    state, creation: fields.creation ?? false,
+  });
+  const rows = {
+    keptOut: row("kept_out"), failed: row("failed"), clear: row("clear"), creation: row("kept_out", { creation: true }),
+    before: row("kept_out", { createdAt: at("2027-01-05T18:29:59.999Z") }),
+    unchecked: row(null), soonUnchecked: row(null, { showAt: at("2027-01-10T13:59:00Z") }), showingCandidate: row("candidate", { showAt: at("2027-01-10T00:00:00Z") }),
+    laterCandidate: row("candidate", { showAt: at("2027-01-10T14:01:00Z") }), noShowAt: row(null, { showAt: 0 }),
+  };
+  const all = Object.values(rows);
+  const states = new Map(all.filter((r) => r.state).map((r) => [r.assetId, r.state as "clear"]));
+  const creations = new Set(all.filter((r) => r.creation).map((r) => r.assetId));
+  const result = memoryRemovals(all.map(({ state: _, creation: __, ...r }) => r), now, onSince, states, creations);
+  assert.equal(result.listed, all.length);
+  assert.deepEqual(
+    result.removing.map((r) => r.assetId).sort(),
+    [rows.keptOut, rows.failed, rows.soonUnchecked, rows.showingCandidate, rows.noShowAt].map((r) => r.assetId).sort(),
+  );
+
+  const many = Array.from({ length: 101 }, () => row("kept_out"));
+  const capped = memoryRemovals(many, now, onSince, new Map(many.map((r) => [r.assetId, "kept_out" as const])), new Set());
+  assert.deepEqual([capped.removing, capped.skipped], [[], "more than 100 to take out; check the memory list"]);
+});
+
+test("the memory list is read from psql's output; the removal script checks Immich's tables first, lists the photos for COPY, and a dry run rolls back", () => {
+  const file = join(dataDir, "memory-assets.tsv");
+  const [m, a] = [randomUUID(), randomUUID()];
+  writeFileSync(file, `${m}\t${a}\t2027-01-10T00:00:05.123Z\t2027-01-13T00:00:00.000Z\n${m}\t${randomUUID()}\t2027-01-10T00:00:05.123Z\t\nnot\ta\trow\t\n`);
+  const rows = readMemoryAssets(file);
+  assert.deepEqual(rows[0], { memoryId: m, assetId: a, createdAt: Date.parse("2027-01-10T00:00:05.123Z"), showAt: Date.parse("2027-01-13T00:00:00Z") });
+  assert.deepEqual([rows.length, rows[1]!.showAt], [2, 0]);
+  assert.deepEqual(readMemoryAssets(join(dataDir, "missing.tsv")), []);
+
+  const script = removalScript(rows, false);
+  const lines = script.split("\n");
+  assert.equal(lines[0], "BEGIN;");
+  assert.match(script, /^BEGIN;\nDO \$\$\n.*memory_asset_delete_audit.*memory_updatedAt.*RAISE EXCEPTION.*END \$\$;\nCREATE TEMP TABLE memento_remove/s);
+  assert.ok(script.includes(`COPY memento_remove FROM STDIN;\n${m}\t${a}\n${m}\t${rows[1]!.assetId}\n\\.\n`));
+  assert.match(script, /DELETE FROM memory_asset.*memory_asset_audit.*RAISE EXCEPTION.*UPDATE memory SET "updatedAt"/s);
+  assert.equal(lines.at(-2), "COMMIT;");
+  assert.equal(removalScript(rows, true).split("\n").at(-2), "ROLLBACK;");
 });

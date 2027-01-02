@@ -20,7 +20,11 @@ export type ScansSaved = { cleared: number; candidates: number; retry: number; f
 
 export type GoneChecks = { gone: number; removed: boolean };
 
-export type ScanItem = { id: string; ownerId: string; type: string; preview: string; original: string; ms: string };
+export type MemoryAsset = { memoryId: string; assetId: string; createdAt: number; showAt: number };
+
+export type MemoryRemovals = { listed: number; removing: MemoryAsset[]; skipped?: string };
+
+export type ScanItem ={ id: string; ownerId: string; type: string; preview: string; original: string; ms: string };
 
 export type TrialCheck = {
   assetId: string; ownerId: string; state: "clear" | "kept_out"; small: number; large: number; frames: number;
