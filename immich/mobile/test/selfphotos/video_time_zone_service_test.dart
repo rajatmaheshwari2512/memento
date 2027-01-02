@@ -187,6 +187,26 @@ void main() {
     verify(() => assetApiRepository.update(any(), timeZone: any(named: 'timeZone'))).called(2);
   });
 
+  test('sends the other chunks when one fails and retries only the failed one', () async {
+    final ids = [await newVideo(), await newVideo()];
+    final service = sut(chunkSize: 1);
+    var calls = 0;
+    when(() => assetApiRepository.update(any(), timeZone: any(named: 'timeZone'))).thenAnswer((_) async {
+      if (calls++ == 0) {
+        throw Exception('server unreachable');
+      }
+    });
+
+    await service.fixVideosStoredAsUtc();
+    final firstRun = sentUpdates().map((update) => update.$1.single).toList();
+    await service.fixVideosStoredAsUtc();
+
+    expect(firstRun, unorderedEquals(ids));
+    expect(sentUpdates().map((update) => update.$1), [
+      [firstRun.first],
+    ]);
+  });
+
   test('does nothing when no user is logged in', () async {
     await newVideo();
     when(() => userService.tryGetMyUser()).thenReturn(null);

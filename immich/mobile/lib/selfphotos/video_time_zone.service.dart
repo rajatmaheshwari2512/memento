@@ -57,8 +57,12 @@ class VideoTimeZoneService {
 
       for (final MapEntry(key: timeZone, value: ids) in idsByTimeZone.entries) {
         for (final chunk in ids.slices(_chunkSize)) {
-          await _assetApiRepository.update(chunk, timeZone: .some(timeZone));
-          _sent.addAll(chunk);
+          try {
+            await _assetApiRepository.update(chunk, timeZone: .some(timeZone));
+            _sent.addAll(chunk);
+          } catch (error, stackTrace) {
+            _log.warning('Could not set the time zone of a batch of videos stored as UTC', error, stackTrace);
+          }
         }
       }
     } catch (error, stackTrace) {
