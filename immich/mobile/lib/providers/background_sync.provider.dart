@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/utils/background_sync.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/sync_status.provider.dart';
+import 'package:immich_mobile/selfphotos/video_time_zone.service.dart';
 
 final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
   final syncStatusNotifier = ref.read(syncStatusProvider.notifier);
@@ -21,6 +24,9 @@ final backgroundSyncProvider = Provider<BackgroundSyncManager>((ref) {
       final backupNotifier = ref.read(backupProvider.notifier);
       if (backupNotifier.mounted) {
         backupNotifier.updateError(isSuccess == true ? BackupError.none : BackupError.syncFailed);
+      }
+      if (isSuccess == true) {
+        unawaited(ref.read(videoTimeZoneServiceProvider).fixVideosStoredAsUtc());
       }
     },
     onRemoteSyncError: syncStatusNotifier.errorRemoteSync,

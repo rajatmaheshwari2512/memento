@@ -118,6 +118,35 @@ class RemoteAssetRepository extends DatabaseAccessor<Drift> with $RemoteAssetRep
     }).get();
   }
 
+  Future<List<(String, DateTime)>> getVideosStoredAsUtc(String userId) {
+    final name = _db.remoteAssetEntity.name.lower();
+    final query =
+        _db.remoteAssetEntity.selectOnly().join([
+            innerJoin(
+              _db.remoteExifEntity,
+              _db.remoteExifEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([_db.remoteAssetEntity.id, _db.remoteExifEntity.dateTimeOriginal])
+          ..where(
+            _db.remoteAssetEntity.ownerId.equals(userId) &
+                _db.remoteAssetEntity.type.equalsValue(AssetType.video) &
+                _db.remoteAssetEntity.deletedAt.isNull() &
+                _db.remoteAssetEntity.visibility.isInValues([AssetVisibility.timeline, AssetVisibility.archive]) &
+                _db.remoteExifEntity.timeZone.equals('UTC') &
+                _db.remoteExifEntity.latitude.isNull() &
+                _db.remoteExifEntity.longitude.isNull() &
+                _db.remoteExifEntity.dateTimeOriginal.isNotNull() &
+                name.like('%.avi').not() &
+                name.like('%.3gp').not(),
+          );
+
+    return query.map((row) {
+      return (row.read(_db.remoteAssetEntity.id)!, row.read(_db.remoteExifEntity.dateTimeOriginal)!);
+    }).get();
+  }
+
   Future<void> trash(List<String> ids) {
     return _db.batch((batch) async {
       for (final id in ids) {

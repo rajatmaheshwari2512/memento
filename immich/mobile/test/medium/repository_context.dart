@@ -15,6 +15,7 @@ import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/album_user.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/exif.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/storage_saver.drift.dart';
 import 'package:immich_mobile/data/db/main/table/user/auth_user.drift.dart';
 import 'package:immich_mobile/data/db/main/table/user/partner.drift.dart';
@@ -107,6 +108,7 @@ class MediumRepositoryContext {
 
   Future<RemoteAssetEntityData> newRemoteAsset({
     String? id,
+    String? name,
     String? checksum,
     String? ownerId,
     DateTime? createdAt,
@@ -133,7 +135,7 @@ class MediumRepositoryContext {
         .insertReturning(
           RemoteAssetEntityCompanion(
             id: .new(id),
-            name: .new('remote_$id.jpg'),
+            name: .new(name ?? 'remote_$id.jpg'),
             checksum: .new(TestUtils.uuid(checksum)),
             type: .new(type ?? .image),
             createdAt: .new(createdAt),
@@ -187,6 +189,26 @@ class MediumRepositoryContext {
         .into(db.remoteAssetStorageSaverEntity)
         .insertReturning(
           RemoteAssetStorageSaverEntityCompanion(assetId: .new(assetId), originalChecksum: .new(originalChecksum)),
+        );
+  }
+
+  Future<RemoteExifEntityData> newRemoteExif({
+    required String assetId,
+    DateTime? dateTimeOriginal,
+    String? timeZone,
+    double? latitude,
+    double? longitude,
+  }) {
+    return db
+        .into(db.remoteExifEntity)
+        .insertReturning(
+          RemoteExifEntityCompanion(
+            assetId: .new(assetId),
+            dateTimeOriginal: .new(dateTimeOriginal),
+            timeZone: .new(timeZone),
+            latitude: .new(latitude),
+            longitude: .new(longitude),
+          ),
         );
   }
 

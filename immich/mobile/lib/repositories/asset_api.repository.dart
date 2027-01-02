@@ -98,6 +98,7 @@ class AssetApiRepository extends ApiRepository {
     Option<AssetVisibility> visibility = const .none(),
     Option<String> dateTimeOriginal = const .none(),
     Option<LatLng> location = const .none(),
+    Option<String> timeZone = const .none(),
   }) {
     return _api.updateAssets(
       AssetBulkUpdateDto(
@@ -107,6 +108,7 @@ class AssetApiRepository extends ApiRepository {
         dateTimeOriginal: dateTimeOriginal.toOptional(),
         latitude: location.map((loc) => loc.latitude).toOptional(),
         longitude: location.map((loc) => loc.longitude).toOptional(),
+        timeZone: timeZone.toOptional(),
       ),
     );
   }
