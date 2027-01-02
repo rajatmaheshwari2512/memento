@@ -55,6 +55,10 @@ export const RULES: Record<string, Rule> = {
     kind: "boolean", section: "Memories", title: "Make collages, recap videos, animations and cinematic photos",
     subtitle: "Once a week, from the week's best memory, saved to the person's library.",
   },
+  "nudityFilter.enabled": {
+    kind: "boolean", section: "Memories", title: "Keep nudity out of memories",
+    subtitle: "New memories, Memento's and Immich's, leave out photos and videos with nudity, for everyone. A photo stays out until it's checked.",
+  },
   "captions.enabled": {
     kind: "boolean", section: "Captions for new photos", title: "Caption new photos",
     subtitle: "At night, and by day when the server is quiet, so Ask can find them. Captions stay when off.",

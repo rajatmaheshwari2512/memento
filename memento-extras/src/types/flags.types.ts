@@ -22,6 +22,9 @@ export type Flags = {
   creations: {
     enabled: boolean;
   };
+  nudityFilter: {
+    enabled: boolean;
+  };
   captions: {
     enabled: boolean;
   };

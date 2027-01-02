@@ -90,6 +90,7 @@ test("reading flags needs a login, and shows the env limits as defaults", async 
     gemini: { enabled: true, tools: true, allow4k: true, dailyLimitPerUser: 3, monthlyLimitTotal: 5 },
     themedMemories: { enabled: true, topics: false, peopleAndCalendar: false },
     creations: { enabled: true },
+    nudityFilter: { enabled: false },
     liveAlbums: { enabled: true },
     askPhotos: { enabled: true, trainedReader: true, places: true },
     captions: { enabled: true },
@@ -235,7 +236,8 @@ test("GET /admin/settings describes every setting, for the app's Memento admin (
     [
       "gemini.enabled", "gemini.tools", "gemini.allow4k", "gemini.dailyLimitPerUser", "gemini.monthlyLimitTotal", "liveAlbums.enabled",
       "askPhotos.enabled", "askPhotos.trainedReader", "askPhotos.places", "themedMemories.enabled", "themedMemories.topics",
-      "themedMemories.peopleAndCalendar", "creations.enabled", "captions.enabled", "adjust.enabled", "reduceNoise.enabled", "storageSaver.enabled",
+      "themedMemories.peopleAndCalendar", "creations.enabled", "nudityFilter.enabled", "captions.enabled", "adjust.enabled", "reduceNoise.enabled",
+      "storageSaver.enabled",
     ],
   );
   for (const setting of body.settings as Array<{ key: string; section: string; title: string; subtitle: string }>) {
@@ -275,4 +277,38 @@ test("Adjust has its own switch in the Editing section, on by default, and an ad
   assert.equal(off.body.flags.adjust.enabled, false);
   assert.equal((await call("GET", "/flags", { cookie: USER_COOKIE })).body.flags.adjust.enabled, false);
   assert.equal((await setFlags({ adjust: { enabled: true } })).body.flags.adjust.enabled, true);
+});
+
+test("Keep nudity out of memories: a switch under Memories, off by default; the time it was switched on is kept until it's switched off", async () => {
+  const onSince = () => {
+    const db = new DatabaseSync(join(dataDir, "data.db"), { readOnly: true });
+    const row = db.prepare("SELECT on_since FROM nudity_switch").get() as { on_since: string } | undefined;
+    db.close();
+    return row?.on_since;
+  };
+  const { body } = await call("GET", "/admin/settings", { cookie: ADMIN_COOKIE });
+  const setting = body.settings.find((s: { key: string }) => s.key === "nudityFilter.enabled");
+  assert.deepEqual([setting.kind, setting.section, setting.title], ["boolean", "Memories", "Keep nudity out of memories"]);
+  assert.equal(body.defaults.nudityFilter.enabled, false);
+  assert.equal(onSince(), undefined);
+
+  assert.equal((await setFlags({ nudityFilter: { enabled: true } }, USER_COOKIE)).status, 403);
+  assert.equal((await setFlags({ nudityFilter: { enabled: "yes" } })).status, 400);
+  assert.equal(onSince(), undefined);
+  const before = new Date().toISOString();
+  const on = await setFlags({ nudityFilter: { enabled: true } });
+  assert.equal(on.body.flags.nudityFilter.enabled, true);
+  const since = onSince();
+  assert.ok(since && since >= before);
+
+  const whole = await setFlags({ ...on.body.flags, adjust: { enabled: false } });
+  assert.equal(whole.status, 200);
+  assert.equal(onSince(), since, "saving every setting again leaves the time alone");
+  await setFlags({ adjust: { enabled: true } });
+
+  assert.equal((await setFlags({ nudityFilter: { enabled: false } })).body.flags.nudityFilter.enabled, false);
+  assert.equal(onSince(), undefined);
+  await setFlags({ nudityFilter: { enabled: true } });
+  assert.ok(onSince()! > since);
+  await setFlags({ nudityFilter: { enabled: false } });
 });

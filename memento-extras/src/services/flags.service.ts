@@ -1,7 +1,9 @@
 import { config } from "../config.ts";
+import { NUDITY_SWITCH } from "../constants/flags.constants.ts";
 import { immediately } from "../db/database.ts";
 import { RULES, valid } from "../schemas/flags.schema.ts";
 import { removeFlag, saveFlag, storedFlags } from "./repositories/flags.repository.ts";
+import { recordNuditySwitch } from "./repositories/nudity.repository.ts";
 import type { FlagChange, Flags, FlagsAndDefaults, FlagUpdate } from "../types/flags.types.ts";
 
 export function defaultFlags(): Flags {
@@ -15,6 +17,7 @@ export function defaultFlags(): Flags {
     },
     themedMemories: { enabled: true, topics: false, peopleAndCalendar: false },
     creations: { enabled: true },
+    nudityFilter: { enabled: false },
     liveAlbums: { enabled: true },
     askPhotos: { enabled: true, trainedReader: true, places: true },
     captions: { enabled: true },
@@ -60,7 +63,10 @@ export function setFlags(updates: FlagUpdate[], adminUserId: string): FlagChange
   const changes: FlagChange[] = [];
   immediately(() => {
     for (const { key, value } of updates) {
-      if (read(before, key) !== value) changes.push({ key, from: read(before, key), to: value });
+      if (read(before, key) !== value) {
+        changes.push({ key, from: read(before, key), to: value });
+        if (key === NUDITY_SWITCH) recordNuditySwitch(value === true);
+      }
       if (read(defaults, key) === value) removeFlag(key);
       else saveFlag(key, value, adminUserId);
     }
