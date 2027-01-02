@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
-  IMPORT_BATCH, NUDENET_MODELS, TRIAL_CHECKED_AT, TRIAL_MIN_ROWS, TRIAL_MIN_SCORE, TRIAL_QWEN, YES_ABOVE,
+  IMPORT_BATCH, NUDENET_MODELS, SCAN_STOPPED, TRIAL_CHECKED_AT, TRIAL_MIN_ROWS, TRIAL_MIN_SCORE, TRIAL_QWEN, YES_ABOVE,
 } from "../constants/nudity.constants.ts";
 import { parseScan } from "../schemas/nudity.schema.ts";
 import { creationAssetIds } from "./repositories/creations.repository.ts";
@@ -49,17 +49,30 @@ export function tidyFrames(framesDir: string): number {
 
 export function saveScans(file: string): ScansSaved {
   const saved: ScansSaved = { cleared: 0, candidates: 0, retry: 0, failed: 0, skipped: 0 };
+  const unfinished = new Map<string, string>();
+  const failure = (id: string, ownerId: string, error: string) => {
+    if (recordNudityFailure(id, ownerId, error) === "failed") saved.failed++;
+    else saved.retry++;
+  };
   for (const line of readFileSync(file, "utf8").split("\n")) {
     if (line.trim() === "") continue;
     const scan = parseScan(line);
-    if (!scan) saved.skipped++;
-    else if (scan.status === "ok") {
+    if (!scan) {
+      saved.skipped++;
+      continue;
+    }
+    if (scan.status === "started") {
+      unfinished.set(scan.id, scan.ownerId);
+      continue;
+    }
+    unfinished.delete(scan.id);
+    if (scan.status === "ok") {
       saveScan(scan);
       if (scan.flagged) saved.candidates++;
       else saved.cleared++;
-    } else if (recordNudityFailure(scan.id, scan.ownerId, scan.error) === "failed") saved.failed++;
-    else saved.retry++;
+    } else failure(scan.id, scan.ownerId, scan.error);
   }
+  for (const [id, ownerId] of unfinished) failure(id, ownerId, SCAN_STOPPED);
   return saved;
 }
 

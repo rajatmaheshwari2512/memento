@@ -10,7 +10,8 @@ export type NudityState = "clear" | "candidate" | "kept_out" | "failed";
 
 export type Scan =
   | { id: string; ownerId: string; status: "ok"; frames: number; small: number; large: number; flagged: boolean; asked: number }
-  | { id: string; ownerId: string; status: "unreadable" | "error"; error: string };
+  | { id: string; ownerId: string; status: "unreadable" | "error"; error: string }
+  | { id: string; ownerId: string; status: "started" };
 
 export type Verdict = { keptOut: boolean; pYes: number; asked: number; model: string };
 

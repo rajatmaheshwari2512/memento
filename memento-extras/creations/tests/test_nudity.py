@@ -1,5 +1,6 @@
 #   python3 -m pytest memento-extras/creations/tests
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -157,6 +158,7 @@ def test_labels_come_from_the_model_and_a_model_with_other_labels_is_refused(mon
     with pytest.raises(ValueError, match="labels"):
         nudity.Detector("320n.onnx")
 
+
 class FakeDetector:
     def score(self, rgb):
         return 0.1
@@ -178,3 +180,21 @@ def test_a_video_counts_as_checked_only_when_at_least_half_its_frames_decode(mon
     result = nudity.scan(VIDEO, {"320n": FakeDetector(), "640m": FakeDetector()}, tmp_path)
     assert tried == [2.5, 7.5, 12.5, 17.5]
     assert (result["status"], result["frames"]) == (status, len(readable))
+
+
+def test_each_photo_is_marked_started_before_its_scan_so_a_crash_counts_as_a_try(monkeypatch, tmp_path):
+    todo = tmp_path / "todo.tsv"
+    todo.write_text("\t".join([VIDEO["id"], VIDEO["owner"], "VIDEO", "", VIDEO["original"], VIDEO["ms"]]) + "\n")
+    out = tmp_path / "scans.jsonl"
+    monkeypatch.setattr(nudity, "Detector", lambda path: FakeDetector())
+    monkeypatch.setattr(nudity.os, "nice", lambda n: None)
+
+    def crash(item, detectors, frames_dir):
+        assert json.loads(out.read_text().splitlines()[-1]) == {"id": VIDEO["id"], "owner": VIDEO["owner"], "status": "started"}
+        raise SystemExit(137)
+
+    monkeypatch.setattr(nudity, "scan", crash)
+    monkeypatch.setattr(sys, "argv", ["nudity.py", "--models", "m", "--todo", str(todo), "--out", str(out), "--frames", str(tmp_path / "f")])
+    with pytest.raises(SystemExit):
+        nudity.main()
+    assert nudity.done_ids(out) == {VIDEO["id"]}

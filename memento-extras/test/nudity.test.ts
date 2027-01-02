@@ -89,6 +89,7 @@ test("a scanner line is read only when its ids, scores and counts make sense", (
   assert.deepEqual(parseScan(ok(id, 0.1, 0.35, 1)), { id, ownerId: OWNER, status: "ok", frames: 1, small: 0.1, large: 0.35, flagged: true, asked: 1 });
   assert.deepEqual(parseScan(scanLine(id, { status: "error", error: "x".repeat(300), frames: 0 })), { id, ownerId: OWNER, status: "error", error: "x".repeat(100) });
   assert.deepEqual(parseScan(scanLine(id, { status: "unreadable", frames: 0 })), { id, ownerId: OWNER, status: "unreadable", error: "unreadable" });
+  assert.deepEqual(parseScan(JSON.stringify({ id, owner: OWNER, status: "started" })), { id, ownerId: OWNER, status: "started" });
   assert.equal(parseScan(ok("not-a-uuid", 0, 0)), null);
   assert.equal(parseScan(JSON.stringify({ id, status: "ok", frames: 1, small: 0, large: 0, flagged: false, asked: 0 })), null);
   assert.equal(parseScan(ok(id, 1.5, 0)), null);
@@ -122,6 +123,20 @@ test("scans become clear or candidate; a photo that fails 3 times is failed for 
   assert.deepEqual(repo.nudityCandidates(), [{ assetId: flagged, ownerId: OWNER }]);
   assert.deepEqual([...repo.clearedOf([clear, flagged, decided, broken, randomUUID()])], [clear]);
   assert.deepEqual(repo.statesOf([decided, broken]), new Map([[decided, "kept_out"], [broken, "failed"]]));
+});
+
+test("a photo the scanner started but never finished (a crash) counts as a failed try; after 3 it is failed and no longer blocks the queue", () => {
+  const [crash, finished] = [randomUUID(), randomUUID()];
+  const started = (id: string) => JSON.stringify({ id, owner: OWNER, status: "started" });
+  const file = join(dataDir, "scans.jsonl");
+  writeFileSync(file, [started(finished), ok(finished, 0.1, 0.1), started(crash)].join("\n") + "\n");
+  assert.deepEqual(saveScans(file), { cleared: 1, candidates: 0, retry: 1, failed: 0, skipped: 0 });
+  assert.deepEqual([row(crash)!.state, row(crash)!.tries, row(crash)!.last_error], ["candidate", 1, "the scanner stopped during this photo"]);
+  assert.equal(row(finished)!.state, "clear");
+  writeFileSync(file, started(crash) + "\n");
+  saveScans(file);
+  assert.deepEqual(saveScans(file), { cleared: 0, candidates: 0, retry: 0, failed: 1, skipped: 0 });
+  assert.deepEqual([row(crash)!.state, row(crash)!.tries], ["failed", 3]);
 });
 
 test("clean-up: checks of photos gone from Immich are removed, unless too many are gone at once", () => {

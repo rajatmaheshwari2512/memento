@@ -12,6 +12,8 @@ export const FAILED_TRIES = 3;
 
 export const ASK_TIMEOUT_MS = 5 * 60_000;
 
+export const SCAN_STOPPED = "the scanner stopped during this photo";
+
 export const NUDENET_MODELS = "nudenet-3.4 320n+640m";
 
 export const WORK_FILES = {

@@ -302,6 +302,8 @@ def main() -> int:
             if until and datetime.now(until.tzinfo) >= until:
                 stopped = "time's up"
                 break
+            f.write(json.dumps({"id": item["id"], "owner": item["owner"], "status": "started"}) + "\n")
+            f.flush()
             started = time.monotonic()
             try:
                 result = scan(item, detectors, frames_dir)

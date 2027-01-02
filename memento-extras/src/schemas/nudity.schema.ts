@@ -21,6 +21,7 @@ export function parseScan(line: string): Scan | null {
     if (!count(frames) || !score(small) || !score(large) || typeof flagged !== "boolean" || !count(asked)) return null;
     return { id, ownerId, status, frames, small, large, flagged, asked };
   }
+  if (status === "started") return { id, ownerId, status };
   if (status !== "unreadable" && status !== "error") return null;
   const error = typeof data.error === "string" && data.error !== "" ? data.error.slice(0, MAX_ERROR_CHARS) : status;
   return { id, ownerId, status, error };
