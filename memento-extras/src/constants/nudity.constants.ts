@@ -24,6 +24,8 @@ export const PENDING_REMOVE_BEFORE_SHOW_MS = 2 * 3_600_000;
 
 export const MAX_REMOVALS_PER_RUN = 100;
 
+export const REMOVALS_LEFT_EXIT = 3;
+
 export const MEMORY_GUARD_SQL = `DO $$
 BEGIN
   IF (SELECT count(*) FROM information_schema.columns WHERE table_schema = current_schema() AND (table_name, column_name) IN (

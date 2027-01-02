@@ -81,16 +81,16 @@ export function memoryRemovals(
   rows: MemoryAsset[], now: number, onSince: string, states: Map<string, NudityState>, creations: Set<string>,
 ): MemoryRemovals {
   const since = Date.parse(onSince);
-  const removing = rows.filter((r) => {
-    if (r.createdAt < since || creations.has(r.assetId)) return false;
+  const keptOut: MemoryAsset[] = [];
+  const unchecked: MemoryAsset[] = [];
+  for (const r of rows) {
+    if (r.createdAt < since || creations.has(r.assetId)) continue;
     const state = states.get(r.assetId);
-    if (state === "kept_out" || state === "failed") return true;
-    return state !== "clear" && !(r.showAt > now + PENDING_REMOVE_BEFORE_SHOW_MS);
-  });
-  if (removing.length > MAX_REMOVALS_PER_RUN) {
-    return { listed: rows.length, removing: [], skipped: `more than ${MAX_REMOVALS_PER_RUN} to take out; check the memory list` };
+    if (state === "kept_out" || state === "failed") keptOut.push(r);
+    else if (state !== "clear" && !(r.showAt > now + PENDING_REMOVE_BEFORE_SHOW_MS)) unchecked.push(r);
   }
-  return { listed: rows.length, removing };
+  const all = [...keptOut, ...unchecked];
+  return { listed: rows.length, removing: all.slice(0, MAX_REMOVALS_PER_RUN), left: Math.max(0, all.length - MAX_REMOVALS_PER_RUN) };
 }
 
 export function removalScript(removing: MemoryAsset[], dryRun: boolean): string {

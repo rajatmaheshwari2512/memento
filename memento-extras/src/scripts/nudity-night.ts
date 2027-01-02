@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { MAX_REMOVED_SHARE, MIN_REMOVALS } from "../constants/captions.constants.ts";
-import { ASK_TIMEOUT_MS, MEMORY_GUARD_SQL, MEMORY_LIST_SQL, WORK_FILES } from "../constants/nudity.constants.ts";
+import { ASK_TIMEOUT_MS, MEMORY_GUARD_SQL, MEMORY_LIST_SQL, REMOVALS_LEFT_EXIT, WORK_FILES } from "../constants/nudity.constants.ts";
 import { closeDatabase } from "../db/database.ts";
 import { modelAnswers, modelName } from "../services/captions.service.ts";
 import { getFlags } from "../services/flags.service.ts";
@@ -53,9 +53,9 @@ function fail(message: string): never {
   process.exit(2);
 }
 
-function done(): never {
+function done(exitCode = 0): never {
   closeDatabase();
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 if (!args.dir) fail("Usage: node src/scripts/nudity-night.ts --dir <folder> (--to-scan | --save-scans | --count | --llama <url> --until <time> | --clean-up)");
@@ -120,13 +120,13 @@ if (args.removals) {
     done();
   }
   const rows = readMemoryAssets(join(dir, WORK_FILES.memoryAssets));
-  const { listed, removing, skipped } = memoryRemovals(rows, Date.now(), since, statesOf(rows.map((r) => r.assetId)), creationAssetIds());
+  const { listed, removing, left } = memoryRemovals(rows, Date.now(), since, statesOf(rows.map((r) => r.assetId)), creationAssetIds());
   if (removing.length > 0) writeFileSync(script, removalScript(removing, args["dry-run"]), { mode: 0o600 });
   log({
     event: "nudity_memories", listed, removing: removing.length, memories: new Set(removing.map((r) => r.memoryId)).size,
-    ...(args["dry-run"] ? { dryRun: true } : {}), ...(skipped ? { skipped } : {}),
+    ...(args["dry-run"] ? { dryRun: true } : {}), ...(left > 0 ? { left } : {}),
   });
-  done();
+  done(left > 0 ? REMOVALS_LEFT_EXIT : 0);
 }
 
 if (args["clean-up"]) {

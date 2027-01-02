@@ -174,9 +174,20 @@ test("Immich memory photos taken out: only in memories made since the switch was
     [rows.keptOut, rows.failed, rows.soonUnchecked, rows.showingCandidate, rows.noShowAt].map((r) => r.assetId).sort(),
   );
 
-  const many = Array.from({ length: 101 }, () => row("kept_out"));
-  const capped = memoryRemovals(many, now, onSince, new Map(many.map((r) => [r.assetId, "kept_out" as const])), new Set());
-  assert.deepEqual([capped.removing, capped.skipped], [[], "more than 100 to take out; check the memory list"]);
+  assert.equal(result.left, 0);
+
+  const soon = { showAt: at("2027-01-10T13:00:00Z") };
+  const many = [
+    ...Array.from({ length: 60 }, () => row(null, soon)), ...Array.from({ length: 70 }, () => row("kept_out")),
+    ...Array.from({ length: 5 }, () => row("failed")), ...Array.from({ length: 10 }, () => row("candidate", soon)),
+  ];
+  const manyStates = new Map(many.filter((r) => r.state).map((r) => [r.assetId, r.state as "kept_out"]));
+  const capped = memoryRemovals(many.map(({ state: _, creation: __, ...r }) => r), now, onSince, manyStates, new Set());
+  assert.equal(capped.removing.length, 100);
+  assert.equal(capped.left, 45);
+  const taken = new Set(capped.removing.map((r) => r.assetId));
+  assert.ok(many.filter((r) => r.state === "kept_out" || r.state === "failed").every((r) => taken.has(r.assetId)), "kept-out and failed photos first");
+  assert.equal(many.filter((r) => r.state === null || r.state === "candidate").filter((r) => taken.has(r.assetId)).length, 25);
 });
 
 test("the memory list is read from psql's output; the removal script checks Immich's tables first, lists the photos for COPY, and a dry run rolls back", () => {

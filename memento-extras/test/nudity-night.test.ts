@@ -236,6 +236,11 @@ test("Immich's memories: the list query and a removal script while switched on; 
   await checks("--removals");
   assert.match(readFileSync(script, "utf8"), /COMMIT;\n$/);
 
+  writeFileSync(join(dir, "memory-assets.tsv"), Array.from({ length: 101 }, () => [randomUUID(), askYes.id, made, soon].join("\t")).join("\n") + "\n");
+  const capped = await checks("--removals").then(() => ({ code: 0, stdout: "" }), (e: { code: number; stdout: string }) => e);
+  assert.deepEqual([capped.code, lastLog(capped.stdout).removing, lastLog(capped.stdout).left], [3, 100, 1]);
+  assert.equal(readFileSync(script, "utf8").split("\n").filter((l) => l.endsWith(`\t${askYes.id}`)).length, 100, "the capped set is still taken out");
+
   writeFileSync(join(dir, "memory-assets.tsv"), [memory, askNo.id, made, soon].join("\t") + "\n");
   assert.equal(lastLog((await checks("--removals")).stdout).removing, 0);
   assert.ok(!existsSync(script), "nothing to take out, no script");

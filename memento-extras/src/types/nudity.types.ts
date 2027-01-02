@@ -23,7 +23,7 @@ export type GoneChecks = { gone: number; removed: boolean };
 
 export type MemoryAsset = { memoryId: string; assetId: string; createdAt: number; showAt: number };
 
-export type MemoryRemovals = { listed: number; removing: MemoryAsset[]; skipped?: string };
+export type MemoryRemovals = { listed: number; removing: MemoryAsset[]; left: number };
 
 export type ScanItem ={ id: string; ownerId: string; type: string; preview: string; original: string; ms: string };
 
